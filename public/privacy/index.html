@@ -67,6 +67,7 @@
       <p>VormCraft never sees your Google password: you sign in on Google's own page. Google then gives VormCraft a time-limited permission (a token).</p>
       <ul>
         <li>In the web version, the token is kept in memory only and lasts up to an hour.</li>
+        <li>If you sign in to the web version with your phone (by scanning a code), you approve access on Google's own page on your phone. If you tick <em>Stay signed in on this device</em>, a token that lets VormCraft stay signed in is kept in the app's storage on that device until you disconnect; otherwise it is kept in memory only, until you close VormCraft.</li>
         <li>In the Windows app, a token that lets VormCraft stay signed in between sessions is kept in Windows Credential Manager on your computer, protected by your Windows account.</li>
         <li>In the Linux app, that token is kept in your system keyring (such as GNOME Keyring or KWallet), protected by your login. Without a keyring it is kept in memory only, until VormCraft closes.</li>
         <li>To remember which account to suggest next time, the email address of the connected account is kept in the app's storage on your device.</li>

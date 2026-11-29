@@ -46,15 +46,15 @@ Unfinished work and known bugs live in `TODO.md`.
   design checks, previews and places the `vormcraft-build` JSON it writes (tested with Claude,
   ChatGPT, Grok and Gemini). VormCraft never contacts an AI itself.
 - **Until 1.0.0 (1 January 2027):** bug fixes and adjustments only; releases are held unless the
-  maintainer asks. 0.9.4 (24 November 2026) is the bridge for file format 9: it opens the new
-  zipped files but still saves format 8; 1.0.0 turns `WRITE_ZIPPED` on.
+  maintainer asks. 0.9.4 (24 November 2026) was the bridge for file format 9 (it opened the new
+  zipped files but still saved format 8); 0.9.8 turned `WRITE_ZIPPED` on.
 - **Checks:** Entity Info shows volumes and whether shapes are proper solids; tests refuse changes
   that break solids.
 - **Files:**
   - save/open `.vorm` (design history and undo saved inside; components saved once). Format 9 is a
-    zip holding `design.json`, with textures, history and undo as entries (`src/io/vormFile.ts`);
-    the bridge release opens it but still saves format 8 plain JSON (`WRITE_ZIPPED` off) so 0.9
-    apps can open what it saves; 1.0.0 turns `WRITE_ZIPPED` on. Older files keep opening;
+    zip holding `design.json`, with textures, history and undo as entries (`src/io/vormFile.ts`),
+    written since 0.9.8 (`WRITE_ZIPPED`; 0.9.4 to 0.9.7 opened it but saved format 8). Save a
+    Copy for Older VormCraft writes format 8 for 0.9.3 and older. Older files keep opening;
   - autosave and recovery;
   - Google Drive save, open and autosave, and each device's settings saved/loaded by hand
     (`VormCraft settings.json`; Google-verified; `drive.file` scope only);

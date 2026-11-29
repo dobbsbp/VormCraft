@@ -13,6 +13,8 @@ import { showLoadSettingsDialog } from './settingsDialog';
 import { applyPreferences, collectPreferences, deviceIdentity, guessDeviceName, renameDevice, type DeviceIdentity } from '../preferences';
 import { APP_VERSION } from '../updater';
 import { DesktopGoogleAuth, tauriSignIn } from './desktopAuth';
+import { ChoosingGoogleAuth, DeviceGoogleAuth, deviceClient } from './deviceAuth';
+import { askSignInWay, showDeviceCode } from './deviceSignInDialog';
 import { SignInNeeded, WebGoogleAuth, type GoogleAuth } from './googleAuth';
 import { DRIVE_IN_TESTING, DRIVE_TESTING_NOTE, driveShown } from './preview';
 import { openLink } from '../help';
@@ -30,6 +32,13 @@ function storage(): KeyValueStore | null {
 
 /** The page was just clicked or typed in (browsers only open a sign-in pop-up then). */
 const userActive = () => (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive ?? true;
+
+/** The web version's sign-in: Google's pop-up, and signing in with a phone if this build has its client. */
+function webAuth(hint: string | undefined, store: KeyValueStore | null): GoogleAuth {
+  const popup = new WebGoogleAuth(hint);
+  const client = deviceClient();
+  return client ? new ChoosingGoogleAuth(popup, new DeviceGoogleAuth(client, store, showDeviceCode), askSignInWay) : popup;
+}
 
 /**
  * Google Drive in the app (web version and Windows app): connect an account, save a design to VormCraft's
@@ -53,7 +62,7 @@ export class DriveCommands {
   ) {
     const store = storage();
     this.session = new DriveSession(async (renew) => this.auth.source(userActive)(renew), store);
-    this.auth = isTauri() ? new DesktopGoogleAuth(this.session.email || undefined) : new WebGoogleAuth(this.session.email || undefined);
+    this.auth = isTauri() ? new DesktopGoogleAuth(this.session.email || undefined) : webAuth(this.session.email || undefined, store);
     this.autosaveOn = store?.getItem(AUTOSAVE_KEY) === '1';
     this.scheduler = new DriveAutosaveScheduler((revision) => this.uploadCopy(revision));
     files.driveSaving = this.driveSaving;

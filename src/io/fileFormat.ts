@@ -32,12 +32,12 @@ export const MIN_READER_VERSION = 8;
 /** The plain-JSON format every 0.9 app opens (format 9's JSON, marked 8, without `savedBy`). */
 export const OLDER_VERSION = 8;
 /**
- * Whether Save writes format 9 (a zip). Off for the bridge release: it opens format 9 files but
- * keeps saving format 8 as plain JSON, so files it saves still open in the 0.9 apps not updated
- * yet. Turn it on one release later (1.0.0), once updates have reached most people. A change older
- * apps cannot read always ships reading one release before writing.
+ * Whether Save writes format 9 (a zip). On since 0.9.8; the bridge releases (0.9.4 to 0.9.7)
+ * opened format 9 but kept saving format 8 as plain JSON, so the apps people had updated to
+ * could already read what this one saves. A change older apps cannot read always ships reading
+ * one release before writing. Off, Save writes format 8 again.
  */
-export const WRITE_ZIPPED = false;
+export const WRITE_ZIPPED = true;
 /** The format version this app writes: in files, autosaved copies, the history and undo steps. */
 export const WRITE_VERSION = WRITE_ZIPPED ? FORMAT_VERSION : OLDER_VERSION;
 /** Positions are saved to a millionth of a millimetre (a thousandth of `TOL`), not 17 digits. */

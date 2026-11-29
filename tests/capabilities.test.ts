@@ -52,6 +52,8 @@ describe('web Content-Security-Policy', () => {
     expect(allows('script-src', read('src/app/drive/googleAuth.ts', 'GIS_SCRIPT'))).toBe(true);
     expect(allows('connect-src', read('src/app/drive/driveApi.ts', 'API'))).toBe(true);
     expect(allows('connect-src', read('src/app/drive/driveApi.ts', 'UPLOAD'))).toBe(true);
+    // Signing in with a phone talks to Google's token endpoints from the page.
+    for (const name of ['CODE_URL', 'TOKEN_URL', 'REVOKE_URL']) expect(allows('connect-src', read('src/app/drive/deviceAuth.ts', name))).toBe(true);
     expect(directive('script-src')).not.toContain("'unsafe-inline'");
     expect(directive('script-src')).not.toContain("'unsafe-eval'");
   });

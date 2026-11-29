@@ -4,6 +4,13 @@ What changed in each version of VormCraft. The section for a version is also sho
 update prompt, so it is written for people using the app: plain sentences and "- " bullets, no
 bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 
+## 0.9.8
+
+- Sign in to Google Drive with your phone: on a TV, or wherever typing is hard, scan the code on the screen with your phone and allow access there. In the web version, Connect Google Drive asks which way you want.
+- Signed in with your phone, you can choose to stay signed in on that device.
+- Designs are now saved as compressed .vorm files, 3 to 5 times smaller than before. They open in VormCraft 0.9.4 and later.
+- To send a design to someone using VormCraft 0.9.3 or older, use Save a Copy for Older VormCraft (press Shift+S to search for it).
+
 ## 0.9.7
 
 - After saving, VormCraft says where the design was saved, with a button to show it in its folder (or open its folder in Google Drive).

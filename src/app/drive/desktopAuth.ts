@@ -28,12 +28,23 @@ export function tauriSignIn(): DesktopSignIn {
   };
 }
 
-interface TokenReply {
+export interface TokenReply {
   access_token?: string;
   expires_in?: number;
   refresh_token?: string;
   error?: string;
   error_description?: string;
+}
+
+/** A form posted to one of Google's sign-in endpoints, and its JSON answer (errors come back as JSON too). */
+export async function postForm<T = TokenReply>(http: typeof fetch, url: string, form: Record<string, string>): Promise<T> {
+  let r: Response;
+  try {
+    r = await http(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString() });
+  } catch {
+    throw new Error('Google could not be reached. Check the internet connection.');
+  }
+  return ((await r.json().catch(() => null)) as T | null) ?? ({} as T);
 }
 
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -79,14 +90,8 @@ export class DesktopGoogleAuth implements GoogleAuth {
     return c;
   }
 
-  private async post(url: string, form: Record<string, string>): Promise<TokenReply> {
-    let r: Response;
-    try {
-      r = await this.http(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString() });
-    } catch {
-      throw new Error('Google could not be reached. Check the internet connection.');
-    }
-    return ((await r.json().catch(() => null)) as TokenReply | null) ?? {};
+  private post(url: string, form: Record<string, string>): Promise<TokenReply> {
+    return postForm(this.http, url, form);
   }
 
   private took(r: TokenReply): string {

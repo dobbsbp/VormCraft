@@ -41,8 +41,6 @@ CHANGELOG.md when it ships.
   move them to IndexedDB if the library grows a lot.
 
 ## For 1.0 (1 January 2027)
-- **Turn on compressed files:** `WRITE_ZIPPED = true` in `src/io/fileFormat.ts` (0.9.4 and 0.9.5
-  are the bridge). See "Smaller files" below for the checks and the README/CHANGELOG wording.
 - **Manifold in double precision (Mesh64), if it is released in time.** The maintainer will test it
   on a separate copy of VormCraft first.
   - Upstream: elalish/manifold pull request #2082, "Add Mesh64 to the JS bindings": `Mesh64`
@@ -99,6 +97,10 @@ CHANGELOG.md when it ships.
     `src-tauri/src/lib.rs` before the window opens, like the Nvidia DMA-BUF workaround there.
   - Try the ARM64 AppImage on a real computer (a Raspberry Pi 5 or an ARM laptop): x86_64 was
     tried on Pop!_OS (0.6.0-beta.2, with the right graphics chip in About), ARM64 only built.
+- **Sign in with a phone:** the TV client is made and was tried with a real phone (29 November
+  2026, no "unverified app" screen). The web build shows it only with the repository secrets
+  `GOOGLE_DEVICE_CLIENT_ID` and `GOOGLE_DEVICE_CLIENT_SECRET`. Untested: whether
+  google.com/device accepts the code in the link (`?user_code=`), which would fill it in.
 - **Google Drive folders:**
   - Folders made on the Google Drive website are invisible to VormCraft (`drive.file`). Google
     Picker could let people choose one to grant access; left out for now (more Google code and a
@@ -149,11 +151,8 @@ CHANGELOG.md when it ships.
     which the web app's CSP refuses) so saving a very large design never stalls the window. Today
     a 230,000-face design takes about 1 s to write the JSON and 1.7 s to compress.
   - A `thumbnail.png` entry (a picture of the design) for the Drive browser and recent files.
-  - Rollout (decided November 2026): the bridge release, 0.9.4 (24 November 2026), opens
-    format 9 and still saves format 8. 1.0.0 turns `WRITE_ZIPPED` on in `fileFormat.ts`; then also: README (files 3 to 5 times smaller), CHANGELOG, a new
-    `tests/fixtures` file only if the format changes again. Before it, by hand: install 0.9.3
-    from GitHub Releases, open a file the bridge saved (locally and through Google Drive).
-    0.9.3 and earlier say "This is not a VormCraft file" for a zipped file, with no offer to
+  - Rollout: 0.9.4 to 0.9.7 opened format 9 and saved format 8; 0.9.8 turned `WRITE_ZIPPED`
+    on. 0.9.3 and earlier say "This is not a VormCraft file" for a zipped file, with no offer to
     update. Remove "Save a Copy for Older VormCraft" around 1.2.
   - Autosaved copies (backup folder, IndexedDB) are still plain JSON: zip them too if they grow
     too large.

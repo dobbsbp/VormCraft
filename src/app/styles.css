@@ -490,6 +490,25 @@ body {
   object-fit: contain;
 }
 
+.modal.device-signin {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.modal.device-signin .device-qr svg {
+  display: block;
+  width: min(240px, 50vh);
+  height: auto;
+  margin: 4px auto 8px;
+}
+
+/* Read from across the room (a TV). */
+.modal.device-signin .device-code {
+  margin: 4px 0 6px;
+  text-align: center;
+  font: 700 34px/1.2 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+
 .modal::backdrop {
   background: rgba(30, 32, 36, 0.28);
 }

@@ -31,6 +31,8 @@ export const PREFERENCES: readonly Preference[] = [
   { key: 'vormcraft.drive', synced: false },
   { key: 'vormcraft.drive.autosave', synced: false },
   { key: 'vormcraft.drive.hidden', synced: false },
+  // The phone sign-in's lasting token: never copied to the settings file in Drive.
+  { key: 'vormcraft.drive.deviceSignIn', synced: false },
   { key: 'vormcraft.device', synced: false },
   { key: 'vormcraft.files.lastFolder', synced: false },
   { key: 'vormcraft.files.saveTo', synced: false },
