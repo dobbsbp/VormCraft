@@ -279,8 +279,10 @@ describe('Follow Me shapes', () => {
     const arc = [Math.PI / 2, -Math.PI / 2].map((sw) => arcAroundCenter(front, [20, 0, 80], [20, 0, 100], sw)).find((a) => arcPoints(a, 6).at(-1)![0] < 1)!;
     drawArc(h.model, arc, 6);
     sweep(h, { faces: [findFaceAt(h.model, [100, 100, 100])!] }, findFaceAt(h.model, [2, 0, 98])!);
-    // The rounding is smooth along each side; its mitres at the corners show.
-    expectSolid(h, { expected: 200 * 200 * 100 - 20 * 20 * (1 - Math.PI / 4) * 4 * 180, within: 0.005, shown: 51 });
+    // The rounding is smooth along each side; its mitres at the corners show. (manifold-3d 3.x
+    // left a flat flap, the drawn quarter circle backed by a second face, on the front: 10 more
+    // edges, 51 in all.)
+    expectSolid(h, { expected: 200 * 200 * 100 - 20 * 20 * (1 - Math.PI / 4) * 4 * 180, within: 0.005, shown: 41 });
   });
 
   it('a groove: a square drawn into a cylinder, round its top circle (cut out of it)', () => {

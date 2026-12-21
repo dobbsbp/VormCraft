@@ -7,7 +7,7 @@ its Windows app, Linux app and web app. Each is used under its own licence, link
 | --- | --- | --- | --- |
 | [three.js](https://github.com/mrdoob/three.js) 0.186 | 3D display | MIT | © 2010–2026 three.js authors |
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.9 | Fast picking under the cursor | MIT | © 2018 Garrett Johnson |
-| [Manifold](https://github.com/elalish/manifold) 3.5 | Booleans (cutting solids) | Apache-2.0 | © The Manifold Authors |
+| [Manifold](https://github.com/elalish/manifold) 4.0 | Booleans (cutting solids) | Apache-2.0 | © The Manifold Authors |
 | [earcut](https://github.com/mapbox/earcut) 3.2 | Triangulating faces | ISC | © Mapbox, Volodymyr Agafonkin |
 | [fflate](https://github.com/101arrowz/fflate) 0.8 | Compressing design history; reading SketchUp files | MIT | © Arjun Barrett |
 | [OpenSKP](https://github.com/iamahsanmehmood/openskp) 1.4.0 | Reading SketchUp (.skp) files | MIT | © Ahsan Mehmood |

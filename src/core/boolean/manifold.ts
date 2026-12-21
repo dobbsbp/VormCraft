@@ -1,4 +1,4 @@
-import Module, { type Manifold, type ManifoldToplevel, type Mesh } from 'manifold-3d';
+import Module, { type Manifold, type ManifoldToplevel, type Mesh64 } from 'manifold-3d';
 import { makePlane, planesCoincide, signedDistance, toPlane2D, type Plane } from '../math/plane';
 import { SpatialHash } from '../math/spatialHash';
 import { TOL } from '../math/tolerance';
@@ -39,13 +39,23 @@ export interface SolidRef {
 function toManifold(solid: SolidRef, faceIdOf: (f: FaceId) => number): Manifold {
   const k = getKernel();
   const tri = triangulateFaces(solid.model, solid.faces);
-  const mesh = new k.Mesh({
+  // Positions straight from the model in double precision (tri.positions is float32, for display).
+  const positions = new Float64Array(tri.vertexIds.length * 3);
+  tri.vertexIds.forEach((v, i) => positions.set(solid.model.pos(v), i * 3));
+  const mesh = new k.Mesh64({
     numProp: 3,
-    vertProperties: tri.positions,
+    vertProperties: positions,
     triVerts: tri.indices,
     faceID: Uint32Array.from(tri.faceIds, faceIdOf),
   });
-  const m = new k.Manifold(mesh);
+  // manifold-3d 4 throws a ManifoldError for an invalid mesh (3.x returned one with a bad status).
+  let m: Manifold;
+  try {
+    m = new k.Manifold(mesh);
+  } catch (err) {
+    if (err instanceof k.ManifoldError) throw new Error(`Solid is not a valid manifold (${err.code}); run the watertight check`);
+    throw err;
+  }
   const status = m.status();
   if (status !== 'NoError') {
     m.delete();
@@ -117,7 +127,7 @@ export function booleanInPlace(model: Model, targetFaces: ReadonlySet<FaceId>, t
   const a = toManifold({ model, faces: targetFaces }, (f) => f);
   const b = toManifold({ model: tool.model, faces: toolFaces }, (f) => toolFaceIds.get(f)!);
   const r = applyOp(a, b, op);
-  const out = r.getMesh();
+  const out = r.getMesh64();
   for (const m of [a, b, r]) m.delete();
 
   const oldEdges: HalfEdgeId[] = [];
@@ -153,7 +163,7 @@ export function booleanInPlace(model: Model, targetFaces: ReadonlySet<FaceId>, t
 
 function rebuildFaces(
   model: Model,
-  mesh: Mesh,
+  mesh: Mesh64,
   planes: Map<number, Plane>,
   normals: Map<number, Vec3>,
   snap: SpatialHash<VertexId>,
