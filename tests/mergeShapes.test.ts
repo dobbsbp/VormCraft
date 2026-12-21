@@ -179,7 +179,12 @@ describe('unifying solids', () => {
   });
 });
 
-const menuEnabled = (entries: MenuEntry[], label: string) => entries.some((e) => e !== 'separator' && e.label === label && !e.disabled);
+/** Whether an entry of the right-click menu's Shapes submenu is enabled. */
+const menuEnabled = (entries: MenuEntry[], label: string) => {
+  const shapes = entries.find((e) => e !== 'separator' && e.label === 'Shapes');
+  const items = shapes && shapes !== 'separator' ? (shapes.items ?? []) : [];
+  return items.some((e) => e !== 'separator' && e.label === label && !e.disabled);
+};
 
 describe('Merge Shapes (right-click)', () => {
   const host = { entityInfo: () => {}, mergeShapes: () => {} };
@@ -200,6 +205,35 @@ describe('Merge Shapes (right-click)', () => {
     const g = rect(h.model, 305, 5, 10, 10);
     sel.set([f, g], []);
     expect(h.controller.mergeShapesPlan()).toEqual({ kind: 'flat', count: 2, flatLeft: 0 });
+  });
+
+  it('Merge, Subtract and Intersect sit together under Shapes; Subtract starts its tool, Intersect cuts', () => {
+    const h = harness();
+    const a = box(h.model, 0, 0, 0, 100, 100, 50);
+    const b = box(h.model, 50, 50, 20, 100, 100, 50);
+    h.controller.selection.set([[...a][0]], []);
+    let entries = contextMenuItems(h.controller, host);
+    expect(entries.some((e) => e !== 'separator' && e.label === 'Merge Shapes…')).toBe(false); // only under Shapes
+    const shapes = entries.find((e) => e !== 'separator' && e.label === 'Shapes');
+    const items = shapes && shapes !== 'separator' ? shapes.items! : [];
+    expect(items.map((e) => (e === 'separator' ? '-' : e.label))).toEqual(['Merge Shapes…', 'Subtract', 'Intersect']);
+    expect(menuEnabled(entries, 'Subtract')).toBe(true); // it asks for clicks, so it is always offered
+    expect(menuEnabled(entries, 'Intersect')).toBe(false);
+    const run = (label: string) => {
+      const s = entries.find((e) => e !== 'separator' && e.label === 'Shapes');
+      const item = s && s !== 'separator' ? s.items!.find((e) => e !== 'separator' && e.label === label) : undefined;
+      if (item && item !== 'separator') item.run!();
+    };
+    run('Subtract');
+    expect(h.controller.tool.id).toBe('subtract');
+    h.controller.setTool('select');
+    h.controller.selection.set([[...a][0], [...b][0]], []);
+    entries = contextMenuItems(h.controller, host);
+    expect(menuEnabled(entries, 'Intersect')).toBe(true);
+    run('Intersect');
+    expect(h.controller.error).toBeNull();
+    expectSolid(h.doc.model);
+    expect(volume(h.doc.model)).toBeCloseTo(50 * 50 * 30);
   });
 
   it('unify joins loose solids from one face of each; undo brings them back', () => {

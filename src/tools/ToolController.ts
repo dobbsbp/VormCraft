@@ -13,7 +13,7 @@ import type { SkpImport, SkpPart } from '../io/skpImport';
 import type { DrawingLabel, DrawingPart } from '../io/dxfImport';
 import { ALL_PARTS, applyScene, captureScene, type SceneId, type SceneParts, type SceneView } from '../doc/Scenes';
 import { extractGeometry, mergeGeometry, modelBounds } from '../core/ops/group';
-import { mergeFlatFaces, shapesOf, unifySolids } from '../core/ops/mergeShapes';
+import { cutSolids, mergeFlatFaces, shapesOf, unifySolids } from '../core/ops/mergeShapes';
 import { reverseFaces } from '../core/ops/orient';
 import { modelKey } from '../core/model/modelKey';
 import { scaling, selectionVertices, transformVertices } from '../core/ops/transform';
@@ -52,7 +52,8 @@ import { makePlane } from '../core/math/plane';
 import { dimensionDragPoint, dimensionLayout } from './dimension';
 import { AXES, rayPlane } from './geom';
 import { PlaceTool, type Placeable } from './PlaceTool';
-import type { AxisLock, InferenceHints, Preview, Projector, Ray, Snap, Tool, ToolContext, ToolEvent, ToolId } from './types';
+import type { AxisLock, InferenceHints, Preview, Projector, Ray, SolidShape, Snap, Tool, ToolContext, ToolEvent, ToolId } from './types';
+import { SubtractTool } from './SubtractTool';
 import { formatLength, setActiveUnits } from './units';
 import { DimensionTool } from './DimensionTool';
 
@@ -165,6 +166,12 @@ export class ToolController {
       pan: new NavigationTool('pan'),
       zoom: new NavigationTool('zoom'),
       zoomWindow: new ZoomWindowTool((from, to) => this.onZoomWindow(from, to)),
+      subtract: new SubtractTool(
+        this.ctx,
+        (face, group) => this.solidShapeAt(face, group),
+        () => this.selectedShapes(),
+        (keep, cutters) => this.cutShapes('subtract', keep, cutters),
+      ),
       place: new PlaceTool(
         this.ctx,
         (g) => {
@@ -1072,6 +1079,105 @@ export class ToolController {
       this.notice = `Unified the solids. ${plan.flatLeft === 1 ? 'A flat face' : `${plan.flatLeft} flat faces`} in the selection ${plan.flatLeft === 1 ? 'was' : 'were'} left as ${plan.flatLeft === 1 ? 'it was' : 'they were'} (only closed solids are unified).`;
       this.onUpdate();
     }
+  }
+
+  /**
+   * The shapes Intersect would use from the selection (loose solids and groups, two or more), or
+   * why it cannot.
+   */
+  intersectPlan(): { shapes: SolidShape[] } | { error: string } {
+    const shapes = this.selectedShapes();
+    const { flat } = shapesOf(this.doc.model, this.selection.faces);
+    if (flat.length && shapes.length >= 1)
+      return { error: 'Intersect works on closed solids only, and some of the selected shapes are flat faces or open surfaces. Select only solids (or groups of them).' };
+    if (shapes.length < 2) return { error: 'Select two or more solids to intersect (Shift adds to the selection). Only the space they all fill is kept.' };
+    return { shapes };
+  }
+
+  /** The closed solids (a selected face stands for its solid) and groups in the selection; flat faces are left out. */
+  selectedShapes(): SolidShape[] {
+    const { solids } = shapesOf(this.doc.model, this.selection.faces);
+    return [...solids.map((s) => ({ faces: [...s] })), ...[...this.selection.groups].map((group) => ({ group }))];
+  }
+
+  /** Intersect the selected solids: only the space they all fill is kept, as one solid. */
+  intersectSelection(): void {
+    const plan = this.intersectPlan();
+    if ('error' in plan) {
+      this.error = plan.error;
+      this.onUpdate();
+      return;
+    }
+    this.cutShapes('intersect', plan.shapes[0], plan.shapes.slice(1));
+  }
+
+  /**
+   * The solid shape a face or group belongs to, for Subtract and Intersect: a group (directly
+   * inside the one being edited), or the closed solid a face of the edited geometry is part of.
+   * Null for anything else (a flat face, an open surface).
+   */
+  solidShapeAt(face: FaceId | null, group: GroupId | null): SolidShape | null {
+    if (group !== null) return this.doc.groups.get(group) ? { group } : null;
+    const model = this.doc.model;
+    if (face === null || !model.faces.has(face) || !model.isClosed(model.connectedFaces(face))) return null;
+    return { faces: [...model.connectedFaces(face, false)] };
+  }
+
+  /**
+   * Subtract (cut each of `cutters` away from `target`, and remove them) or intersect (keep only
+   * the space all the shapes fill). One undo step. A group target stays a group (name, tag and
+   * paint kept); loose geometry stays loose geometry. The result is selected.
+   */
+  cutShapes(op: 'subtract' | 'intersect', target: SolidShape, cutters: readonly SolidShape[]): void {
+    const model = this.doc.model;
+    let made: GroupId | null = null;
+    let added: FaceId[] = [];
+    let done = false;
+    this.run(() =>
+      this.apply(
+        () => {
+          // Take each shape out into a model of its own (groups are removed; groups inside them
+          // move out a level, or into the result when they were inside the target).
+          const moved: (() => void)[] = [];
+          const takeOut = (s: SolidShape, into: () => GroupId | null): Model => {
+            if ('faces' in s) return extractGeometry(model, s.faces.filter((f) => model.faces.has(f)), []);
+            const g = this.doc.groups.get(s.group);
+            if (!g) throw new Error('That group no longer exists');
+            const work = new Model();
+            mergeGeometry(work, g.model);
+            const children = this.doc.groups.children(s.group);
+            this.doc.groups.items.delete(s.group);
+            moved.push(() => {
+              for (const c of children) c.parent = into();
+            });
+            return work;
+          };
+          const group = 'group' in target ? this.doc.groups.get(target.group) : undefined;
+          const keep = group ? { name: group.name, tag: group.tag, material: group.material } : null;
+          const work = takeOut(target, () => made ?? this.doc.editing);
+          for (const c of cutters) cutSolids(work, takeOut(c, () => this.doc.editing), op);
+          if (keep) {
+            made = this.doc.groups.add(work, this.doc.editing, {
+              name: keep.name,
+              ...(keep.tag !== undefined ? { tag: keep.tag } : {}),
+              ...(keep.material !== undefined ? { material: keep.material } : {}),
+            });
+          } else {
+            const before = new Set(model.faces.keys());
+            mergeGeometry(model, work);
+            added = [...model.faces.keys()].filter((f) => !before.has(f));
+          }
+          for (const m of moved) m();
+          done = true;
+        },
+        undefined,
+        null,
+        op === 'subtract' ? 'Subtract' : 'Intersect',
+      ),
+    );
+    if (!done) return;
+    if (made !== null) this.selection.set([], [], [], [made]);
+    else if (added.length) this.selection.set(added, []);
   }
 
   /**

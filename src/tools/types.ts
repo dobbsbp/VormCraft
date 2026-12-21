@@ -181,6 +181,9 @@ export interface ToolContext {
   exitGroup(): void;
 }
 
+/** A solid for Subtract and Intersect: a closed solid of the edited geometry (all its faces), or a group. */
+export type SolidShape = { faces: FaceId[] } | { group: GroupId };
+
 export type ToolId =
   | 'select'
   | 'lasso'
@@ -211,6 +214,8 @@ export type ToolId =
   | 'section'
   | 'wall'
   | 'place'
+  /** Subtract: click the shape to keep, then the shape to cut away (from the Shapes menu). */
+  | 'subtract'
   /** 3D Text: asks for the text (in the app), then places it like a Library item. */
   | 'text3d';
 

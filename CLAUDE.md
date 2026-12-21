@@ -24,8 +24,9 @@ Unfinished work and known bugs live in `TODO.md`.
     after a ring; Spiral tips in the status bar). Scale has a yellow box with grips.
   - Move, Rotate, Scale (and Circle centres) snap to face centres.
 - **Groups and right-click menu:** groups, components (linked copies: Make Component, Make Unique;
-  `Groups.components`, synced after each change inside one), and Merge Shapes (union) in the
-  right-click menu.
+  `Groups.components`, synced after each change inside one), and Shapes (Merge Shapes (union),
+  Subtract (`SubtractTool`, two clicks) and Intersect) in a toolbar menu, the right-click Shapes ▸
+  submenu and Search.
 - **Section planes:** a cut through the view (one active), filled; saved, and remembered by scenes.
 - **Hiding:** groups and lines (Ctrl+H), Show Hidden Lines, Unhide / Unhide All.
 - **Tags (0.9.6):** layers on groups only (`src/doc/Tags.ts`, kept in `Groups.tags`; `Groups.isHidden`

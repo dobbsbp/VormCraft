@@ -4,6 +4,14 @@ What changed in each version of VormCraft. The section for a version is also sho
 update prompt, so it is written for people using the app: plain sentences and "- " bullets, no
 bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 
+## Unreleased
+
+- New Shapes button on the toolbar, with Merge Shapes, Subtract and Intersect. They are also in the right-click menu under Shapes, and in Search.
+- Subtract: select the shapes, choose Subtract and click the one to keep. The others are removed and leave their form cut out of it, so a cylinder pushed through a box leaves a round hole. With nothing selected, click the shape to keep, then the shape to cut away.
+- Intersect: select two or more solids to keep only the space they all fill.
+- Both work on loose solids and on groups. A group that is cut stays a group, with its name, tag and paint. If the shapes do not overlap, VormCraft says so and changes nothing.
+- Merge Shapes has moved into the right-click menu's new Shapes submenu.
+
 ## 0.9.8
 
 - Sign in to Google Drive with your phone: on a TV, or wherever typing is hard, scan the code on the screen with your phone and allow access there. In the web version, Connect Google Drive asks which way you want.

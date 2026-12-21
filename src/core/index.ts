@@ -29,5 +29,5 @@ export { cutOpening, openingCorners, wallThickness, type Opening } from './ops/o
 export { inheritMaterials, paintFaces, unpaintMaterial } from './ops/materials';
 export { reverseFaces } from './ops/orient';
 export { extractGeometry, mergeGeometry, modelBounds, scaleModel, transformModel } from './ops/group';
-export { mergeFlatFaces, MergeError, shapesOf, unifySolids } from './ops/mergeShapes';
+export { cutSolids, mergeFlatFaces, MergeError, shapesOf, unifySolids } from './ops/mergeShapes';
 export { importMesh, meshBounds, type MeshImportOptions, type MeshImportResult, type MeshPolygon } from './ops/importMesh';

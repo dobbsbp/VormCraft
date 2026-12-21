@@ -490,6 +490,20 @@ Keep shapes: leave every solid as it is and put them together in one group.${
       if (choice) controller.mergeShapes(choice);
     } else controller.mergeShapes('unify');
   };
+  // The Shapes button's menu. Merge and Intersect use the selection; Subtract asks for two clicks,
+  // so it is always clear which shape is kept and which is cut away.
+  const shapesMenu = (anchor: HTMLElement) => {
+    const r = anchor.getBoundingClientRect();
+    menu.open(
+      [
+        { label: 'Merge Shapes…', run: () => void mergeShapes(), shortcut: 'selected' },
+        { label: 'Subtract', run: () => setTool('subtract'), shortcut: 'click two shapes' },
+        { label: 'Intersect', run: () => controller.intersectSelection(), shortcut: 'selected' },
+      ],
+      r.left - 2,
+      r.bottom,
+    );
+  };
   // The standard view the Views button last went to; its next click goes on to the one after.
   let standardView = 0;
   const view: ViewActions = {
@@ -574,8 +588,8 @@ Keep shapes: leave every solid as it is and put them together in one group.${
     const names = palette.fresh.map((id) => TOOLS.find((t) => t.id === id)!.label).join(', ');
     controller.notify(`New in this version: ${names}. Find it under ⋯ (More tools) at the end of the tools to add it.`);
   }
-  const search = new SearchBox(document.getElementById('viewport')!, () => commandList(viewer, controller, files, setTool, toggleMaterials, view, showEntityInfo, keep));
-  ({ undoButton, redoButton, materialsButton, viewButtons, driveButton } = buildToolbar(viewer, controller, files, toggleMaterials, view, keep));
+  const search = new SearchBox(document.getElementById('viewport')!, () => commandList(viewer, controller, files, setTool, toggleMaterials, view, showEntityInfo, keep, () => void mergeShapes()));
+  ({ undoButton, redoButton, materialsButton, viewButtons, driveButton } = buildToolbar(viewer, controller, files, toggleMaterials, view, keep, shapesMenu));
   const syncDrive = async () => {
     const on = await DriveCommands.available();
     if (on && !drive) drive = newDrive();
@@ -870,7 +884,7 @@ interface KeepActions {
   driveMenu(anchor: HTMLElement): void;
 }
 
-function commandList(viewer: Viewer, controller: ToolController, files: FileCommands, setTool: (id: ToolId) => void, toggleMaterials: () => void, view: ViewActions, showEntityInfo: () => void, keep: KeepActions): Command[] {
+function commandList(viewer: Viewer, controller: ToolController, files: FileCommands, setTool: (id: ToolId) => void, toggleMaterials: () => void, view: ViewActions, showEntityInfo: () => void, keep: KeepActions, mergeShapes: () => void): Command[] {
   const keyOf = (pred: (b: (typeof KEY_BINDINGS)[number]) => boolean) => KEY_BINDINGS.find(pred)?.label;
   const tools: Command[] = TOOLS.map((t) => ({
     id: `tool:${t.id}`,
@@ -921,6 +935,9 @@ function commandList(viewer: Viewer, controller: ToolController, files: FileComm
     { id: 'edit:redo', name: 'Redo', keywords: ['edit'], shortcut: 'Ctrl+Y', run: () => controller.redo() },
     { id: 'edit:selectall', name: 'Select All', keywords: ['edit', 'selection'], shortcut: 'Ctrl+A', run: () => controller.selectAll() },
     { id: 'edit:delete', name: 'Delete Selection', keywords: ['edit', 'erase', 'remove'], shortcut: 'Delete', run: () => controller.deleteSelection() },
+    { id: 'shapes:merge', name: 'Merge Shapes…', keywords: ['shapes', 'union', 'unify', 'join', 'combine', 'boolean', 'solid'], run: mergeShapes },
+    { id: 'shapes:subtract', name: 'Subtract Shapes', keywords: ['shapes', 'cut', 'cut away', 'difference', 'hole', 'minus', 'remove', 'boolean', 'solid'], run: () => setTool('subtract') },
+    { id: 'shapes:intersect', name: 'Intersect Shapes', keywords: ['shapes', 'common', 'overlap', 'shared', 'boolean', 'solid'], run: () => controller.intersectSelection() },
     { id: 'group:make', name: 'Make Group', keywords: ['group', 'combine'], shortcut: 'Ctrl+G', run: () => controller.makeGroup() },
     { id: 'component:make', name: 'Make Component', keywords: ['component', 'linked', 'copies', 'instance', 'block'], run: () => controller.makeComponent() },
     { id: 'component:unique', name: 'Make Unique', keywords: ['component', 'unlink', 'unique', 'copy'], run: () => controller.makeUnique() },
@@ -992,7 +1009,9 @@ function setToolCursor(id: ToolId, copy: boolean): void {
   const key = `${id}${copy ? '+' : ''}`;
   if (shownCursor === key || !canvas) return;
   shownCursor = key;
-  if (!cursors.has(key)) cursors.set(key, toolCursor(id, TOOLS.find((t) => t.id === id)?.icon ?? '', copy));
+  // Subtract is not in the palette (it is in the Shapes menu), so its icon is given here.
+  const icon = id === 'subtract' ? ICONS.subtract : (TOOLS.find((t) => t.id === id)?.icon ?? '');
+  if (!cursors.has(key)) cursors.set(key, toolCursor(id, icon, copy));
   canvas.style.setProperty('--tool-cursor', cursors.get(key)!);
 }
 
@@ -1258,7 +1277,7 @@ function topBarToggle(): { toggle(): void; hidden(): boolean } {
   return { toggle: () => set(!app.classList.contains('toolbar-hidden')), hidden: () => app.classList.contains('toolbar-hidden') };
 }
 
-function buildToolbar(viewer: Viewer, controller: ToolController, files: FileCommands, toggleMaterials: () => void, view: ViewActions, keep: KeepActions) {
+function buildToolbar(viewer: Viewer, controller: ToolController, files: FileCommands, toggleMaterials: () => void, view: ViewActions, keep: KeepActions, shapesMenu: (anchor: HTMLElement) => void) {
   const bar = document.getElementById('toolbar')!;
   const brand = document.createElement('span');
   brand.className = 'brand';
@@ -1304,6 +1323,11 @@ function buildToolbar(viewer: Viewer, controller: ToolController, files: FileCom
   const undoButton = iconButton(ICONS.undo, 'Undo (Ctrl+Z)', () => controller.undo());
   const redoButton = iconButton(ICONS.redo, 'Redo (Ctrl+Y)', () => controller.redo());
   bar.append(undoButton, redoButton);
+  sep();
+  // Shapes: merge, subtract and intersect solids, from a menu under the button.
+  const shapesButton = textButton(ICONS.shapes, 'Shapes', 'Shapes: merge, subtract or intersect solids', () => shapesMenu(shapesButton));
+  shapesButton.insertAdjacentHTML('beforeend', MENU_CARET);
+  bar.append(shapesButton);
   sep();
   const exportButton = textButton(ICONS.exportFile, 'Export', 'Export: STL (for 3D printing) or OBJ', () => keep.exportMenu(exportButton));
   bar.append(exportButton);

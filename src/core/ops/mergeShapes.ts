@@ -1,8 +1,8 @@
-import { booleanInPlace } from '../boolean/manifold';
+import { booleanInPlace, manifoldVolume, type SolidRef } from '../boolean/manifold';
 import { fromPlane2D, planesCoincide, toPlane2D } from '../math/plane';
 import { closestOnSegment, dist2, intersectSegments, pointInRegion, type Vec2 } from '../math/polygon2d';
 import { TOL } from '../math/tolerance';
-import { dot } from '../math/vec3';
+import { add, dot, length, scale, sub } from '../math/vec3';
 import type { FaceId, HalfEdgeId, Model, VertexId } from '../model/Model';
 import { assembleFaces, traceLoops } from '../model/region';
 import { mergeCoplanarFaces, removeCollinearVertices, retagCurves, type CurveCandidate } from './cleanup';
@@ -72,6 +72,87 @@ export function unifySolids(model: Model, solids: readonly Set<FaceId>[]): FaceI
   const candidates = [...curves.values()].map((c) => (model.curves.has(c.id) ? c : { ...c, scratch: true as const }));
   retagCurves(model, target, candidates);
   return [...target];
+}
+
+/** The circles (true-curve tags) on the edges of some faces, copied so they can be put back after a boolean. */
+function curvesOf(model: Model, faces: Iterable<FaceId>): CurveCandidate[] {
+  const curves = new Map<number, CurveCandidate>();
+  for (const f of faces) {
+    for (const h of model.faceHalfEdges(f)) {
+      const c = model.he(h).curve;
+      if (c !== null && !curves.has(c)) curves.set(c, { ...model.curves.get(c)! });
+    }
+  }
+  return [...curves.values()];
+}
+
+/** Every face of `model` when they are all closed solids (one or more), else why not. */
+function solidFaces(model: Model, what: string): FaceId[] {
+  const faces = [...model.faces.keys()];
+  const { solids, flat } = shapesOf(model, faces);
+  if (solids.length === 0 || flat.length) throw new MergeError(`The ${what} is not a closed solid (it has open edges or loose faces), so it cannot be cut. Run the watertight check to find the gaps.`);
+  return faces;
+}
+
+/**
+ * Subtract (cut the tool away from the target) or intersect (keep only the space both fill) two
+ * closed solids, each in a model of its own. `target` is changed in place and `tool` is left as it
+ * was. Cut faces lying level with a neighbour are merged, true circle edges are kept. Throws a
+ * MergeError when the shapes do not overlap or nothing would be left. Returns the result's faces.
+ */
+export function cutSolids(target: Model, tool: Model, op: 'subtract' | 'intersect'): FaceId[] {
+  const targetFaces = solidFaces(target, op === 'subtract' ? 'shape to cut from' : 'first shape');
+  const toolFaces = solidFaces(tool, op === 'subtract' ? 'shape to cut away' : 'second shape');
+  const a: SolidRef = { model: target, faces: targetFaces };
+  const b: SolidRef = { model: tool, faces: toolFaces };
+  const volA = manifoldVolume(null, a);
+  const volB = manifoldVolume(null, b);
+  const common = manifoldVolume('intersect', a, b);
+  // Shapes only touching (or apart) share no volume: a cut there would change nothing.
+  const tiny = Math.max(1e-9 * Math.min(volA, volB), 1e-6);
+  if (common <= tiny) {
+    throw new MergeError(
+      op === 'subtract'
+        ? 'Those shapes do not overlap, so there is nothing to cut away. Move the shape to cut away into the other shape first.'
+        : 'Those shapes do not overlap, so they have no space in common to keep.',
+    );
+  }
+  if (op === 'subtract' && volA - common <= tiny) throw new MergeError('The shape to cut away covers the whole other shape, so nothing would be left.');
+
+  // Circles of the target keep their ids; the tool's come from another model, so they are added
+  // as new curves where an edge still matches them.
+  const candidates = [...curvesOf(target, targetFaces), ...curvesOf(tool, toolFaces).map((c) => ({ ...c, scratch: true as const }))];
+  const result = booleanInPlace(target, new Set(targetFaces), b, op);
+  const fromTool = [...result.toolFaceIds.values()].filter((f) => target.faces.has(f));
+  const touched = new Set<VertexId>(result.newVertices);
+  mergeCoplanarFaces(target, fromTool, touched);
+  removeCollinearVertices(target, touched);
+  const faces = new Set([...target.faces.keys()]);
+  if (faces.size === 0) throw new MergeError('Nothing would be left of the shapes.');
+  const known = candidates.map((c) => (c.scratch || target.curves.has(c.id) ? c : { ...c, scratch: true as const }));
+  retagCurves(target, faces, [...known, ...slidCircles(target, faces, known)]);
+  return [...faces];
+}
+
+/**
+ * A cylinder cut by a flat face leaves its circle at a new height (the rim of a drilled hole):
+ * each known circle moved along its axis to every height where result vertices lie on it.
+ */
+function slidCircles(model: Model, faces: Iterable<FaceId>, circles: readonly CurveCandidate[]): CurveCandidate[] {
+  const vertices = new Set<VertexId>();
+  for (const f of faces) for (const ring of model.faceVertexLoops(f)) for (const v of ring) vertices.add(v);
+  const out: CurveCandidate[] = [];
+  for (const c of circles) {
+    const heights = new Map<number, number>();
+    for (const v of vertices) {
+      const rel = sub(model.pos(v), c.center);
+      const d = dot(rel, c.normal);
+      const r = length(sub(rel, scale(c.normal, d)));
+      if (Math.abs(r - c.radius) <= TOL * 10 && Math.abs(d) > TOL) heights.set(Math.round(d / TOL), d);
+    }
+    for (const d of heights.values()) out.push({ ...c, center: add(c.center, scale(c.normal, d)), scratch: true });
+  }
+  return out;
 }
 
 /**

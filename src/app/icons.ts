@@ -93,4 +93,8 @@ export const ICONS = {
   exportFile: svg('<path d="M12 15V3M8 7l4-4 4 4"/><path d="M4 13v8h16v-8"/>'),
   guides: svg('<path d="M2 8h20M2 16h20" stroke-dasharray="3 2"/><path d="M8 3v18" stroke-dasharray="3 2"/>'),
   guidesDelete: svg('<path d="M2 8h12M2 16h8" stroke-dasharray="3 2"/><path d="M15 13l6 6M21 13l-6 6"/>'),
+  // Two overlapping circles, the shared part filled (the Shapes menu: merge, subtract, intersect).
+  shapes: svg('<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/><path d="M12 6.8a6 6 0 0 1 0 10.4 6 6 0 0 1 0-10.4Z" fill="currentColor" fill-opacity="0.35" stroke="none"/>'),
+  // A square with a round bite out of its corner (Subtract's cursor).
+  subtract: svg('<path d="M4 8h7a5 5 0 0 0 5 5v7H4Z" fill="currentColor" fill-opacity="0.2"/><circle cx="16" cy="8" r="5" stroke-dasharray="2 1.5"/>'),
 } as const;

@@ -48,8 +48,16 @@ export function contextMenuItems(c: ToolController, host: MenuHost): MenuEntry[]
     { label: 'Make Group', run: () => c.makeGroup(), disabled: !shapes, shortcut: 'Ctrl+G' },
     { label: 'Make Component', run: () => c.makeComponent(), disabled: !shapes || (geometry === 0 && groups === 1 && !!doc.groups.get([...sel.groups][0])?.component) },
     ...(c.canMakeUnique() ? [{ label: 'Make Unique', run: () => c.makeUnique() }] : []),
-    // Clickable whenever two or more things are selected, so it can say why when it cannot merge.
-    { label: 'Merge Shapes…', run: () => host.mergeShapes(), disabled: sel.faces.size + groups < 2 },
+    // Merge and Intersect are clickable whenever two or more things are selected, so they can say
+    // why when they cannot. Subtract asks for two clicks (the shape to keep, then the one to cut away).
+    {
+      label: 'Shapes',
+      items: [
+        { label: 'Merge Shapes…', run: () => host.mergeShapes(), disabled: sel.faces.size + groups < 2 },
+        { label: 'Subtract', run: () => c.setTool('subtract') },
+        { label: 'Intersect', run: () => c.intersectSelection(), disabled: sel.faces.size + groups < 2 },
+      ],
+    },
     'separator',
     {
       label: 'Select',
