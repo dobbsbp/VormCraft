@@ -39,6 +39,7 @@ describe('keyboard map', () => {
     ['w', true, 'Zoom Window', 'tool:zoomWindow'],
     ['v', true, 'Previous View', 'previousView'],
     ['p', true, 'Follow Me', 'tool:followMe'],
+    ['x', false, 'Subtract', 'tool:subtract'],
     ['i', false, 'Photo Matching', 'unavailable'],
     ['ArrowRight', false, 'Lock to red axis', 'lock:x'],
     ['ArrowLeft', false, 'Lock to green axis', 'lock:y'],

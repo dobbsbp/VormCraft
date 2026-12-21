@@ -57,7 +57,7 @@ const OTHER_KEYS: [string, string][] = [
   ['Delete', 'Erase the selection'],
   ['Esc', 'Cancel; clear the selection; close a group; leave an earlier version'],
   ['Page Down / Page Up', 'Next / previous scene'],
-  ['Ctrl', 'Copy in Move and Rotate; new starting face in Push/Pull (+ on the cursor)'],
+  ['Ctrl', 'Copy in Move and Rotate; new starting face in Push/Pull; keep the cut-away shapes in Subtract (+ on the cursor)'],
   ['F1', 'This list'],
 ];
 

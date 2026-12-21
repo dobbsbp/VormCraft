@@ -15,8 +15,9 @@ CHANGELOG.md when it ships.
 - **3D Text silently swaps fonts.** If the chosen font is not installed, the browser uses its
   default sans-serif without saying so.
 
-- **Inside-out solids already in files** (from older versions, imports or Reverse Faces) are only
-  reported (Entity Info), not fixed automatically. Push/Pull and Merge Shapes do not join them.
+- **Inside-out solids already in files** (from older versions, imports or Reverse Faces) are
+  reported (Entity Info), not fixed automatically. Merge Shapes, Subtract and Intersect turn them
+  the right way first (`orientSolidsOutward`); Push/Pull still does not join them.
 
 ## Rough edges (UX)
 - AI designs: a design file cannot be dropped on the window yet (paste or Open file…); a JSON
@@ -28,10 +29,14 @@ CHANGELOG.md when it ships.
 - Dimensions keep their own ends: moving the geometry on its own leaves them behind (move them
   together, or redraw). Zoom Extents does not count dimensions and labels.
 - After Ctrl+H the line under the cursor stays highlighted until the mouse moves.
-- A box drawn on a face becomes part of that face (a bump), not a solid of its own. Merge Shapes
-  explains this, but it still surprises people. A "make this a solid/group" hint or command could
-  help.
-- The toolbar wraps to two rows below about 1300 px wide.
+- A box drawn on a face becomes part of that face (a bump), not a solid of its own. Merge Shapes,
+  Subtract and Intersect explain this (draw it apart, or make each a group), but it still
+  surprises people. A command to make a bump a solid of its own (closing it where it meets the
+  face) would remove the extra steps.
+- The top bar keeps to one row on narrower windows by dropping button words, then narrowing gaps
+  (`fitToolbar`); it has not been checked by eye at many widths, nor in Viewer mode.
+- Merge Shapes (Unify) on a component makes a plain group; Subtract and Intersect keep it a
+  component of its own. Make Merge do the same.
 - When the top bar is hidden, its tab is small (14 px tall) and may be hard to find.
 - The floating Materials window has not been checked on small screens (below 900 px), nor beside
   Viewer mode.
@@ -40,33 +45,18 @@ CHANGELOG.md when it ships.
 - Library preview pictures are kept in localStorage (about 10–20 KB each). Fine for 49 items;
   move them to IndexedDB if the library grows a lot.
 
-## For 1.0 (1 January 2027)
-- **Manifold in double precision (Mesh64), if it is released in time.** The maintainer will test it
-  on a separate copy of VormCraft first.
-  - Upstream: elalish/manifold pull request #2082, "Add Mesh64 to the JS bindings": `Mesh64`
-    (positions as `Float64Array`), `new Manifold(mesh64)` and `manifold.getMesh64()`. On 25
-    November 2026 it was open, not yet approved, with all checks passing and no conflicts. Not in
-    a release yet: the latest manifold-3d is 3.5.5 (13 November); VormCraft uses 3.5.4.
-  - Wait for it to be merged and published in a manifold-3d release, then update `package.json`
-    and THIRD_PARTY_NOTICES.md. (To try it before then, build the pull request's JS bindings
-    locally and install that build in the copy.)
-  - All Manifold calls are in `src/core/boolean/manifold.ts`:
-    - `toManifold`: build a `k.Mesh64` instead of `k.Mesh`. Its positions must come straight
-      from the model's vertices (`Float64Array`): today they come from `triangulateFaces`
-      (`tri.positions`, a `Float32Array` also used for display), which would throw the extra
-      precision away before Manifold sees it. The triangle indices and face ids stay as they are.
-    - `booleanInPlace`: `r.getMesh64()` instead of `r.getMesh()`; `rebuildFaces` reads
-      `vertProperties` the same way.
-    - Then see what the float32 workarounds still do: `refinePoint` (re-solving new points from
-      the exact planes) and snapping result points back to the original vertices. Keep the snap
-      (it keeps vertex ids); measure whether `refinePoint` still changes anything before removing
-      it.
-  - Tests: `npm test` (the boolean-heavy suites: push/pull, Follow Me, Merge Shapes, openings,
-    walls, the Library building every item), plus new ones far from the origin (100 m and more,
-    where float32 is only good to about 0.01 mm) checking cuts and unions land exactly and solids
-    stay closed. Compare speed on a large design, and the size of the .wasm. Try the desktop app
-    and the web app.
-  - If it is not released in time, it waits for a release after 1.0.
+## For 1.0
+- **Manifold in double precision (Mesh64): built and measured (branch `manifold-4-test`, not
+  released yet).** manifold-3d 4.0.0 has Mesh64; `toManifold` builds one from the model's own
+  double positions and `booleanInPlace` reads `getMesh64()`.
+  - `refinePoint` (re-solving float32 points from their planes) is removed: across the whole test
+    suite (33,167 points) it moved none by more than 4e-12 mm, and every test passes without it.
+    Snapping result points back to the original vertices stays (it keeps vertex ids).
+  - Speed against 0.9.8 (3.5.4), same machine, 3 runs each: building every Library item about
+    515 → 470 ms; 225 holes drilled one by one in a 2 m plate about 23.7 → 22.1 s at the origin
+    and 33.1 → 21.9 s 1 km from it. `manifold.wasm` grows from 541 KB to 602 KB (+11 %).
+  - Still to do: try the web app (the desktop app was tried by hand: booleans, Follow Me with a
+    rounded profile, thin walls far from the origin, STL export).
 
 ## Unfinished / planned
 - **After 1.0, from the code review of 0.9.0 (November 2026):**

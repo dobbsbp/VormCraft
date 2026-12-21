@@ -9,8 +9,13 @@ bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 - New Shapes button on the toolbar, with Merge Shapes, Subtract and Intersect. They are also in the right-click menu under Shapes, and in Search.
 - Subtract: select the shapes, choose Subtract and click the one to keep. The others are removed and leave their form cut out of it, so a cylinder pushed through a box leaves a round hole. With nothing selected, click the shape to keep, then the shape to cut away.
 - Intersect: select two or more solids to keep only the space they all fill.
-- Both work on loose solids and on groups. A group that is cut stays a group, with its name, tag and paint. If the shapes do not overlap, VormCraft says so and changes nothing.
+- Subtract is also in the tools on the left, with the key X. Press Ctrl first to keep the shapes you cut away.
+- Both work on loose solids and on groups. A group that is cut stays a group, with its name, tag and paint. Cutting one copy of a component makes it a component of its own and leaves the other copies as they were. If the shapes do not overlap, VormCraft says so and changes nothing.
 - Merge Shapes has moved into the right-click menu's new Shapes submenu.
+- Merge Shapes, Subtract and Intersect now turn a solid that is inside out the right way first, instead of treating it as a hole.
+- When two shapes are really one solid (a box drawn on another shape's face and pulled out), Subtract and Intersect explain how to make them separate.
+- Cuts and joins are now worked out in full precision, so thin walls stay exact even on a model far from the origin, and cutting there is faster.
+- On a narrower window the top bar stays on one row for longer: Import, Library, Shapes and Export show only their icons first.
 
 ## 0.9.8
 

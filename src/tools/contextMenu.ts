@@ -54,7 +54,7 @@ export function contextMenuItems(c: ToolController, host: MenuHost): MenuEntry[]
       label: 'Shapes',
       items: [
         { label: 'Merge Shapes…', run: () => host.mergeShapes(), disabled: sel.faces.size + groups < 2 },
-        { label: 'Subtract', run: () => c.setTool('subtract') },
+        { label: 'Subtract', run: () => c.setTool('subtract'), shortcut: 'X' },
         { label: 'Intersect', run: () => c.intersectSelection(), disabled: sel.faces.size + groups < 2 },
       ],
     },

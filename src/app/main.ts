@@ -43,7 +43,7 @@ import { UNIT_CHOICES } from '../doc/Units';
 const NAV_HINT = 'Orbit: middle-drag · Pan: right-drag · Re-centre: double middle-click · Zoom: wheel · Lock axis: arrow keys';
 
 /** Palette order (pairs per row, like the reference layout). Shortcuts come from the keymap. */
-const TOOLS: { id: ToolId; icon: string; label: string }[] = [
+const TOOLS: { id: ToolId; icon: string; label: string; keywords?: string[] }[] = [
   { id: 'select', icon: ICONS.select, label: 'Select' },
   { id: 'lasso', icon: ICONS.lasso, label: 'Lasso Select' },
   { id: 'eraser', icon: ICONS.eraser, label: 'Eraser' },
@@ -59,6 +59,7 @@ const TOOLS: { id: ToolId; icon: string; label: string }[] = [
   { id: 'pushpull', icon: ICONS.pushpull, label: 'Push/Pull' },
   { id: 'offset', icon: ICONS.offset, label: 'Offset' },
   { id: 'followMe', icon: ICONS.followMe, label: 'Follow Me' },
+  { id: 'subtract', icon: ICONS.subtract, label: 'Subtract', keywords: ['shapes', 'cut', 'cut away', 'difference', 'hole', 'minus', 'remove', 'boolean', 'solid'] },
   { id: 'paint', icon: ICONS.paint, label: 'Paint Bucket' },
   { id: 'move', icon: ICONS.move, label: 'Move' },
   { id: 'rotate', icon: ICONS.rotate, label: 'Rotate' },
@@ -267,6 +268,7 @@ async function start(): Promise<void> {
       docName.innerHTML = icon ? `<span class="doc-where">${icon}</span>` : '';
       docName.append(`${files.name}${controller.dirty ? ' •' : ''}`);
       docName.title = `${controller.dirty ? `${files.name} (changes not saved)` : files.name}\n${place === 'nowhere' ? 'Not saved yet' : `Saved in ${files.whereText()}`}\nClick for Design Properties (units, where it is saved)`;
+      refitToolbar(); // a longer name may need more room
     }
     if (title === shownTitle) return;
     shownTitle = title;
@@ -497,7 +499,7 @@ Keep shapes: leave every solid as it is and put them together in one group.${
     menu.open(
       [
         { label: 'Merge Shapes…', run: () => void mergeShapes(), shortcut: 'selected' },
-        { label: 'Subtract', run: () => setTool('subtract'), shortcut: 'click two shapes' },
+        { label: 'Subtract', run: () => setTool('subtract'), shortcut: 'X' },
         { label: 'Intersect', run: () => controller.intersectSelection(), shortcut: 'selected' },
       ],
       r.left - 2,
@@ -599,6 +601,7 @@ Keep shapes: leave every solid as it is and put them together in one group.${
       drive = null;
     }
     driveButton!.style.display = drive ? '' : 'none';
+    refitToolbar();
     update();
   };
 
@@ -889,7 +892,7 @@ function commandList(viewer: Viewer, controller: ToolController, files: FileComm
   const tools: Command[] = TOOLS.map((t) => ({
     id: `tool:${t.id}`,
     name: t.label,
-    keywords: ['tool'],
+    keywords: ['tool', ...(t.keywords ?? [])],
     shortcut: keyOf((b) => b.action.type === 'tool' && b.action.tool === t.id),
     run: () => setTool(t.id),
   }));
@@ -936,7 +939,6 @@ function commandList(viewer: Viewer, controller: ToolController, files: FileComm
     { id: 'edit:selectall', name: 'Select All', keywords: ['edit', 'selection'], shortcut: 'Ctrl+A', run: () => controller.selectAll() },
     { id: 'edit:delete', name: 'Delete Selection', keywords: ['edit', 'erase', 'remove'], shortcut: 'Delete', run: () => controller.deleteSelection() },
     { id: 'shapes:merge', name: 'Merge Shapes…', keywords: ['shapes', 'union', 'unify', 'join', 'combine', 'boolean', 'solid'], run: mergeShapes },
-    { id: 'shapes:subtract', name: 'Subtract Shapes', keywords: ['shapes', 'cut', 'cut away', 'difference', 'hole', 'minus', 'remove', 'boolean', 'solid'], run: () => setTool('subtract') },
     { id: 'shapes:intersect', name: 'Intersect Shapes', keywords: ['shapes', 'common', 'overlap', 'shared', 'boolean', 'solid'], run: () => controller.intersectSelection() },
     { id: 'group:make', name: 'Make Group', keywords: ['group', 'combine'], shortcut: 'Ctrl+G', run: () => controller.makeGroup() },
     { id: 'component:make', name: 'Make Component', keywords: ['component', 'linked', 'copies', 'instance', 'block'], run: () => controller.makeComponent() },
@@ -1009,9 +1011,7 @@ function setToolCursor(id: ToolId, copy: boolean): void {
   const key = `${id}${copy ? '+' : ''}`;
   if (shownCursor === key || !canvas) return;
   shownCursor = key;
-  // Subtract is not in the palette (it is in the Shapes menu), so its icon is given here.
-  const icon = id === 'subtract' ? ICONS.subtract : (TOOLS.find((t) => t.id === id)?.icon ?? '');
-  if (!cursors.has(key)) cursors.set(key, toolCursor(id, icon, copy));
+  if (!cursors.has(key)) cursors.set(key, toolCursor(id, TOOLS.find((t) => t.id === id)?.icon ?? '', copy));
   canvas.style.setProperty('--tool-cursor', cursors.get(key)!);
 }
 
@@ -1272,6 +1272,7 @@ function topBarToggle(): { toggle(): void; hidden(): boolean } {
   const set = (hidden: boolean) => {
     app.classList.toggle('toolbar-hidden', hidden);
     store(TOOLBAR_KEY, hidden ? '1' : null);
+    refitToolbar();
   };
   set(stored(TOOLBAR_KEY) === '1');
   return { toggle: () => set(!app.classList.contains('toolbar-hidden')), hidden: () => app.classList.contains('toolbar-hidden') };
@@ -1379,7 +1380,38 @@ function buildToolbar(viewer: Viewer, controller: ToolController, files: FileCom
   showBar.classList.add('toolbar-show');
   bar.append(hide, showBar);
   const viewButtons: ViewButtons = { views: viewsButton, style, projection, scenes, tags, history, library: libraryButton };
+  fitToolbar(bar);
   return { undoButton, redoButton, materialsButton, viewButtons, driveButton };
+}
+
+/** Fit the top bar again (after its contents change width, such as the design's name). */
+let refitToolbar = (): void => {};
+
+/**
+ * Keep the top bar on one row on narrower windows. Rather than guessing widths, it looks whether
+ * the buttons wrap: if they do, the buttons with words (Import, Library, Shapes, Export) show only
+ * their icons (their tooltips still say what they are); if they still wrap, the gaps and the
+ * design's name get narrower. Below that it wraps as before.
+ */
+function fitToolbar(bar: HTMLElement): void {
+  const wraps = () => {
+    const tops = Array.from(bar.children).filter((c) => c.getClientRects().length > 0).map((c) => c.getBoundingClientRect().top);
+    return tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 16;
+  };
+  const fit = () => {
+    bar.classList.remove('toolbar-compact', 'toolbar-compact-more');
+    if (wraps()) bar.classList.add('toolbar-compact');
+    if (wraps()) bar.classList.add('toolbar-compact-more');
+  };
+  refitToolbar = fit;
+  let width = -1;
+  // Only a change of width can change the wrapping (fitting changes the height, which would
+  // otherwise call this again).
+  new ResizeObserver(() => {
+    if (bar.clientWidth === width) return;
+    width = bar.clientWidth;
+    fit();
+  }).observe(bar);
 }
 
 /** Where a design saved for the first time went last time on this device ('computer' or 'drive'). */

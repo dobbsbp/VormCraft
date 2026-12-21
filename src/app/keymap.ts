@@ -45,6 +45,8 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   tool('S', 's', 'Scale', 'scale'),
   tool('F', 'f', 'Offset', 'offset'),
   shiftTool('p', 'Follow Me', 'followMe'),
+  // Not a SketchUp default (its Subtract has no key).
+  tool('X', 'x', 'Subtract', 'subtract'),
   tool('E', 'e', 'Eraser', 'eraser'),
   tool('B', 'b', 'Paint Bucket', 'paint'),
   tool('T', 't', 'Tape Measure', 'tape'),

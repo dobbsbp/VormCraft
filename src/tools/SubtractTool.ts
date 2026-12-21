@@ -2,6 +2,13 @@ import type { FaceId } from '../core/model/Model';
 import type { GroupId } from '../doc/Groups';
 import type { Preview, SolidShape, Tool, ToolContext, ToolEvent } from './types';
 
+/**
+ * Why shapes that look separate count as one solid (Subtract and Intersect): a box drawn on
+ * another shape's face, and pulled out, is part of that shape.
+ */
+export const ONE_SOLID =
+  'A box drawn on another shape’s face is part of that shape, not a solid of its own. Draw it apart from other faces (and Move it into place), or make each shape a group (Ctrl+G), to cut or intersect with it.';
+
 /** Two shapes are the same shape (the same group, or the same faces). */
 function sameShape(a: SolidShape, b: SolidShape): boolean {
   if ('group' in a || 'group' in b) return 'group' in a && 'group' in b && a.group === b.group;
@@ -20,6 +27,8 @@ export class SubtractTool implements Tool {
   private keep: SolidShape | null = null;
   private hover: SolidShape | null = null;
   private message: string | null = null;
+  /** Ctrl: keep the cut-away shapes (for the next cut, as Move's copy mode is for the next move). */
+  private keepCutters = false;
 
   constructor(
     private readonly ctx: ToolContext,
@@ -27,8 +36,8 @@ export class SubtractTool implements Tool {
     private readonly shapeAt: (face: FaceId | null, group: GroupId | null) => SolidShape | null,
     /** The solid shapes in the selection (see ToolController.selectedShapes). */
     private readonly selected: () => SolidShape[],
-    /** Cut `cutters` from `keep` (one undo step; a failure is reported by the controller). */
-    private readonly cut: (keep: SolidShape, cutters: SolidShape[]) => void,
+    /** Cut `cutters` from `keep` (one undo step; a failure is reported by the controller), removing them unless `keepCutters`. */
+    private readonly cut: (keep: SolidShape, cutters: SolidShape[], keepCutters: boolean) => void,
   ) {}
 
   /** The selected shapes to choose from, when there are two or more and no shape is picked yet. */
@@ -39,11 +48,21 @@ export class SubtractTool implements Tool {
   }
 
   hint(): string {
+    const ctrl = this.keepCutters ? ' The cut-away shapes are kept (Ctrl to switch off).' : ' Ctrl: keep the cut-away shapes.';
     const n = this.choices().length;
-    if (n) return `Subtract: ${n} shapes are selected. Click the one to keep; the ${n === 2 ? 'other is' : 'others are'} cut away from it.`;
+    if (n) return `Subtract: ${n} shapes are selected. Click the one to keep; the ${n === 2 ? 'other is' : 'others are'} cut away from it.${ctrl}`;
     return this.keep === null
-      ? 'Subtract: click the shape to keep (the one to cut into). Or select the shapes first, then click the one to keep.'
-      : 'Now click the shape to cut away: it is removed and leaves its form cut out of the first shape. Esc starts again.';
+      ? `Subtract: click the shape to keep (the one to cut into). Or select the shapes first, then click the one to keep.${ctrl}`
+      : `Now click the shape to cut away: it leaves its form cut out of the first shape. Esc starts again.${ctrl}`;
+  }
+
+  toggleCopy(): boolean {
+    this.keepCutters = !this.keepCutters;
+    return this.keepCutters;
+  }
+
+  copying(): boolean {
+    return this.keepCutters;
   }
 
   vcbLabel(): string {
@@ -76,7 +95,7 @@ export class SubtractTool implements Tool {
     // not selected starts the two-click way instead.
     if (choices.some((s) => sameShape(s, shape))) {
       this.hover = null;
-      this.cut(shape, choices.filter((s) => !sameShape(s, shape)));
+      this.cut(shape, choices.filter((s) => !sameShape(s, shape)), this.keepCutters);
       return;
     }
     if (this.keep === null) {
@@ -84,13 +103,15 @@ export class SubtractTool implements Tool {
       return;
     }
     if (sameShape(this.keep, shape)) {
-      this.message = 'That is the shape to keep: click the other shape, the one to cut away.';
+      // Two clicks on what looks like two shapes but is one solid (a box pulled out of a face)
+      // land here too, so say why as well.
+      this.message = `That is part of the shape to keep: click the other shape, the one to cut away. ${ONE_SOLID}`;
       return;
     }
     const keep = this.keep;
     this.keep = null;
     this.hover = null;
-    this.cut(keep, [shape]);
+    this.cut(keep, [shape], this.keepCutters);
   }
 
   notice(): string | null {
@@ -107,9 +128,11 @@ export class SubtractTool implements Tool {
     this.keep = null;
   }
 
+  // After a change (a cut included) keeping the cut-away shapes ends, as Move's copy mode does.
   reset(): void {
     this.keep = null;
     this.hover = null;
+    this.keepCutters = false;
   }
 
   preview(): Preview {

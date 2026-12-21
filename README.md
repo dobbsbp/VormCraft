@@ -66,9 +66,9 @@ All versions have the same version number and open the same `.vorm` files.
 - **Points**: click where two or more lines meet to select that corner, then Move, Rotate or Scale it; the faces around it stretch (or fold) to follow. The arrow keys lock the axis.
 - **Shapes** (toolbar button, right-click → Shapes, or Search): combine solids and groups.
   - **Merge Shapes…**: overlapping flat faces in one plane become one face; for solids and groups, choose **Unify** (one solid, with the faces inside removed) or **Keep shapes** (put together in one group, unchanged). Flat faces selected along with solids (such as the circle left inside a Follow Me ring) are left as they are.
-  - **Subtract**: select the shapes, choose Subtract and click the one to keep; the others are removed and leave their form cut out of it. With nothing selected, click the shape to keep, then the shape to cut away. A cylinder pushed through a box leaves a round hole with true circle edges.
+  - **Subtract** (also in the tools, key **X**): select the shapes, choose Subtract and click the one to keep; the others are removed and leave their form cut out of it. With nothing selected, click the shape to keep, then the shape to cut away. Press **Ctrl** first to keep the cut-away shapes. A cylinder pushed through a box leaves a round hole with true circle edges.
   - **Intersect**: select two or more solids and keep only the space they all fill.
-  - Loose solids and groups can be mixed. A group that is cut stays a group, with its name, tag and paint. Each is one undo step, and if it isn't possible (the shapes don't overlap, or a shape isn't a closed solid) it says why and changes nothing.
+  - Loose solids and groups can be mixed. A group that is cut stays a group, with its name, tag and paint; cutting one copy of a component makes it a component of its own, leaving the other copies as they were. Solids that are inside out are turned the right way first. Each is one undo step, and if it isn't possible (the shapes don't overlap, or a shape isn't a closed solid) it says why and changes nothing. A box drawn on another shape's face is part of that shape; draw it apart, or make it a group, to cut with it.
 - **Wall**: click along the floor to draw walls (or type each length), and click the first corner to close a room. Type `thickness, height` (`150, 2700`); Ctrl puts the walls centred on the line, to its left or to its right. The walls come out as one closed solid in a group.
 - **Section Plane**: click a face to cut the model there and look inside (click the ground for a level cut), then type a distance to move the cut. The cut is outlined and filled. Drag a plane's outline with the tool to slide it along, and the cut follows as you drag (it snaps to points, or type how far); Move slides a plane straight along too, and Rotate turns it. **Section tips** in the status bar explain placing, moving and removing cuts. Click a plane's outline to select it (Delete removes it, as does the Eraser); right-click it to reverse the cut, turn it off or hide the planes. Scenes remember the cut.
 - **Eraser**, **Tape Measure** (measure, place guides, rescale the model) and **Text** labels (Delete, the Eraser, a box or right-click erases them; drag to move, double-click to edit).
@@ -202,11 +202,11 @@ Standard views (top, front, iso, …), Zoom Window, Previous View, display style
 | K | Back Edges | Shift+S | Search commands |
 | Ctrl+G | Make Group | Esc | Cancel / clear selection / close group |
 | Ctrl+I | Import SketchUp, OBJ, STL or DXF | Ctrl+A | Select everything in the model |
-| Ctrl | Copy (Move, Rotate); new starting face (Push/Pull) | Ctrl+H / Ctrl+Shift+H | Hide selection / Unhide all |
+| Ctrl | Copy (Move, Rotate); new starting face (Push/Pull); keep the cut-away shapes (Subtract) | Ctrl+H / Ctrl+Shift+H | Hide selection / Unhide all |
 | Delete | Erase selection | Page Down / Page Up | Next / previous scene |
 | Ctrl+Z / Ctrl+Y | Undo / Redo | Ctrl+N / O / S | New / Open / Save |
 | Ctrl+Shift+S | Save As | Esc | Leave an earlier version (History) |
-| F1 | Keyboard and mouse reference | | |
+| F1 | Keyboard and mouse reference | X | Subtract |
 
 ---
 

@@ -7,6 +7,7 @@ import type { FaceId, HalfEdgeId, Model, VertexId } from '../model/Model';
 import { assembleFaces, traceLoops } from '../model/region';
 import { mergeCoplanarFaces, removeCollinearVertices, retagCurves, type CurveCandidate } from './cleanup';
 import { extractGeometry } from './group';
+import { orientSolidsOutward } from './orient';
 
 /** Thrown when the selected shapes cannot be merged (the message says why). */
 export class MergeError extends Error {}
@@ -97,12 +98,16 @@ function solidFaces(model: Model, what: string): FaceId[] {
 /**
  * Subtract (cut the tool away from the target) or intersect (keep only the space both fill) two
  * closed solids, each in a model of its own. `target` is changed in place and `tool` is left as it
- * was. Cut faces lying level with a neighbour are merged, true circle edges are kept. Throws a
+ * was, except that an inside-out solid in either is turned the right way first. Cut faces lying
+ * level with a neighbour are merged, true circle edges are kept. Throws a
  * MergeError when the shapes do not overlap or nothing would be left. Returns the result's faces.
  */
 export function cutSolids(target: Model, tool: Model, op: 'subtract' | 'intersect'): FaceId[] {
   const targetFaces = solidFaces(target, op === 'subtract' ? 'shape to cut from' : 'first shape');
   const toolFaces = solidFaces(tool, op === 'subtract' ? 'shape to cut away' : 'second shape');
+  // An inside-out solid would count as a hole: turn it the right way first (face ids are kept).
+  orientSolidsOutward(target);
+  orientSolidsOutward(tool);
   const a: SolidRef = { model: target, faces: targetFaces };
   const b: SolidRef = { model: tool, faces: toolFaces };
   const volA = manifoldVolume(null, a);

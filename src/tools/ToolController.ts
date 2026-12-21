@@ -14,7 +14,7 @@ import type { DrawingLabel, DrawingPart } from '../io/dxfImport';
 import { ALL_PARTS, applyScene, captureScene, type SceneId, type SceneParts, type SceneView } from '../doc/Scenes';
 import { extractGeometry, mergeGeometry, modelBounds } from '../core/ops/group';
 import { cutSolids, mergeFlatFaces, shapesOf, unifySolids } from '../core/ops/mergeShapes';
-import { reverseFaces } from '../core/ops/orient';
+import { orientSolidsOutward, reverseFaces } from '../core/ops/orient';
 import { modelKey } from '../core/model/modelKey';
 import { scaling, selectionVertices, transformVertices } from '../core/ops/transform';
 import { pointVertices } from '../core/ops/points';
@@ -53,7 +53,7 @@ import { dimensionDragPoint, dimensionLayout } from './dimension';
 import { AXES, rayPlane } from './geom';
 import { PlaceTool, type Placeable } from './PlaceTool';
 import type { AxisLock, InferenceHints, Preview, Projector, Ray, SolidShape, Snap, Tool, ToolContext, ToolEvent, ToolId } from './types';
-import { SubtractTool } from './SubtractTool';
+import { ONE_SOLID, SubtractTool } from './SubtractTool';
 import { formatLength, setActiveUnits } from './units';
 import { DimensionTool } from './DimensionTool';
 
@@ -170,7 +170,7 @@ export class ToolController {
         this.ctx,
         (face, group) => this.solidShapeAt(face, group),
         () => this.selectedShapes(),
-        (keep, cutters) => this.cutShapes('subtract', keep, cutters),
+        (keep, cutters, keepCutters) => this.cutShapes('subtract', keep, cutters, keepCutters),
       ),
       place: new PlaceTool(
         this.ctx,
@@ -387,7 +387,7 @@ export class ToolController {
   toggleCopy(quiet = false): boolean {
     if (!this.tool.toggleCopy) return false;
     const on = this.tool.toggleCopy();
-    const what = this.tool.id === 'pushpull' ? 'new starting face' : 'copy mode';
+    const what = this.tool.id === 'pushpull' ? 'new starting face' : this.tool.id === 'subtract' ? 'keep the cut-away shapes' : 'copy mode';
     // A tool using Ctrl for something else (Wall: which side of the line) says what it did.
     const own = this.tool.copying ? null : (this.tool.notice?.() ?? null);
     this.notice = quiet ? null : (own ?? (on ? `${this.tool.name}: ${what} on (press Ctrl again to switch off)` : `${this.tool.name}: ${what} off`));
@@ -1043,6 +1043,7 @@ export class ToolController {
     }
     let made: GroupId | null = null;
     let added: FaceId[] = [];
+    let turned = 0;
     this.run(() =>
       this.apply(
         () => {
@@ -1057,6 +1058,8 @@ export class ToolController {
             children.push(...this.doc.groups.children(id));
             this.doc.groups.items.delete(id);
           }
+          // An inside-out solid would count as a hole in the union: turn it the right way first.
+          turned = orientSolidsOutward(work);
           unifySolids(work, shapesOf(work, work.faces.keys()).solids);
           if (shapeFaces.length === 0) {
             made = this.doc.groups.add(work, this.doc.editing, { name });
@@ -1075,8 +1078,10 @@ export class ToolController {
     );
     if (made !== null) this.selection.set([], [], [], [made]);
     else if (added.length) this.selection.set(added, []);
-    if (this.error === null && plan.flatLeft) {
-      this.notice = `Unified the solids. ${plan.flatLeft === 1 ? 'A flat face' : `${plan.flatLeft} flat faces`} in the selection ${plan.flatLeft === 1 ? 'was' : 'were'} left as ${plan.flatLeft === 1 ? 'it was' : 'they were'} (only closed solids are unified).`;
+    if (this.error === null && (plan.flatLeft || turned)) {
+      const flat = plan.flatLeft ? ` ${plan.flatLeft === 1 ? 'A flat face' : `${plan.flatLeft} flat faces`} in the selection ${plan.flatLeft === 1 ? 'was' : 'were'} left as ${plan.flatLeft === 1 ? 'it was' : 'they were'} (only closed solids are unified).` : '';
+      const out = turned ? ` ${turned === 1 ? 'A solid was' : `${turned} solids were`} inside out and ${turned === 1 ? 'was' : 'were'} turned the right way first.` : '';
+      this.notice = `Unified the solids.${flat}${out}`;
       this.onUpdate();
     }
   }
@@ -1090,6 +1095,7 @@ export class ToolController {
     const { flat } = shapesOf(this.doc.model, this.selection.faces);
     if (flat.length && shapes.length >= 1)
       return { error: 'Intersect works on closed solids only, and some of the selected shapes are flat faces or open surfaces. Select only solids (or groups of them).' };
+    if (shapes.length === 1) return { error: `Only one solid is selected: select two or more solids to intersect. ${ONE_SOLID}` };
     if (shapes.length < 2) return { error: 'Select two or more solids to intersect (Shift adds to the selection). Only the space they all fill is kept.' };
     return { shapes };
   }
@@ -1124,38 +1130,65 @@ export class ToolController {
   }
 
   /**
-   * Subtract (cut each of `cutters` away from `target`, and remove them) or intersect (keep only
-   * the space all the shapes fill). One undo step. A group target stays a group (name, tag and
-   * paint kept); loose geometry stays loose geometry. The result is selected.
+   * Subtract (cut each of `cutters` away from `target`) or intersect (keep only the space all the
+   * shapes fill). One undo step. A group target stays a group (name, tag and paint kept); a
+   * component target becomes a component of its own, as Make Unique would (its other copies are
+   * not cut); loose geometry stays loose geometry. The cutters are removed, unless `keepCutters`
+   * (Subtract with Ctrl): then they stay as they were, a loose one cut from loose geometry
+   * becoming a group, so it does not stick to the cut it made. Inside-out solids are turned the
+   * right way first. The result is selected.
    */
-  cutShapes(op: 'subtract' | 'intersect', target: SolidShape, cutters: readonly SolidShape[]): void {
+  cutShapes(op: 'subtract' | 'intersect', target: SolidShape, cutters: readonly SolidShape[], keepCutters = false): void {
     const model = this.doc.model;
     let made: GroupId | null = null;
     let added: FaceId[] = [];
+    let turned = 0;
+    let keptAsGroups = 0;
     let done = false;
     this.run(() =>
       this.apply(
         () => {
           // Take each shape out into a model of its own (groups are removed; groups inside them
-          // move out a level, or into the result when they were inside the target).
-          const moved: (() => void)[] = [];
-          const takeOut = (s: SolidShape, into: () => GroupId | null): Model => {
-            if ('faces' in s) return extractGeometry(model, s.faces.filter((f) => model.faces.has(f)), []);
-            const g = this.doc.groups.get(s.group);
-            if (!g) throw new Error('That group no longer exists');
-            const work = new Model();
-            mergeGeometry(work, g.model);
-            const children = this.doc.groups.children(s.group);
-            this.doc.groups.items.delete(s.group);
-            moved.push(() => {
-              for (const c of children) c.parent = into();
-            });
+          // move out a level, or into the result when they were inside the target). A kept
+          // cutter is copied instead, and put back afterwards.
+          const after: (() => void)[] = [];
+          const takeOut = (s: SolidShape, into: () => GroupId | null, keep: boolean): Model => {
+            let work: Model;
+            if ('faces' in s) {
+              work = extractGeometry(model, s.faces.filter((f) => model.faces.has(f)), []);
+              if (keep) {
+                const copy = work.clone();
+                after.push(() => {
+                  if (made !== null) mergeGeometry(model, copy);
+                  else {
+                    this.doc.groups.add(copy, this.doc.editing);
+                    keptAsGroups++;
+                  }
+                });
+              }
+            } else {
+              const g = this.doc.groups.get(s.group);
+              if (!g) throw new Error('That group no longer exists');
+              work = new Model();
+              mergeGeometry(work, g.model);
+              if (!keep) {
+                const children = this.doc.groups.children(s.group);
+                this.doc.groups.items.delete(s.group);
+                after.push(() => {
+                  for (const c of children) c.parent = into();
+                });
+              }
+            }
+            turned += orientSolidsOutward(work);
             return work;
           };
           const group = 'group' in target ? this.doc.groups.get(target.group) : undefined;
+          const def = group?.component ? this.doc.groups.components.get(group.component.id) : undefined;
+          // Cutting the only copy of a component keeps its name; otherwise it gets one of its own.
+          const component = def ? (this.doc.groups.instances(def.id).length > 1 ? this.doc.groups.uniqueComponentName(def.name) : def.name) : null;
           const keep = group ? { name: group.name, tag: group.tag, material: group.material } : null;
-          const work = takeOut(target, () => made ?? this.doc.editing);
-          for (const c of cutters) cutSolids(work, takeOut(c, () => this.doc.editing), op);
+          const work = takeOut(target, () => made ?? this.doc.editing, false);
+          for (const c of cutters) cutSolids(work, takeOut(c, () => this.doc.editing, keepCutters), op);
           if (keep) {
             made = this.doc.groups.add(work, this.doc.editing, {
               name: keep.name,
@@ -1167,7 +1200,8 @@ export class ToolController {
             mergeGeometry(model, work);
             added = [...model.faces.keys()].filter((f) => !before.has(f));
           }
-          for (const m of moved) m();
+          for (const m of after) m();
+          if (made !== null && component !== null) this.doc.groups.makeComponent(made, { name: component });
           done = true;
         },
         undefined,
@@ -1178,6 +1212,11 @@ export class ToolController {
     if (!done) return;
     if (made !== null) this.selection.set([], [], [], [made]);
     else if (added.length) this.selection.set(added, []);
+    const notes = [
+      ...(turned ? [`${turned === 1 ? 'A solid was' : `${turned} solids were`} inside out and ${turned === 1 ? 'was' : 'were'} turned the right way first.`] : []),
+      ...(keptAsGroups ? [`The cut-away ${keptAsGroups === 1 ? 'shape was' : 'shapes were'} kept as ${keptAsGroups === 1 ? 'a group' : 'groups'}, so ${keptAsGroups === 1 ? 'it does' : 'they do'} not stick to the cut.`] : []),
+    ];
+    if (notes.length) this.notify(notes.join(' '));
   }
 
   /**

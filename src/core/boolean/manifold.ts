@@ -1,8 +1,7 @@
 import Module, { type Manifold, type ManifoldToplevel, type Mesh64 } from 'manifold-3d';
-import { makePlane, planesCoincide, signedDistance, toPlane2D, type Plane } from '../math/plane';
+import { makePlane, toPlane2D, type Plane } from '../math/plane';
 import { SpatialHash } from '../math/spatialHash';
-import { TOL } from '../math/tolerance';
-import { add, cross, distance, dot, scale, type Vec3 } from '../math/vec3';
+import { scale, type Vec3 } from '../math/vec3';
 import type { FaceId, HalfEdgeId, MaterialId, Model, VertexId } from '../model/Model';
 import { assembleFaces, traceLoops } from '../model/region';
 import { triangulateFaces } from '../triangulate';
@@ -104,8 +103,8 @@ export interface BooleanResult {
 /**
  * Replace the closed solid `targetFaces` in `model` by `target op tool`. Faces that survive keep their
  * ids (Manifold carries face ids through), so selection and neighbours stay meaningful. Result
- * vertices are snapped back to the exact original vertices, and new vertices are re-solved from
- * the exact planes they lie on, removing Manifold's float32 rounding.
+ * vertices are snapped back to the exact original vertices (keeping their ids); new vertices are
+ * Manifold's own, in double precision.
  */
 export function booleanInPlace(model: Model, targetFaces: ReadonlySet<FaceId>, tool: SolidRef, op: BooleanOp): BooleanResult {
   const toolFaces = [...tool.faces];
@@ -175,8 +174,6 @@ function rebuildFaces(
   const nTris = mesh.triVerts.length / 3;
   const faceID = mesh.faceID;
 
-  const incident: Set<number>[] = Array.from({ length: nVerts }, () => new Set());
-  for (let t = 0; t < nTris; t++) for (let k = 0; k < 3; k++) incident[mesh.triVerts[t * 3 + k]].add(faceID[t]);
 
   // Manifold may list one vertex more than once (`mergeFromVert` → `mergeToVert`): use one.
   const root = new Int32Array(nVerts).map((_, i) => i);
@@ -191,12 +188,11 @@ function rebuildFaces(
     const free = (q: Vec3) => snap.findAll(q).find((v) => !used.has(v));
     const existing = free(p);
     if (existing !== undefined) return existing;
-    const refined = refinePoint(p, [...incident[i]].map((f) => planes.get(f)).filter((x): x is Plane => !!x));
-    const existingRefined = free(refined);
-    if (existingRefined !== undefined) return existingRefined;
-    const v = model.addVertex(refined);
+    // Points come back in double precision (Mesh64), exact enough to use as they are: re-solving
+    // them from their planes, as was needed with float32, moved none by more than 1e-11 mm.
+    const v = model.addVertex(p);
     newVertices.push(v);
-    snap.insert(refined, v);
+    snap.insert(p, v);
     return v;
   };
   for (let i = 0; i < nVerts; i++) {
@@ -246,45 +242,4 @@ function rebuildFaces(
     });
   }
   return faces;
-}
-
-/**
- * Re-solve a float32 point from the exact planes it lies on: three independent planes give a
- * point, two give a line (closest point on it), one gives a projection.
- */
-function refinePoint(p: Vec3, planes: Plane[]): Vec3 {
-  const distinct: Plane[] = [];
-  for (const pl of planes) if (!distinct.some((d) => planesCoincide(d, pl))) distinct.push(pl);
-  let best: Vec3 | undefined;
-  if (distinct.length >= 3) {
-    let bestDet = 1e-6;
-    for (let i = 0; i < distinct.length; i++)
-      for (let j = i + 1; j < distinct.length; j++)
-        for (let k = j + 1; k < distinct.length; k++) {
-          const [A, B, C] = [distinct[i], distinct[j], distinct[k]];
-          const det = dot(A.normal, cross(B.normal, C.normal));
-          if (Math.abs(det) > bestDet) {
-            bestDet = Math.abs(det);
-            best = intersect3(A, B, C, det);
-          }
-        }
-  }
-  if (!best && distinct.length >= 2) {
-    const [A, B] = distinct;
-    const dir = cross(A.normal, B.normal);
-    if (dot(dir, dir) > 1e-12) {
-      const C: Plane = { ...A, origin: p, normal: dir };
-      best = intersect3(A, B, C, dot(A.normal, cross(B.normal, C.normal)));
-    }
-  }
-  if (!best && distinct.length >= 1) best = add(p, scale(distinct[0].normal, -signedDistance(distinct[0], p)));
-  // Float32 rounding is tiny; a large correction means the plane guess was wrong, so keep p.
-  return best && distance(best, p) <= Math.max(TOL * 10, 1e-6 * Math.hypot(...p)) ? best : p;
-}
-
-function intersect3(A: Plane, B: Plane, C: Plane, det: number): Vec3 {
-  const dA = dot(A.normal, A.origin);
-  const dB = dot(B.normal, B.origin);
-  const dC = dot(C.normal, C.origin);
-  return scale(add(add(scale(cross(B.normal, C.normal), dA), scale(cross(C.normal, A.normal), dB)), scale(cross(A.normal, B.normal), dC)), 1 / det);
 }

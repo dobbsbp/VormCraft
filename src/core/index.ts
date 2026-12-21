@@ -27,7 +27,7 @@ export { planeFrame, sectionCut, type SectionCut } from './ops/section';
 export { buildWalls, wallFootprint, type WallAlign, type WallFootprint } from './ops/wall';
 export { cutOpening, openingCorners, wallThickness, type Opening } from './ops/opening';
 export { inheritMaterials, paintFaces, unpaintMaterial } from './ops/materials';
-export { reverseFaces } from './ops/orient';
+export { orientSolidsOutward, reverseFaces } from './ops/orient';
 export { extractGeometry, mergeGeometry, modelBounds, scaleModel, transformModel } from './ops/group';
 export { cutSolids, mergeFlatFaces, MergeError, shapesOf, unifySolids } from './ops/mergeShapes';
 export { importMesh, meshBounds, type MeshImportOptions, type MeshImportResult, type MeshPolygon } from './ops/importMesh';

@@ -2180,6 +2180,28 @@ body.viewer-mode .scene-tab {
   white-space: nowrap;
 }
 
+/* A narrower window (fitToolbar in main.ts): buttons with words show only their icons, then the
+   gaps and the design's name narrow, so the top bar stays on one row. */
+.toolbar.toolbar-compact .icon-button.with-text > span {
+  display: none;
+}
+
+.toolbar.toolbar-compact .icon-button.with-text {
+  padding: 0 4px;
+}
+
+.toolbar.toolbar-compact-more .sep {
+  margin: 0 2px;
+}
+
+.toolbar.toolbar-compact-more .brand {
+  margin-right: 4px;
+}
+
+.toolbar.toolbar-compact-more .doc-name {
+  max-width: 140px;
+}
+
 .toolbar .doc-where svg {
   width: 14px;
   height: 14px;

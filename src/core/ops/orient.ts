@@ -1,4 +1,25 @@
+import { volume } from '../check/measure';
 import type { FaceId, Model } from '../model/Model';
+
+/**
+ * Turn every closed solid of `model` that is inside out (its faces facing in: a negative volume)
+ * the right way round, each part on its own. Used before booleans on solids taken out of the
+ * model (Merge Shapes, Subtract, Intersect), which would otherwise treat one as a hole. Returns
+ * how many were turned.
+ */
+export function orientSolidsOutward(model: Model): number {
+  let turned = 0;
+  const seen = new Set<FaceId>();
+  for (const f of [...model.faces.keys()]) {
+    if (seen.has(f) || !model.faces.has(f)) continue;
+    const part = model.connectedFaces(f, false);
+    for (const g of part) seen.add(g);
+    if (!model.isClosed(part) || volume(model, part) >= 0) continue;
+    reverseFaces(model, part);
+    turned++;
+  }
+  return turned;
+}
 
 /**
  * Reverse faces (turn them inside out): all at once, so a whole solid or surface can be turned
