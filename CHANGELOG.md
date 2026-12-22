@@ -16,6 +16,7 @@ bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 - When two shapes are really one solid (a box drawn on another shape's face and pulled out), Subtract and Intersect explain how to make them separate.
 - Cuts and joins are now worked out in full precision, so thin walls stay exact even on a model far from the origin, and cutting there is faster.
 - On a narrower window the top bar stays on one row for longer: Import, Library, Shapes and Export show only their icons first.
+- The red, green and blue axes now run out to the horizon, instead of stopping just past the model.
 
 ## 0.9.8
 

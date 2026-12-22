@@ -168,6 +168,8 @@ export class Viewer implements SceneView {
    * (`freeOverlay`), such as a plane being moved up past the cut.
    */
   private readonly unclipped = new THREE.Group();
+  /** The axes out to the horizon, drawn after the model (see `buildHorizonAxes`). */
+  private readonly horizonAxes = buildHorizonAxes();
   /** A section plane being moved (`Preview.sectionMove`): it cuts the view in place of the active one. */
   private sectionLive: { id: SectionId; point: Vec3; normal: Vec3 } | null = null;
   private readonly freeSection = new THREE.Group();
@@ -707,6 +709,7 @@ export class Viewer implements SceneView {
       if (this.nav.projection === 'parallel') this.nav.syncParallel(this.ortho, sphere);
       this.backdropLayer.update(this.view());
       this.renderer.render(this.scene, this.view());
+      this.renderHorizonAxes();
       this.renderUnclipped();
       this.drawScreenOverlay();
     });
@@ -785,6 +788,14 @@ export class Viewer implements SceneView {
   }
 
   /** The second pass: what the section cut must not hide, over the model already drawn (keeping its depth). */
+  /** The axes beyond the view's far limit (see `buildHorizonAxes`), over the sky and ground only. */
+  private renderHorizonAxes(): void {
+    const autoClear = this.renderer.autoClear;
+    this.renderer.autoClear = false;
+    this.renderer.render(this.horizonAxes, this.view());
+    this.renderer.autoClear = autoClear;
+  }
+
   private renderUnclipped(): void {
     if (!this.freeSection.children.length && !this.freeOverlay.children.length) return;
     const clip = this.renderer.clippingPlanes;
@@ -1600,10 +1611,31 @@ function capturePointer(el: Element, pointerId: number, on: boolean): void {
   }
 }
 
+/**
+ * The axes again, out to the horizon: drawn after the model wherever nothing else was drawn (the
+ * depth buffer is still clear), so they are not cut off where the view's far limit is (just past
+ * the model, which is close when the model is small). Each point is put just inside the far limit
+ * (the sky-box trick; exactly at it, some drivers drop them), so the far limit never cuts them and
+ * the model still hides them.
+ */
+function buildHorizonAxes(): THREE.Group {
+  const group = buildAxes(1e12);
+  group.traverse((o) => {
+    if (!(o instanceof THREE.Line)) return;
+    const m = o.material as THREE.Material;
+    Object.assign(m, { depthWrite: false, depthFunc: THREE.LessEqualDepth });
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(/}\s*$/, '  gl_Position.z = gl_Position.w * 0.999999;\n}');
+    };
+    m.customProgramCacheKey = () => 'horizon';
+    o.frustumCulled = false;
+  });
+  return group;
+}
+
 /** Red/green/blue axes: solid on the positive side, dotted on the negative side. */
-function buildAxes(): THREE.Group {
+function buildAxes(L = 1e6): THREE.Group {
   const group = new THREE.Group();
-  const L = 1e6;
   const axes: [THREE.Vector3, number][] = [
     [new THREE.Vector3(1, 0, 0), THEME.axisX],
     [new THREE.Vector3(0, 1, 0), THEME.axisY],
