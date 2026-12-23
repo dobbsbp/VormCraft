@@ -1,4 +1,4 @@
-# Every push and pull request: type check, tests and a production build.
+# Every push and pull request: type check, tests and a production build; and the desktop app compiled for Linux.
 name: CI
 
 on:
@@ -19,3 +19,32 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # The desktop app's Rust code, compiled for Linux (the Windows build is checked locally, and a
+  # Linux-only mistake would otherwise first show when a release is built). Same system and
+  # libraries as the release's Linux build; warnings count as errors. `npm run build` first,
+  # because the app embeds the web build (dist/) when it compiles.
+  desktop-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Linux build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev libdbus-1-dev \
+            libxdo-dev libayatana-appindicator3-dev
+      - run: npm ci
+      - run: npm run build
+      - name: cargo check
+        working-directory: src-tauri
+        env:
+          RUSTFLAGS: -D warnings
+        run: cargo check --locked --all-targets

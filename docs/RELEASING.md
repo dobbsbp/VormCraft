@@ -7,6 +7,9 @@ for x86_64 and ARM64. Installed copies of VormCraft find the new version on thei
 ## Every release
 
 1. Make sure everything you want is committed and the tests pass (`npm test`).
+   The CI checks on GitHub should be green too: besides the tests, they compile the desktop app
+   for Linux (`desktop-linux` in `.github/workflows/ci.yml`), which a Windows computer cannot
+   check, so a Linux-only mistake shows there instead of breaking the release build.
 2. Set the version (it is written in three places; this does all of them):
    ```bash
    npm run version:set -- 0.3.0
