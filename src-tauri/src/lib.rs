@@ -7,7 +7,6 @@ mod google;
 mod gpu;
 mod window_state;
 
-#[cfg(windows)]
 use tauri::Manager;
 
 /// A model file the app was started with (double-clicked in Explorer), if any.
