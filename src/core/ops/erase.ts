@@ -80,15 +80,15 @@ function mergeAcrossCopies(model: Model, doomedEdges: HalfEdgeId[], doomedFaces:
     // Rebuild the other face on the kept face's corners where they share a spot.
     const keepVerts = new Set(model.faceVertexLoops(keep).flat());
     const swap = (v: VertexId) => (copies.get(v) ?? []).find((w) => w !== v && keepVerts.has(w)) ?? v;
-    const { normal, material } = model.face(other);
+    const { normal, material, hidden } = model.face(other);
     const rings = model.faceVertexLoops(other);
     const old = model.faceHalfEdges(other);
     model.removeFace(other);
     let rebuilt: FaceId;
     try {
-      rebuilt = model.addFace(rings[0].map(swap), rings.slice(1).map((r) => r.map(swap)), { normal, material });
+      rebuilt = model.addFace(rings[0].map(swap), rings.slice(1).map((r) => r.map(swap)), { normal, material, hidden });
     } catch {
-      model.addFace(rings[0], rings.slice(1), { id: other, normal, material });
+      model.addFace(rings[0], rings.slice(1), { id: other, normal, material, hidden });
       continue;
     }
     mergeFaces(model, rebuilt, keep, keep, merged);

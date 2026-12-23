@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { staleThumbKeys } from '../src/app/libraryPanel';
 import { booleanInPlace, checkWatertight, initBooleanKernel, Model, modelBounds, type Vec3 } from '../src/core';
 import { triangulate2D } from '../src/core/math/polygon2d';
 import { LIBRARY, PAINTS, ROOMS, searchLibrary, type LibraryItem, type LibraryPart } from '../src/library';
@@ -237,5 +238,17 @@ describe('placing an item', () => {
     expect(doc.groups.items.size).toBe(4);
     controller.undo();
     expect(doc.groups.items.size).toBe(0);
+  });
+});
+
+describe('stored Library pictures', () => {
+  it('those from earlier Library versions, or of items no longer in it, are found for removal', () => {
+    const keys = [
+      'vormcraft.library.thumb.1.chair', // an earlier version
+      'vormcraft.library.thumb.2.chair', // current
+      'vormcraft.library.thumb.2.gone', // an item since removed
+      'vormcraft.settings', // not a picture
+    ];
+    expect(staleThumbKeys(keys, 2, new Set(['chair', 'table']))).toEqual(['vormcraft.library.thumb.1.chair', 'vormcraft.library.thumb.2.gone']);
   });
 });

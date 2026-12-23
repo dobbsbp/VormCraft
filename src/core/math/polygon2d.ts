@@ -79,7 +79,16 @@ export function intersectSegments(a0: Vec2, a1: Vec2, b0: Vec2, b1: Vec2, tol = 
   return out;
 }
 
-/** Triangulate a polygon with holes. Returns index triples into [outer, ...holes] flattened, CCW. */
+/** How many triangles cover a polygon with holes whole: n points and h holes give n + 2h - 2. */
+export function fullTriangleCount(outer: readonly Vec2[], holes: readonly (readonly Vec2[])[] = []): number {
+  return outer.length + holes.reduce((n, h) => n + h.length, 0) + 2 * holes.length - 2;
+}
+
+/**
+ * Triangulate a polygon with holes. Returns index triples into [outer, ...holes] flattened, CCW.
+ * Fewer than `fullTriangleCount` triangles means part of it is left uncovered (a gap when drawn):
+ * see `faceFilled`.
+ */
 export function triangulate2D(outer: readonly Vec2[], holes: readonly (readonly Vec2[])[] = []): [number, number, number][] {
   const coords: number[] = [];
   const holeStarts: number[] = [];
@@ -99,7 +108,7 @@ export function triangulate2D(outer: readonly Vec2[], holes: readonly (readonly 
   // A full triangulation uses every point: n points and h holes give n + 2h - 2 triangles. Earcut
   // skips points lying in line with their neighbours (holes in a row along one line), which leaves
   // the mesh open there; nudging the points by a hair (only for choosing the triangles) avoids it.
-  const expected = all.length + 2 * holes.length - 2;
+  const expected = fullTriangleCount(outer, holes);
   for (let attempt = 1; idx.length / 3 !== expected && attempt <= 3; attempt++) {
     let size = 0;
     for (const p of all) size = Math.max(size, Math.abs(p[0]), Math.abs(p[1]));

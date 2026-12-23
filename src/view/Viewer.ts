@@ -11,7 +11,7 @@ import type { Document } from '../doc/Document';
 import type { GroupId } from '../doc/Groups';
 import type { Guide, GuideId, Guides } from '../doc/Guides';
 import type { LabelId, Labels } from '../doc/Labels';
-import type { SectionId } from '../doc/Sections';
+import { SECTION_EPS, sectionKeeps, type SectionId } from '../doc/Sections';
 import { sectionFrames } from '../tools/sectionPick';
 import type { Material, Materials } from '../doc/Materials';
 import { DEFAULT_STYLE, type CameraView, type DisplayStyle, type FaceStyle, type SceneView } from '../doc/Scenes';
@@ -59,8 +59,6 @@ const PREVIEW_COLORS: Record<PreviewColor, number> = {
   section: THEME.section,
 };
 
-/** How far past a section plane things still show (mm), so the filled cut on the plane is not clipped. */
-const SECTION_EPS = 0.01;
 
 /** Drawn geometry of one model other than the one being edited. */
 interface Layer {
@@ -136,6 +134,10 @@ export class Viewer implements SceneView {
   /** Default face colours (front, and back as a cue), then one pair per material in use. */
   private readonly defaultFront: THREE.MeshLambertMaterial;
   private readonly defaultBack: THREE.MeshLambertMaterial;
+  /** Hidden faces while hidden things are shown: faint, see-through, both sides. */
+  private readonly hiddenFace = new THREE.MeshBasicMaterial({ color: 0xe4e8ee, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+  /** The back mesh's slot for them: nothing (the front mesh draws both sides once). */
+  private readonly hiddenFaceBack = new THREE.MeshBasicMaterial({ visible: false });
   private readonly paints = new Map<MaterialId, { def: Material; style: FaceStyle; front: THREE.MeshLambertMaterial; back: THREE.MeshLambertMaterial; texture: THREE.Texture | null }>();
   private readonly edges: THREE.LineSegments;
   /** The same edges drawn through faces, dashed (Back Edges view, K). */
@@ -168,8 +170,10 @@ export class Viewer implements SceneView {
    * (`freeOverlay`), such as a plane being moved up past the cut.
    */
   private readonly unclipped = new THREE.Group();
-  /** The axes out to the horizon, drawn after the model (see `buildHorizonAxes`). */
-  private readonly horizonAxes = buildHorizonAxes();
+  /** The guide lines out to the horizon, drawn after the model (see `toHorizon`). */
+  private readonly horizonGuides = new THREE.Group();
+  /** The axes and guide lines out to the horizon, drawn after the model (see `toHorizon`). */
+  private readonly horizon = new THREE.Group().add(buildHorizonAxes(), this.horizonGuides);
   /** A section plane being moved (`Preview.sectionMove`): it cuts the view in place of the active one. */
   private sectionLive: { id: SectionId; point: Vec3; normal: Vec3 } | null = null;
   private readonly freeSection = new THREE.Group();
@@ -324,7 +328,7 @@ export class Viewer implements SceneView {
     if (changed) {
       const data = buildDisplayData(this.model, inherited, this.hiddenLinesShown);
       this.data = data;
-      const g = this.frontMesh.geometry;
+      const g = freshGeometry(this.frontMesh, this.backMesh);
       g.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
       g.setIndex(new THREE.BufferAttribute(data.indices, 1));
@@ -339,16 +343,17 @@ export class Viewer implements SceneView {
     this.freeUnusedPaints();
     this.sphere = this.computeSphere();
     if (changed) {
-      const eg = this.edges.geometry;
+      const eg = freshGeometry(this.edges, this.backEdges);
       eg.setAttribute('position', new THREE.BufferAttribute(data.edgePositions, 3));
       eg.setDrawRange(0, data.hiddenFrom * 2);
       eg.computeBoundingSphere();
-      const hg = this.hiddenEdges.geometry;
+      const hg = freshGeometry(this.hiddenEdges);
       hg.setAttribute('position', new THREE.BufferAttribute(data.edgePositions.slice(data.hiddenFrom * 6), 3));
       hg.computeBoundingSphere();
+      // Dashes follow the positions: worked out again only with them (each time adds a buffer).
+      this.backEdges.computeLineDistances();
+      this.hiddenEdges.computeLineDistances();
     }
-    this.backEdges.computeLineDistances();
-    this.hiddenEdges.computeLineDistances();
     const dash = Math.max(this.sceneSphere().radius / 120, 0.5);
     for (const l of [this.backEdges, this.hiddenEdges]) Object.assign(l.material as THREE.LineDashedMaterial, { dashSize: dash, gapSize: dash * 0.75 });
     this.rebuildGuides();
@@ -364,6 +369,12 @@ export class Viewer implements SceneView {
     const back: THREE.Material[] = [this.defaultBack];
     const slot = new Map<MaterialId, number>();
     for (const group of data.groups) {
+      if (group.hidden) {
+        g.addGroup(group.start, group.count, front.length);
+        front.push(this.hiddenFace);
+        back.push(this.hiddenFaceBack);
+        continue;
+      }
       const paint = group.material === null ? null : this.paint(group.material);
       if (paint && !slot.has(group.material!)) {
         slot.set(group.material!, front.length);
@@ -439,6 +450,15 @@ export class Viewer implements SceneView {
   /** Bounding sphere of the model, or a default working area around the origin when empty. */
   sceneSphere(): THREE.Sphere {
     return this.sphere?.clone() ?? new THREE.Sphere(new THREE.Vector3(0, 0, 0), 1000);
+  }
+
+  /** Bounds of what the tools are drawing (previews and highlights), or an empty sphere. */
+  private previewSphere(): THREE.Sphere {
+    const box = new THREE.Box3();
+    for (const g of [this.overlayGroup, this.freeOverlay]) if (g.children.length) box.union(new THREE.Box3().setFromObject(g));
+    if (box.isEmpty()) return new THREE.Sphere();
+    const s = box.getBoundingSphere(new THREE.Sphere());
+    return Number.isFinite(s.radius) ? s : new THREE.Sphere();
   }
 
   /** Bounds of every model in the document, or null when there is no geometry. */
@@ -517,7 +537,7 @@ export class Viewer implements SceneView {
     return ids.join(',');
   }
 
-  /** Whether lines the user hid are drawn dashed, so they can be picked (and unhidden). */
+  /** Whether things the user hid are shown (lines dashed, faces faded, labels greyed), so they can be picked and unhidden. */
   get showHiddenLines(): boolean {
     return this.hiddenLinesShown;
   }
@@ -704,12 +724,13 @@ export class Viewer implements SceneView {
     this.renderQueued = true;
     requestAnimationFrame(() => {
       this.renderQueued = false;
-      const sphere = this.sceneSphere().union(new THREE.Sphere(new THREE.Vector3(), 1000));
+      // The tools' previews count too: a rectangle being drawn far past the model must not be cut off.
+      const sphere = this.sceneSphere().union(new THREE.Sphere(new THREE.Vector3(), 1000)).union(this.previewSphere());
       this.nav.fitClipping(sphere);
       if (this.nav.projection === 'parallel') this.nav.syncParallel(this.ortho, sphere);
       this.backdropLayer.update(this.view());
       this.renderer.render(this.scene, this.view());
-      this.renderHorizonAxes();
+      this.renderHorizon();
       this.renderUnclipped();
       this.drawScreenOverlay();
     });
@@ -727,11 +748,12 @@ export class Viewer implements SceneView {
 
   // ------------------------------------------------------------------ overlay
 
-  private lineMaterial(color: number, width: number, opts: { dashed?: boolean; onTop?: boolean } = {}): LineMaterial {
-    const key = `line ${color} ${width} ${!!opts.dashed} ${!!opts.onTop}`;
+  private lineMaterial(color: number, width: number, opts: { dashed?: boolean; onTop?: boolean; horizon?: boolean } = {}): LineMaterial {
+    const key = `line ${color} ${width} ${!!opts.dashed} ${!!opts.onTop} ${!!opts.horizon}`;
     let m = this.sharedMaterials.get(key) as LineMaterial | undefined;
     if (!m) {
       m = new LineMaterial({ color, linewidth: width, dashed: !!opts.dashed, depthTest: !opts.onTop, transparent: !!opts.onTop });
+      if (opts.horizon) toHorizon(m);
       this.sharedMaterials.set(key, m);
       this.lineMaterials.push(m);
     }
@@ -745,10 +767,21 @@ export class Viewer implements SceneView {
     return m;
   }
 
-  private lines(positions: Float32Array | number[], material: LineMaterial, order: number): LineSegments2 {
-    const geo = new LineSegmentsGeometry().setPositions(positions instanceof Float32Array ? positions : Float32Array.from(positions));
+  /** Lines from xyz pairs. `eachFromStart`: dashes start at each segment's start (otherwise they run on from one to the next). */
+  private lines(positions: Float32Array | number[], material: LineMaterial, order: number, eachFromStart = false): LineSegments2 {
+    const flat = positions instanceof Float32Array ? positions : Float32Array.from(positions);
+    const geo = new LineSegmentsGeometry().setPositions(flat);
     const obj = new LineSegments2(geo, material);
-    if (material.dashed) obj.computeLineDistances();
+    if (material.dashed && eachFromStart) {
+      // As LineSegments2.computeLineDistances, but from 0 at each start, worked out in double
+      // precision (a horizon segment is 1e12 mm long).
+      const d = new Float32Array((flat.length / 6) * 2);
+      const p: ArrayLike<number> = positions;
+      for (let i = 0, j = 0; i < d.length; i += 2, j += 6) d[i + 1] = Math.hypot(p[j + 3] - p[j], p[j + 4] - p[j + 1], p[j + 5] - p[j + 2]);
+      const buffer = new THREE.InstancedInterleavedBuffer(d, 2, 1);
+      geo.setAttribute('instanceDistanceStart', new THREE.InterleavedBufferAttribute(buffer, 1, 0));
+      geo.setAttribute('instanceDistanceEnd', new THREE.InterleavedBufferAttribute(buffer, 1, 1));
+    } else if (material.dashed) obj.computeLineDistances();
     obj.renderOrder = order;
     return obj;
   }
@@ -787,15 +820,15 @@ export class Viewer implements SceneView {
     }
   }
 
-  /** The second pass: what the section cut must not hide, over the model already drawn (keeping its depth). */
-  /** The axes beyond the view's far limit (see `buildHorizonAxes`), over the sky and ground only. */
-  private renderHorizonAxes(): void {
+  /** The axes and guide lines beyond the view's far limit (see `toHorizon`), over the sky and ground only. */
+  private renderHorizon(): void {
     const autoClear = this.renderer.autoClear;
     this.renderer.autoClear = false;
-    this.renderer.render(this.horizonAxes, this.view());
+    this.renderer.render(this.horizon, this.view());
     this.renderer.autoClear = autoClear;
   }
 
+  /** The second pass: what the section cut must not hide, over the model already drawn (keeping its depth). */
   private renderUnclipped(): void {
     if (!this.freeSection.children.length && !this.freeOverlay.children.length) return;
     const clip = this.renderer.clippingPlanes;
@@ -861,7 +894,7 @@ export class Viewer implements SceneView {
         const g = this.guides.items.get(id);
         if (g?.kind === 'line') pts.push(...this.guideSpan(g));
       }
-      if (pts.length) add(this.lines(pts, this.lineMaterial(color, width, { dashed: true }), 2));
+      if (pts.length) add(this.lines(pts, this.lineMaterial(color, width, { dashed: true }), 2, true));
     }
 
     // Selected and hovered section planes: their outlines, thicker and in the selection colours.
@@ -931,18 +964,29 @@ export class Viewer implements SceneView {
 
   private rebuildGuides(): void {
     this.clearGroup(this.guideGroup);
+    this.clearGroup(this.horizonGuides);
     if (!this.guides.visible) return;
-    const pts = this.guides.lines().flatMap((g) => this.guideSpan(g));
-    if (pts.length) this.guideGroup.add(this.lines(pts, this.lineMaterial(THEME.guide, 1.2, { dashed: true }), 0));
+    const lines = this.guides.lines();
+    if (!lines.length) return;
+    this.guideGroup.add(this.lines(lines.flatMap((g) => this.guideSpan(g)), this.lineMaterial(THEME.guide, 1.2, { dashed: true }), 0, true));
+    // Again out to the horizon (see `toHorizon`), with the same dashes, so they line up.
+    const far = this.lines(lines.flatMap((g) => this.guideSpan(g, HORIZON)), this.lineMaterial(THEME.guide, 1.2, { dashed: true, horizon: true }), 0, true);
+    far.frustumCulled = false;
+    this.horizonGuides.add(far);
   }
 
-  /** A long stretch of an (infinite) guide line, centred near the model, as flat xyz pairs. */
-  private guideSpan(g: Extract<Guide, { kind: 'line' }>): number[] {
+  /**
+   * A long stretch of an (infinite) guide line as two segments from its point nearest the model,
+   * one each way, as flat xyz pairs. Starting both at that point keeps it exact there (a segment
+   * between two far ends would lose it to float precision) and starts the dashes there.
+   */
+  private guideSpan(g: Extract<Guide, { kind: 'line' }>, length?: number): number[] {
     const sphere = this.sceneSphere();
-    const span = Math.max(sphere.radius, 1000) * 4;
+    const span = length ?? Math.max(sphere.radius, 1000) * 4;
     const c: Vec3 = [sphere.center.x, sphere.center.y, sphere.center.z];
     const t = (c[0] - g.point[0]) * g.dir[0] + (c[1] - g.point[1]) * g.dir[1] + (c[2] - g.point[2]) * g.dir[2];
-    return [t - span, t + span].flatMap((s) => [g.point[0] + g.dir[0] * s, g.point[1] + g.dir[1] * s, g.point[2] + g.dir[2] * s]);
+    const at = (s: number) => [g.point[0] + g.dir[0] * s, g.point[1] + g.dir[1] * s, g.point[2] + g.dir[2] * s];
+    return [...at(t), ...at(t - span), ...at(t), ...at(t + span)];
   }
 
   /** Screen-space parts of the overlay (snap cue, guide points), re-projected every frame. */
@@ -998,12 +1042,13 @@ export class Viewer implements SceneView {
     const leaders: string[] = [];
     const selected = new Set(this.overlay.selectedLabels);
     for (const [id, el] of this.labelEls) {
-      if (!this.labels.items.has(id)) {
+      const l = this.labels.items.get(id);
+      if (!l || (l.hidden && !this.hiddenLinesShown)) {
         el.remove();
         this.labelEls.delete(id);
       }
     }
-    for (const label of this.labels.items.values()) {
+    for (const label of this.hiddenLinesShown ? this.labels.items.values() : this.labels.shown()) {
       let el = this.labelEls.get(label.id);
       if (!el) {
         el = document.createElement('div');
@@ -1033,6 +1078,7 @@ export class Viewer implements SceneView {
       }
       el.style.display = '';
       el.classList.toggle('selected', selected.has(label.id));
+      el.classList.toggle('hidden-shown', !!label.hidden);
       if (label.end) {
         const dim = this.drawDimension(proj, label.anchor, label.end, label.position);
         const text = label.text || formatLength(dim.length);
@@ -1267,10 +1313,7 @@ export class Viewer implements SceneView {
 
   private sectionKeep(): ((p: Vec3) => boolean) | undefined {
     const s = this.cutPlane();
-    if (!s) return undefined;
-    const [px, py, pz] = s.point;
-    const [nx, ny, nz] = s.normal;
-    return (p) => (p[0] - px) * nx + (p[1] - py) * ny + (p[2] - pz) * nz <= SECTION_EPS;
+    return s ? sectionKeeps(s) : undefined;
   }
 
   /**
@@ -1601,6 +1644,19 @@ function marker(snap: Snap, [x, y]: [number, number]): string {
   }
 }
 
+/**
+ * A new, empty geometry for objects that share one, freeing the old one. Setting new attributes on
+ * the old geometry would leave the replaced attributes' buffers on the graphics card: three.js
+ * frees them only when the geometry they belong to is disposed.
+ */
+function freshGeometry(...objects: (THREE.Mesh | THREE.LineSegments)[]): THREE.BufferGeometry {
+  const old = objects[0].geometry;
+  const g = new THREE.BufferGeometry();
+  for (const o of objects) o.geometry = g;
+  old.dispose();
+  return g;
+}
+
 /** Pointer capture keeps a drag alive outside the canvas; it is optional, so never let it throw. */
 function capturePointer(el: Element, pointerId: number, on: boolean): void {
   try {
@@ -1611,23 +1667,30 @@ function capturePointer(el: Element, pointerId: number, on: boolean): void {
   }
 }
 
+/** How far lines drawn "to the horizon" reach (mm): far enough to look endless from any view. */
+const HORIZON = 1e12;
+
 /**
- * The axes again, out to the horizon: drawn after the model wherever nothing else was drawn (the
- * depth buffer is still clear), so they are not cut off where the view's far limit is (just past
- * the model, which is close when the model is small). Each point is put just inside the far limit
- * (the sky-box trick; exactly at it, some drivers drop them), so the far limit never cuts them and
- * the model still hides them.
+ * Make a line material draw out to the horizon. The view's far limit sits just past the model (for
+ * depth precision), so the axes and guide lines are drawn a second time after the model, wherever
+ * nothing else was drawn (the depth buffer is still clear). Each point is put just inside the far
+ * limit (the sky-box trick; exactly at it, some drivers drop them), so the far limit never cuts
+ * them and the model still hides them.
  */
+function toHorizon(m: THREE.Material): void {
+  Object.assign(m, { depthWrite: false, depthFunc: THREE.LessEqualDepth });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(/}\s*$/, '  gl_Position.z = gl_Position.w * 0.999999;\n}');
+  };
+  m.customProgramCacheKey = () => 'horizon';
+}
+
+/** The axes again, out to the horizon (see `toHorizon`). */
 function buildHorizonAxes(): THREE.Group {
-  const group = buildAxes(1e12);
+  const group = buildAxes(HORIZON);
   group.traverse((o) => {
     if (!(o instanceof THREE.Line)) return;
-    const m = o.material as THREE.Material;
-    Object.assign(m, { depthWrite: false, depthFunc: THREE.LessEqualDepth });
-    m.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace(/}\s*$/, '  gl_Position.z = gl_Position.w * 0.999999;\n}');
-    };
-    m.customProgramCacheKey = () => 'horizon';
+    toHorizon(o.material as THREE.Material);
     o.frustumCulled = false;
   });
   return group;

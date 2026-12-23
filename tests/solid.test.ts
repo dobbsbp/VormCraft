@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { describeSolid, drawRectangle, findFaceAt, GROUND_PLANE, initBooleanKernel, mergeGeometry, Model, pushPull, reverseFaces, solidReport, volumeLines } from '../src/core';
+import { describeSolid, faceFilled, solidsMadeWorse, drawRectangle, findFaceAt, GROUND_PLANE, initBooleanKernel, mergeGeometry, Model, pushPull, reverseFaces, solidReport, volumeLines } from '../src/core';
 import { formatVolume } from '../src/tools/units';
 import { harness } from './helpers/tools';
 
@@ -109,5 +109,24 @@ describe('volumes in Entity Info', () => {
     expect(formatVolume(1e6, { unit: 'cm', precision: 1 })).toBe('1,000 cm³');
     expect(formatVolume(16387.064, { unit: 'in', precision: 2 })).toBe('1 in³');
     expect(formatVolume(28316846.592, { unit: 'ftin', precision: 16 })).toBe('1 ft³');
+  });
+});
+
+describe('faces that cannot be filled', () => {
+  it('a twisted outline (as in a damaged file) is reported: its triangles leave a gap', () => {
+    const m = new Model();
+    const f = drawRectangle(m, GROUND_PLANE, [0, 0, 0], 100, 50).inner!;
+    expect(faceFilled(m, f)).toBe(true);
+    expect(solidReport(m).unfilled).toEqual([]);
+    // Swap two neighbouring corners: the outline crosses itself, a bow tie no nudging can fill.
+    const [a, b] = m.faceVertexLoops(f)[0];
+    const [pa, pb] = [[...m.pos(a)], [...m.pos(b)]];
+    (m.pos(a) as unknown as number[]).splice(0, 3, ...pb);
+    (m.pos(b) as unknown as number[]).splice(0, 3, ...pa);
+    expect(faceFilled(m, f)).toBe(false);
+    const r = solidReport(m);
+    expect(r.unfilled).toEqual([f]);
+    expect(describeSolid(r)).toBe('A face cannot be filled and shows a gap (twisted outline: erase it and draw again)');
+    expect(solidsMadeWorse(solidReport(new Model()), r)).toBe('left a face that cannot be filled');
   });
 });

@@ -78,6 +78,7 @@ export function modelKey(m: Model): string {
     for (const h of f.holes) id(h);
     vec(f.normal);
     str(f.material);
+    mix(f.hidden ? 1 : 0);
   }
   mix(m.curves.size);
   for (const c of m.curves.values()) {

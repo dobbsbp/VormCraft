@@ -11,6 +11,9 @@ import type { ImportUnit } from './meshFiles';
 
 export class DxfError extends Error {}
 
+/** The most entities a drawing may expand to, blocks placed (far more than VormCraft can draw). */
+export const MAX_DXF_ITEMS = 1_000_000;
+
 export interface DxfLayer {
   name: string;
   /** Switched off or frozen in the file. */
@@ -139,8 +142,12 @@ export function parseDxf(text: string): DxfDrawing {
   const out: DxfDrawing = { units: INSUNITS[unitCode] ?? null, layers: [], curves: [], texts: [], dimensions: [], faces: [], skipped: new Map() };
   const skip = (what: string) => out.skipped.set(what, (out.skipped.get(what) ?? 0) + 1);
   const counts = new Map<string, number>();
+  let emitted = 0;
 
   const emit = (raw: Raw, xf: Affine, inherited: string | null, depth: number) => {
+    // Blocks placed inside blocks multiply: a small file could expand to billions of lines.
+    if (++emitted > MAX_DXF_ITEMS)
+      throw new DxfError(`This drawing places its blocks inside one another so many times that it would make more than ${MAX_DXF_ITEMS.toLocaleString()} lines, texts and faces, too many to import.`);
     const g = new Fields(raw.codes);
     if (g.num(67, 0) === 1) return skip('things on paper-space layouts');
     let layer = g.str(8, '0');
@@ -372,14 +379,16 @@ function convertEntity(raw: Raw, g: Fields, xf: Affine, layer: string, out: DxfD
     }
 
     case 'SPLINE': {
-      const points = g.points(10).map((p) => pointOf(xf, p));
+      // Lists of numbers are read as they are (single values fall back to a default instead), so
+      // leave out a curve with a damaged one rather than bring in a NaN point.
+      const [control, knots, weights, fit] = [g.points(10), g.all(40), g.all(41), g.points(11)];
+      if (![...control.flat(), ...knots, ...weights, ...fit.flat()].every(Number.isFinite)) return skip('curves with damaged numbers');
+      const points = control.map((p) => pointOf(xf, p));
       if (points.length >= 2) {
-        const weights = g.all(41);
-        curve({ kind: 'spline', degree: g.num(71, 3), knots: g.all(40), points, ...(weights.length === points.length ? { weights } : {}) });
+        curve({ kind: 'spline', degree: g.num(71, 3), knots, points, ...(weights.length === points.length ? { weights } : {}) });
         return;
       }
       // Only fit points: the curve passes through them; joined straight (close to it when they are dense).
-      const fit = g.points(11);
       if (fit.length >= 2) path(fit);
       return;
     }

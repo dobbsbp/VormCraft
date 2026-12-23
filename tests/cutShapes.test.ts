@@ -385,6 +385,47 @@ describe('Subtract on a component', () => {
   });
 });
 
+describe('Merge Shapes (Unify) on a component', () => {
+  function leg(h: ReturnType<typeof harness>) {
+    const m1 = new Model();
+    box(m1, 0, 0, 0, 100, 100, 50);
+    const g1 = h.doc.groups.add(m1, null, { tag: h.doc.groups.tags.add('Legs') });
+    const cid = h.doc.groups.makeComponent(g1, { name: 'Leg' });
+    const m2 = new Model();
+    box(m2, 50, 50, 20, 100, 100, 50);
+    const g2 = h.doc.groups.add(m2, null, { name: 'Block' });
+    return { g1, g2, cid };
+  }
+
+  it('keeps it a component (of its own when other copies are left) and keeps its tag', () => {
+    const h = harness();
+    const { g1, g2, cid } = leg(h);
+    const other = h.doc.groups.addInstance(cid, null, composeAffine(translation([500, 0, 0]), h.doc.groups.get(g1)!.component!.place));
+    h.controller.selection.set([], [], [], [g1, g2]);
+    h.controller.mergeShapes('unify');
+    expect(h.controller.error).toBeNull();
+    const [made] = h.controller.selection.groups;
+    const g = h.doc.groups.get(made)!;
+    expect(g.component).toBeDefined();
+    expect(g.component!.id).not.toBe(cid);
+    expect(g.name).toBe('Leg 2');
+    expect(g.tag).toBe(h.doc.groups.get(other)!.tag);
+    expect(volume(g.model)).toBeCloseTo(BOX * 2 - OVERLAP);
+    expect(volume(h.doc.groups.get(other)!.model)).toBeCloseTo(BOX);
+  });
+
+  it('merging the only copy keeps the component and its name', () => {
+    const h = harness();
+    const { g1, g2 } = leg(h);
+    h.controller.selection.set([], [], [], [g1, g2]);
+    h.controller.mergeShapes('unify');
+    const [made] = h.controller.selection.groups;
+    expect(h.doc.groups.get(made)!.name).toBe('Leg');
+    expect(h.doc.groups.get(made)!.component).toBeDefined();
+    expect(h.doc.groups.components.size).toBe(1);
+  });
+});
+
 describe('one solid that looks like two (a box pulled out of a face)', () => {
   function bump(h: ReturnType<typeof harness>) {
     const a = box(h.model, 0, 0, 0, 100, 100, 50);

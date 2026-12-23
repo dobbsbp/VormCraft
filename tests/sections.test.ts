@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { drawCircle, drawRectangle, findFaceAt, GROUND_PLANE, initBooleanKernel, Model, pushPull, sectionCut, type Vec3 } from '../src/core';
+import { drawCircle, drawEdges, drawRectangle, findFaceAt, GROUND_PLANE, initBooleanKernel, Model, pushPull, sectionCut, type Vec3 } from '../src/core';
 import { planeFrame } from '../src/core/ops/section';
 import { ALL_PARTS, applyScene, captureScene, DEFAULT_STYLE, type CameraView, type DisplayStyle, type SceneView } from '../src/doc/Scenes';
 import { parseDocument, serializeDocument } from '../src/io/fileFormat';
@@ -375,5 +375,31 @@ describe('the Section Plane tool and section commands', () => {
       expect(tips.text).toMatch(/Moving a cut/);
       expect(tips.text).toMatch(/press Delete/);
     });
+  });
+});
+
+describe('snapping with a section cut on', () => {
+  it('points cut away are not snapped to; points on the kept side and on the plane still are', () => {
+    const h = harness();
+    // Lines at three heights, apart on screen (the test view looks straight down).
+    drawEdges(h.model, [[200, 0, 80], [300, 0, 80]]);
+    drawEdges(h.model, [[400, 0, 20], [500, 0, 20]]);
+    drawEdges(h.model, [[600, 0, 50], [700, 0, 50]]);
+    use(h.controller, 'line');
+    const snapAt = (x: number) => {
+      h.controller.pointerMove({ screen: [x, 0], ray: { origin: [x, 0, 1000], dir: [0, 0, -1] }, faceHit: null, edge: null, shift: false, ctrl: false, down: false });
+      return h.controller.snap!;
+    };
+    expect(snapAt(200)).toMatchObject({ kind: 'endpoint', point: [200, 0, 80] });
+    // Cut at 50 mm, keeping what is below.
+    h.controller.editDocument('Section plane', () => (h.doc.sections.active = h.doc.sections.add([0, 0, 50], [0, 0, 1])));
+    expect(snapAt(200).kind).not.toBe('endpoint');
+    expect(snapAt(200).point[2]).toBe(0);
+    expect(snapAt(250).kind).not.toBe('midpoint');
+    expect(snapAt(400)).toMatchObject({ kind: 'endpoint', point: [400, 0, 20] });
+    expect(snapAt(600)).toMatchObject({ kind: 'endpoint', point: [600, 0, 50] });
+    // Cut off: it snaps again.
+    h.controller.editDocument('Section cut off', () => (h.doc.sections.active = null));
+    expect(snapAt(200)).toMatchObject({ kind: 'endpoint', point: [200, 0, 80] });
   });
 });

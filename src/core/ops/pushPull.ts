@@ -1,4 +1,5 @@
 import { booleanInPlace, booleanKernelReady, manifoldVolume } from '../boolean/manifold';
+import { orientSolidOutward } from './orient';
 import { facesPressed } from '../check/solid';
 import { offsetPlane, planesCoincide, toPlane2D } from '../math/plane';
 import { interiorPoint, intersectSegments, pointInRegion, type Vec2 } from '../math/polygon2d';
@@ -43,6 +44,9 @@ export function pushPull(model: Model, faceId: FaceId, distance: number, opts: {
   if (Math.abs(distance) <= TOL) return { mode: 'none', face: faceId, faces: [] };
   const shell = model.connectedFaces(faceId);
   if (!model.isClosed(shell)) return joinPressedSolids(model, extrudeOpenFace(model, faceId, distance, opts));
+  // An inside-out solid (from an older file or an import) is turned round first, or the cut would
+  // take it for a hole. Its faces turn round too, so the same move is now the opposite distance.
+  if (orientSolidOutward(model, shell)) distance = -distance;
   if (distance < 0) {
     const flush = tryFlushPushThrough(model, faceId, distance, shell);
     if (flush) return flush;
@@ -202,7 +206,7 @@ function punchThrough(model: Model, faceId: FaceId, back: { face: FaceId; distan
   const [outer, ...holes] = model.faceVertexLoops(back.face);
   model.removeFace(cap);
   model.removeFace(back.face);
-  model.addFace(outer, [...holes, hole], { normal: behind.normal, id: back.face, material: behind.material });
+  model.addFace(outer, [...holes, hole], { normal: behind.normal, id: back.face, material: behind.material, hidden: behind.hidden });
   return { mode: 'extrude', face: undefined, faces: result.faces.filter((f) => f !== cap && model.faces.has(f)) };
 }
 
@@ -257,11 +261,11 @@ function retractBump(model: Model, faceId: FaceId, d: number): PushPullResult | 
   const allowed = new Set([...partner.keys(), ...partner.values()]);
   for (const w of walls) if (!model.faceVertexLoops(w).flat().every((v) => allowed.has(v))) return null;
   const released = [faceId, ...walls].flatMap((f) => model.faceHalfEdges(f));
-  const material = model.face(faceId).material;
+  const { material, hidden } = model.face(faceId);
   model.removeFace(faceId);
   for (const w of walls) model.removeFace(w);
   const back = (r: VertexId[]) => r.map((v) => partner.get(v)!);
-  model.addFace(back(rings[0]), rings.slice(1).map(back), { normal: n, id: faceId, material });
+  model.addFace(back(rings[0]), rings.slice(1).map(back), { normal: n, id: faceId, material, hidden });
   model.purgeFree(released);
   if (dist - depth > TOL) return extrudeAttachedFace(model, faceId, Math.sign(d) * (dist - depth), false);
   const touched = new Set<VertexId>(partner.values());
@@ -480,9 +484,9 @@ function booleanPushPull(model: Model, faceId: FaceId, d: number, shell: Set<Fac
 
 function renameFace(model: Model, from: FaceId, to: FaceId): void {
   const rings = model.faceVertexLoops(from);
-  const { normal, material } = model.face(from);
+  const { normal, material, hidden } = model.face(from);
   model.removeFace(from);
-  model.addFace(rings[0], rings.slice(1), { normal, id: to, material });
+  model.addFace(rings[0], rings.slice(1), { normal, id: to, material, hidden });
 }
 
 export { retagCurves, type CurveCandidate };

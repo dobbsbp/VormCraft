@@ -227,10 +227,13 @@ export class FileCommands {
     this.olderFormat = version !== WRITE_VERSION && this.path ? { bytes: file.bytes, version } : null;
     // The design as opened is the first point to come back to.
     if (this.options.settings().history && doc.versions.items.length === 0) this.controller.recordVersion('opened');
+    // Solids saved inside out (by older versions, or Reverse Faces) are turned round, as an undo step.
+    const turned = this.controller.turnSolidsOutward();
+    const turnedNote = turned ? ` ${turned === 1 ? 'A solid was' : `${turned} solids were`} inside out and ${turned === 1 ? 'has' : 'have'} been turned the right way round (Ctrl+Z puts ${turned === 1 ? 'it' : 'them'} back).` : '';
     this.controller.notify(
       newer
-        ? `Opened ${file.name}. It was saved by a newer version of VormCraft, so anything this version does not know about is left out. Update VormCraft to see all of it.`
-        : `Opened ${file.name}`,
+        ? `Opened ${file.name}. It was saved by a newer version of VormCraft, so anything this version does not know about is left out. Update VormCraft to see all of it.${turnedNote}`
+        : `Opened ${file.name}.${turnedNote}`,
     );
     this.onTitleChange();
     await this.replaced();
@@ -469,9 +472,10 @@ export class FileCommands {
     const choice = await showExportDialog('STL', checkWatertightAll(model));
     if (!choice) return;
     await this.guard(async () => {
-      const { data, triangles } = exportStl(model, choice);
+      const { data, triangles, keptDetail } = exportStl(model, choice);
       const written = await this.host.save(new Uint8Array(data), `${this.name}.stl`, STL_FILTER);
-      if (written) this.controller.notify(`Exported ${written.name} (${triangles.toLocaleString()} triangles)`);
+      const kept = keptDetail ? `. Curves in ${keptDetail === 1 ? 'one part were' : `${keptDetail} parts were`} kept at their drawn detail: finer ones would have left gaps` : '';
+      if (written) this.controller.notify(`Exported ${written.name} (${triangles.toLocaleString()} triangles)${kept}`);
     });
   }
 
@@ -497,7 +501,8 @@ export class FileCommands {
   }
 }
 
-const n = (x: number) => x.toLocaleString();
+/** A count; Infinity (too many to count) reads "millions of". */
+const n = (x: number) => (Number.isFinite(x) ? x.toLocaleString() : 'millions of');
 
 /**
  * "VormCraft — Kitchen shelf •": the app first, then the file name ("Untitled" until saved), a •

@@ -167,9 +167,9 @@ export function transformVertices(model: Model, vertices: ReadonlySet<VertexId>,
   }
 
   if (mirror) {
-    const rebuilt = [...faces].map((f) => ({ f, normal: model.face(f).normal, material: model.face(f).material, rings: model.faceVertexLoops(f).map((r) => [...r].reverse()) }));
+    const rebuilt = [...faces].map((f) => ({ f, normal: model.face(f).normal, material: model.face(f).material, hidden: model.face(f).hidden, rings: model.faceVertexLoops(f).map((r) => [...r].reverse()) }));
     for (const r of rebuilt) model.removeFace(r.f);
-    for (const r of rebuilt) model.addFace(r.rings[0], r.rings.slice(1), { normal: r.normal, id: r.f, material: r.material });
+    for (const r of rebuilt) model.addFace(r.rings[0], r.rings.slice(1), { normal: r.normal, id: r.f, material: r.material, hidden: r.hidden });
   }
 
   const s = similarityScale(a);
@@ -229,7 +229,7 @@ function foldCuts(model: Model, f: FaceId): VertexId[][][] {
  * off just that corner), then the one along the shorter line (a gentler fold).
  */
 function fold(model: Model, f: FaceId, cuts: VertexId[][][], moving: ReadonlySet<VertexId>): void {
-  const { normal, material } = model.face(f);
+  const { normal, material, hidden } = model.face(f);
   const still = (cut: VertexId[][]) => cut.filter((t) => t.every((v) => !moving.has(v))).length;
   const line = (cut: VertexId[][]) => (cut.length === 2 ? distance(model.pos(cut[0][0]), model.pos(cut[0][2])) : 0);
   const order = [...cuts].sort((x, y) => still(y) - still(x) || line(x) - line(y));
@@ -240,7 +240,7 @@ function fold(model: Model, f: FaceId, cuts: VertexId[][][], moving: ReadonlySet
   }));
   if (!cut) throw new BendError('That would fold a face over or collapse it');
   model.removeFace(f);
-  let parts: FaceId[] = cut.map((t, i) => model.addFace(t, [], { normal: flatNormal(model, [t])!, material, id: i === 0 ? f : undefined }));
+  let parts: FaceId[] = cut.map((t, i) => model.addFace(t, [], { normal: flatNormal(model, [t])!, material, hidden, id: i === 0 ? f : undefined }));
   for (let merged = true; merged; ) {
     merged = false;
     for (const x of parts) {
@@ -274,7 +274,7 @@ export function duplicateVertices(model: Model, vertices: ReadonlySet<VertexId>)
   const faces = [...model.faces.values()].filter((f) => model.faceVertexLoops(f.id).flat().every((v) => vertices.has(v)));
   for (const f of faces) {
     const rings = model.faceVertexLoops(f.id).map((r) => r.map((v) => map.get(v)!));
-    model.addFace(rings[0], rings.slice(1), { normal: f.normal, material: f.material });
+    model.addFace(rings[0], rings.slice(1), { normal: f.normal, material: f.material, hidden: f.hidden });
   }
   for (const e of [...model.edges()]) {
     const h = model.he(e);
@@ -287,7 +287,7 @@ export function duplicateVertices(model: Model, vertices: ReadonlySet<VertexId>)
     const c = copyCurve(h.curve);
     if (c !== null) model.setEdgeCurve(ca, cb, c);
     if (h.soft !== undefined) model.setEdgeSoft(ca, cb, h.soft);
-    if (h.hidden) model.setEdgeHidden(ca, cb, true);
+    if (h.hidden) model.setEdgeHidden(ca, cb, h.hidden);
   }
   // Vertices that ended up without edges (isolated in the source) are not worth copying.
   for (const [v, c] of map) {

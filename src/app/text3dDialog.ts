@@ -22,6 +22,27 @@ const FONTS = ['Arial', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Segoe UI', 'Georgi
 const KEY = 'vormcraft.text3d';
 const DEFAULT: Text3DChoice = { text: 'VormCraft', font: 'Arial', bold: true, italic: false, height: 100, depth: 20, upright: true };
 
+/**
+ * Whether the computer has a font. The browser would quietly draw a missing one with its own
+ * sans-serif, so compare the width of a sample drawn with it against two different fallbacks: a
+ * missing font takes each fallback's width, an installed one gives its own both times.
+ * (`document.fonts.check` cannot tell: it answers true for fonts it would not need to download.)
+ */
+export function fontInstalled(font: string, measure = canvasMeasure()): boolean {
+  if (!measure) return true; // cannot tell: say nothing
+  const sample = 'mmmmmmmmmmlli WQ@#0123';
+  return (['monospace', 'serif'] as const).some((base) => measure(`72px "${font}", ${base}`, sample) !== measure(`72px ${base}`, sample));
+}
+
+function canvasMeasure(): ((font: string, text: string) => number) | null {
+  const g = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (!g) return null;
+  return (font, text) => {
+    g.font = font;
+    return g.measureText(text).width;
+  };
+}
+
 function remembered(): Text3DChoice {
   try {
     return { ...DEFAULT, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Text3DChoice>) };
@@ -36,13 +57,15 @@ function remembered(): Text3DChoice {
  */
 export function showText3DDialog(): Promise<Text3DChoice | null> {
   const start = remembered();
+  const missing = new Set(FONTS.filter((f) => !fontInstalled(f)));
   const dlg = document.createElement('dialog');
   dlg.className = 'modal';
   dlg.innerHTML = `
     <form method="dialog">
       <h2>3D Text</h2>
       <label class="row stacked">Text<textarea name="text" rows="2" required></textarea></label>
-      <label class="row">Font <select name="font">${FONTS.map((f) => `<option value="${f}">${f}</option>`).join('')}</select></label>
+      <label class="row">Font <select name="font">${FONTS.map((f) => `<option value="${f}">${f}${missing.has(f) ? ' (not on this computer)' : ''}</option>`).join('')}</select></label>
+      <p class="note font-missing" hidden></p>
       <label class="row"><input type="checkbox" name="bold"> Bold</label>
       <label class="row"><input type="checkbox" name="italic"> Italic</label>
       <label class="row">Letter height <input name="height" size="8"></label>
@@ -68,6 +91,15 @@ export function showText3DDialog(): Promise<Text3DChoice | null> {
   field<HTMLInputElement>('depth').value = formatLength(start.depth);
   form.querySelector<HTMLInputElement>(`input[name="upright"][value="${start.upright ? 1 : 0}"]`)!.checked = true;
   const error = form.querySelector<HTMLElement>('.error')!;
+  // Say so when the chosen font is missing, rather than quietly drawing another one.
+  const fontNote = form.querySelector<HTMLElement>('.font-missing')!;
+  const showFontNote = () => {
+    const f = field<HTMLSelectElement>('font').value;
+    fontNote.textContent = `${f} is not installed on this computer, so the letters would be drawn in its standard sans-serif font instead. Choose another font, or install ${f}.`;
+    fontNote.hidden = !missing.has(f);
+  };
+  field<HTMLSelectElement>('font').addEventListener('change', showFontNote);
+  showFontNote();
   document.body.append(dlg);
 
   return new Promise((resolve) => {

@@ -232,7 +232,9 @@ describe('Follow Me tool', () => {
     expect(h.controller.hint()).toMatch(/profile face/);
     tool.pointerDown(ev(h.doc, [90, 0, 10], { face: p }));
     expect(m.faces.has(p)).toBe(false);
-    expect(m.faces.has(circle)).toBe(true); // the path face stays
+    // The path face stays, under its own id: cut back to the part inside the ring (r < 60).
+    expect(m.faces.has(circle)).toBe(true);
+    expect(Math.max(...m.faceVertexLoops(circle)[0].map((v) => Math.hypot(m.pos(v)[0], m.pos(v)[1])))).toBeLessThan(60 + 1e-6);
     // The ring faces outward, though the profile faced against the path.
     expect(solidReport(m)).toMatchObject({ solids: 1, insideOut: 0 });
     expect(h.controller.history.undoLabel).toBe('Follow Me');

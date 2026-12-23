@@ -26,6 +26,12 @@ type Instance = Definition['instances'][number];
 const INCH = 25.4;
 /** Placements nest no deeper than this (guards against a broken file referring to itself). */
 const MAX_DEPTH = 40;
+/**
+ * The summary stops counting past this many faces or placements (far beyond what can be imported),
+ * and reports them as Infinity: a small file placing components inside one another many times
+ * over could otherwise take hours to count, freezing the window.
+ */
+export const SKP_COUNT_LIMIT = { faces: 10_000_000, placements: 2_000_000 };
 
 /** One imported group: its own geometry (already in place, in millimetres) and the groups inside it. */
 export interface SkpPart {
@@ -53,6 +59,7 @@ export interface SkpStats {
   units: string | null;
   /** Faces in the file's definitions, and after every placement is made into its own copy. */
   definitionFaces: number;
+  /** Infinity: too many to count (more than `SKP_COUNT_LIMIT`). */
   placedFaces: number;
   placements: number;
   materials: number;
@@ -158,10 +165,13 @@ export function summarizeSkp(skp: SkpModel, leaveOut: readonly number[] = []): S
   let missing = 0;
   const tagUse = new Map<string, number>();
   const copies = new Map<Definition, number>();
+  let stopped = false;
   const count = (def: Definition, depth: number) => {
     placedFaces += def.faces.length;
-    if (depth >= MAX_DEPTH) return;
+    if (placedFaces > SKP_COUNT_LIMIT.faces || placements > SKP_COUNT_LIMIT.placements) stopped = true;
+    if (stopped || depth >= MAX_DEPTH) return;
     for (const inst of def.instances) {
+      if (stopped) return;
       const child = definitionOf(skp, inst);
       if (!child) missing++;
       if (!child || skip.has(ids.get(child) ?? -1)) continue;
@@ -184,8 +194,8 @@ export function summarizeSkp(skp: SkpModel, leaveOut: readonly number[] = []): S
     version: skp.version,
     units: skp.units,
     definitionFaces: skp.root.faces.length + [...skp.definitions.values()].reduce((n, d) => n + d.faces.length, 0),
-    placedFaces,
-    placements,
+    placedFaces: stopped ? Infinity : placedFaces,
+    placements: stopped ? Infinity : placements,
     materials: skp.materials.length,
     scenes: skp.pages.length,
     guides: skp.root.constructionLines.length + skp.root.constructionPoints.length,

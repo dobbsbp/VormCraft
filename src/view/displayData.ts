@@ -11,6 +11,8 @@ export interface DisplayGroup {
   start: number;
   count: number;
   material: MaterialId | null;
+  /** Faces the person hid, drawn faded while hidden things are shown (last, after the rest). */
+  hidden?: true;
 }
 
 /**
@@ -48,10 +50,19 @@ export function faceUVAxes(normal: Vec3): { u: Vec3; v: Vec3 } {
 }
 
 /** `fallback`: paint for faces without their own (a group's paint). */
-/** With `showHidden`, edges hidden by the user come last (after `hiddenFrom`), to draw dashed and pick. */
+/**
+ * With `showHidden`, edges hidden by the user come last (after `hiddenFrom`), to draw dashed and
+ * pick, and hidden faces come last in a group of their own (`DisplayGroup.hidden`), drawn faded
+ * and picked; otherwise hidden faces are left out.
+ */
 export function buildDisplayData(model: Model, fallback?: MaterialId, showHidden = false): DisplayData {
   const byMaterial = new Map<MaterialId | null, FaceId[]>();
+  const hiddenFaces: FaceId[] = [];
   for (const f of model.faces.values()) {
+    if (f.hidden) {
+      if (showHidden) hiddenFaces.push(f.id);
+      continue;
+    }
     const key = f.material ?? fallback ?? null;
     if (!byMaterial.has(key)) byMaterial.set(key, []);
     byMaterial.get(key)!.push(f.id);
@@ -61,7 +72,9 @@ export function buildDisplayData(model: Model, fallback?: MaterialId, showHidden
   const indices: number[] = [];
   const triangleFaces: number[] = [];
   const groups: DisplayGroup[] = [];
-  for (const [material, faces] of byMaterial) {
+  const runs: [MaterialId | null, FaceId[], boolean][] = [...byMaterial].map(([m, faces]) => [m, faces, false]);
+  if (hiddenFaces.length) runs.push([null, hiddenFaces, true]);
+  for (const [material, faces, hidden] of runs) {
     const start = indices.length;
     for (const f of faces) {
       const { u, v } = faceUVAxes(model.face(f).normal);
@@ -81,7 +94,7 @@ export function buildDisplayData(model: Model, fallback?: MaterialId, showHidden
         triangleFaces.push(f);
       }
     }
-    groups.push({ start, count: indices.length - start, material });
+    groups.push({ start, count: indices.length - start, material, ...(hidden ? { hidden: true as const } : {}) });
   }
   const edgePositions: number[] = [];
   const segmentEdges: number[] = [];

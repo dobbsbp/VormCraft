@@ -25,7 +25,10 @@ export function parseStl(bytes: Uint8Array, fileName = 'model.stl'): MeshObject[
       for (let t = 0; t < count; t++) {
         const o = 84 + t * 50 + 12; // skip the stored normal: it is worked out from the corners
         const p = (k: number): Vec3 => [view.getFloat32(o + k * 12, true), view.getFloat32(o + k * 12 + 4, true), view.getFloat32(o + k * 12 + 8, true)];
-        polygons.push([p(0), p(1), p(2)]);
+        const tri = [p(0), p(1), p(2)];
+        // Any 4 bytes read as a number, so a damaged file gives NaN or infinity, not an error.
+        if (tri.some((q) => q.some((x) => !Number.isFinite(x)))) throw new MeshFileError(`The STL file is damaged: triangle ${t + 1} has bad coordinates.`);
+        polygons.push(tri);
       }
       return [{ name, polygons }];
     }

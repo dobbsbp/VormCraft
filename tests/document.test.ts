@@ -135,7 +135,7 @@ describe('model versions (skipping what did not change)', () => {
     expect(changed(() => paintFaces(m, [face], 'oak'))).toBe(true);
     expect(changed(() => unpaintMaterial(m, 'oak'))).toBe(true);
     expect(changed(() => m.setEdgeSoft(m.he(e).origin, m.dest(e), true))).toBe(true);
-    expect(changed(() => m.setEdgeHidden(m.he(e).origin, m.dest(e), true))).toBe(true);
+    expect(changed(() => m.setEdgeHidden(m.he(e).origin, m.dest(e), 1))).toBe(true);
     expect(changed(() => m.copyFrom(slab()))).toBe(true);
     const lone = new Model();
     drawRectangle(lone, GROUND_PLANE, [0, 0, 0], 10, 10);

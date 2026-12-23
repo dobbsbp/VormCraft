@@ -45,4 +45,28 @@ describe('erasing text labels', () => {
     controller.labelContextPick(outside);
     expect([...controller.selection.labels]).toEqual([outside]);
   });
+
+  it('Select All (Ctrl+A) takes the labels too', () => {
+    const { doc, controller } = harness();
+    const a = doc.labels.add([0, 0, 0], [50, -50, 0], 'A');
+    const b = doc.labels.add([0, 0, 0], [5000, -5000, 0], 'B');
+    controller.selectAll();
+    expect(new Set(controller.selection.labels)).toEqual(new Set([a, b]));
+    controller.deleteSelection();
+    expect(doc.labels.items.size).toBe(0);
+  });
+
+  it('the Lasso takes labels inside its loop, and not those outside', () => {
+    const { doc, controller } = harness();
+    const inside = doc.labels.add([0, 0, 0], [50, -50, 0], 'In');
+    doc.labels.add([0, 0, 0], [500, -500, 0], 'Out');
+    const t = use(controller, 'lasso');
+    // Screen = (x, -y) from the top. A clockwise loop on screen around (50, 50).
+    const loop: [number, number][] = [[0, 0], [100, 0], [100, 100], [0, 100]];
+    const at = (p: [number, number], down: boolean) => ev(doc, [p[0], -p[1], 0], { face: null, down });
+    t.pointerDown(at(loop[0], true));
+    for (const p of [...loop.slice(1), loop[0]]) t.pointerMove(at(p, true));
+    t.pointerUp!(at(loop[0], false), false);
+    expect([...controller.selection.labels]).toEqual([inside]);
+  });
 });

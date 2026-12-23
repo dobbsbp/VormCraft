@@ -7,6 +7,7 @@ import {
   drawCircle,
   drawEdges,
   drawRectangle,
+  faceArea,
   facesWithCurveEdges,
   findFaceAt,
   GROUND_PLANE,
@@ -19,6 +20,9 @@ import {
   type HalfEdgeId,
   type Vec3,
 } from '../src/core';
+import { toPlane2D } from '../src/core/math/plane';
+import { pointInRegion } from '../src/core/math/polygon2d';
+import { dot, sub } from '../src/core/math/vec3';
 import { parseDocument, serializeDocument } from '../src/io/fileFormat';
 import { openMeshEdges, tessellate } from '../src/io/tessellate';
 import { ev, harness, use } from './helpers/tools';
@@ -80,6 +84,44 @@ function expectSolid(h: H, o: { expected: number; within: number; shown?: number
   expect(h.controller.history.redoLabel).toBe(o.label ?? 'Follow Me');
   h.controller.redo();
   expect(solidReport(m).volumes[0]).toBeCloseTo(r.volumes[0], 3);
+}
+
+/** Whether a point lies on a face: in its plane, and inside its outline (not on it, nor in a hole). */
+function onFace(m: H['model'], f: FaceId, p: Vec3): boolean {
+  const plane = m.facePlane(f);
+  if (Math.abs(dot(sub(p, plane.origin), plane.normal)) > 1e-6) return false;
+  const [outer, ...holes] = m.faceVertexLoops(f).map((r) => r.map((v) => toPlane2D(plane, m.pos(v))));
+  return pointInRegion(toPlane2D(plane, p), outer, holes) === 'inside';
+}
+
+/**
+ * The loose flat faces left beside the solid, by area, and whether any part of one lies under a
+ * face of the solid (in its plane and over its area: the two would show through each other).
+ */
+function looseFaces(h: H): { areas: number[]; under: number } {
+  const m = h.model;
+  const loose: FaceId[] = [];
+  const solid: FaceId[] = [];
+  const seen = new Set<FaceId>();
+  for (const f of m.faces.keys()) {
+    if (seen.has(f)) continue;
+    const part = m.connectedFaces(f, false);
+    for (const g of part) seen.add(g);
+    (m.isClosed(part) ? solid : loose).push(...part);
+  }
+  // A grid of points over each loose face: those inside it and on a solid face count as under it.
+  let under = 0;
+  for (const f of loose) {
+    const ring = m.faceVertexLoops(f)[0].map((v) => m.pos(v));
+    const lo = [0, 1, 2].map((i) => Math.min(...ring.map((p) => p[i])));
+    const hi = [0, 1, 2].map((i) => Math.max(...ring.map((p) => p[i])));
+    for (let a = 0.5; a < 40; a++)
+      for (let b = 0.5; b < 40; b++) {
+        const p: Vec3 = [lo[0] + ((hi[0] - lo[0]) * a) / 40, lo[1] + ((hi[1] - lo[1]) * b) / 40, lo[2] + ((hi[2] - lo[2]) * a) / 40];
+        if (onFace(m, f, p) && solid.some((g) => onFace(m, g, p))) under++;
+      }
+  }
+  return { areas: loose.map((f) => faceArea(m, f)).sort((x, y) => x - y), under };
 }
 
 describe('Follow Me shapes', () => {
@@ -269,6 +311,24 @@ describe('Follow Me shapes', () => {
     const { faces } = drawEdges(h.model, [[200, 0, 0], [200, 0, 20], [200, 30, 20], [200, 30, 0], [200, 0, 0]]);
     sweep(h, { faces: [outline] }, facing(h, faces, 0));
     expectSolid(h, { expected: (400 * 300 - 340 * 240) * 20, within: 1e-9, flat: 1 });
+    // The outline face is cut back to the picture inside the frame: none of it is left under it.
+    expect(looseFaces(h)).toEqual({ areas: [expect.closeTo(340 * 240, 6)], under: 0 });
+  });
+
+  it('a dish: a flat-bottomed profile round a circle, over a bigger plate (cut back to the rim)', () => {
+    const h = harness();
+    drawCircle(h.model, GROUND_PLANE, [0, 0, 0], 150);
+    const path = drawCircle(h.model, GROUND_PLANE, [0, 0, 0], 100);
+    // The dish: an L from the centre (base 5 thick) up a wall 10 thick at the path's circle.
+    const { faces } = drawEdges(h.model, [[0, 0, 0], [100, 0, 0], [100, 0, 40], [90, 0, 40], [90, 0, 5], [0, 0, 5], [0, 0, 0]]);
+    sweep(h, { faces: [path.inner!] }, facing(h, faces, 1));
+    const r = Math.PI * 100 ** 2 * 5 + Math.PI * (100 ** 2 - 90 ** 2) * 35;
+    expectSolid(h, { expected: r, within: 0.035, flat: 1 });
+    // Only the plate's rim, outside the dish, is left; it was there before the path circle was drawn.
+    const loose = looseFaces(h);
+    expect(loose.under).toBe(0);
+    expect(loose.areas).toHaveLength(1);
+    expect(loose.areas[0] / (Math.PI * (150 ** 2 - 100 ** 2)) - 1).toBeLessThan(0.02);
   });
 
   it('a rounded edge: a quarter circle drawn on a box’s corner, round its top outline', () => {

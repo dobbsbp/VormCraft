@@ -18,10 +18,11 @@ export interface PolygonHit {
 
 /**
  * Box selection in screen space. Window mode (drag left → right) takes entities entirely inside
- * the box; crossing mode (right → left) also takes anything the box touches.
+ * the box; crossing mode (right → left) also takes anything the box touches. Hidden faces and
+ * lines are left out unless `withHidden` (while hidden things are shown).
  */
-export function boxSelect(model: Model, projector: Projector, rect: ScreenRect, crossing: boolean, guides?: Guides): PolygonHit {
-  return polygonSelect(model, projector, rectPolygon(rect), crossing, guides);
+export function boxSelect(model: Model, projector: Projector, rect: ScreenRect, crossing: boolean, guides?: Guides, withHidden = false): PolygonHit {
+  return polygonSelect(model, projector, rectPolygon(rect), crossing, guides, withHidden);
 }
 
 /**
@@ -30,7 +31,7 @@ export function boxSelect(model: Model, projector: Projector, rect: ScreenRect, 
  * whole polygon sits inside. Guide points count when inside; guide lines (infinite) only in
  * crossing mode, when the outline crosses them.
  */
-export function polygonSelect(model: Model, projector: Projector, polygon: P2[], crossing: boolean, guides?: Guides): PolygonHit {
+export function polygonSelect(model: Model, projector: Projector, polygon: P2[], crossing: boolean, guides?: Guides, withHidden = false): PolygonHit {
   const inside = (p: P2 | null) => !!p && pointInScreenPolygon(p, polygon);
   const screen = new Map<number, P2 | null>();
   const at = (v: number) => {
@@ -45,13 +46,14 @@ export function polygonSelect(model: Model, projector: Projector, polygon: P2[],
 
   const edges: HalfEdgeId[] = [];
   for (const e of model.edges()) {
-    if (model.he(e).hidden) continue;
+    if (model.he(e).hidden && !withHidden) continue;
     const a = at(model.he(e).origin);
     const b = at(model.dest(e));
     if (crossing ? segmentTouches(a, b) : inside(a) && inside(b)) edges.push(e);
   }
   const faces: FaceId[] = [];
   for (const f of model.faces.keys()) {
+    if (model.face(f).hidden && !withHidden) continue;
     const rings = model.faceVertexLoops(f);
     const pts = rings.flat().map(at);
     if (!crossing) {
@@ -113,6 +115,16 @@ function pointInScreenPolygon(p: P2, poly: (P2 | null)[]): boolean {
     if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
   }
   return inside;
+}
+
+/** Text labels whose anchor is inside a screen polygon (they are not geometry, so window and crossing agree). */
+export function polygonSelectLabels<L>(labels: Iterable<{ id: L; position: Vec3 }>, projector: Projector, polygon: P2[]): L[] {
+  const out: L[] = [];
+  for (const l of labels) {
+    const p = projector.toScreen(l.position);
+    if (p && pointInScreenPolygon(p, polygon)) out.push(l.id);
+  }
+  return out;
 }
 
 /**

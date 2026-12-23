@@ -77,6 +77,13 @@ export class Lifecycle {
       checkForUpdates: () => void this.checkForUpdates(),
       graphics,
       graphicsInUse: (await this.graphicsNow()).renderer,
+      resetWindow: isTauri()
+        ? () =>
+            void import('@tauri-apps/api/core')
+              .then(({ invoke }) => invoke('reset_window'))
+              .then(() => this.controller.notify('The window is back to its first size and place'))
+              .catch(() => this.controller.notify('The window could not be reset'))
+        : undefined,
     });
     if (!result) return;
     this.settings = result.settings;

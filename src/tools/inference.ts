@@ -31,6 +31,11 @@ export interface InferenceInput {
    * every tool lag on a furnished room.
    */
   boundsOf?: (m: Model) => { min: Vec3; max: Vec3 } | null;
+  /**
+   * With a section cut: whether a point shows (is on the kept side of the plane). Points cut away
+   * are not snapped to, as they cannot be seen.
+   */
+  shows?: (p: Vec3) => boolean;
   /** Pixel radius for point snaps (endpoints, midpoints, guide points). */
   pointTolerancePx?: number;
   /** Pixel radius for line snaps (edges, guides, axes). */
@@ -86,7 +91,9 @@ export function infer(input: InferenceInput): Snap | null {
   const { model, guides, projector, cursor, ray, faceHit } = input;
   const pointTol = input.pointTolerancePx ?? 13;
   const lineTol = input.lineTolerancePx ?? 9;
-  const visible = visibilityTest(model, ray, faceHit);
+  const inFront = visibilityTest(model, ray, faceHit);
+  const shows = input.shows;
+  const visible = shows ? (p: Vec3) => shows(p) && inFront(p) : inFront;
   const px = (p: Vec3) => {
     const s = projector.toScreen(p);
     return s ? Math.hypot(s[0] - cursor[0], s[1] - cursor[1]) : Infinity;
@@ -123,7 +130,12 @@ export function infer(input: InferenceInput): Snap | null {
       if (!nearOnScreen(b, projector, cursor, reach) && !(pointedOnScreen && nearOnScreen(b, projector, pointedOnScreen, lockTol))) continue;
     }
     for (const v of m.vertices.values()) {
-      if (m.outgoing(v.id).size > 0) offer({ kind: 'endpoint', point: v.pos }, pointTol);
+      // A corner only of hidden lines is hidden too.
+      for (const h of m.outgoing(v.id)) {
+        if (m.he(h).hidden) continue;
+        offer({ kind: 'endpoint', point: v.pos }, pointTol);
+        break;
+      }
     }
     for (const e of m.edges()) {
       if (m.he(e).hidden) continue;

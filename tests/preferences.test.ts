@@ -49,6 +49,18 @@ describe('device preferences', () => {
     expect(s.data.has('vormcraft.unknown')).toBe(false);
   });
 
+  it('a write the browser refuses (storage full) does not stop the others, and is reported', () => {
+    const s = store();
+    const setItem = s.setItem;
+    s.setItem = (k, v) => {
+      if (k === 'vormcraft.settings') throw new DOMException('full', 'QuotaExceededError');
+      setItem(k, v);
+    };
+    const failed = applyPreferences(s, { 'vormcraft.settings': '{"autosave":false}', 'vormcraft.units.default': '{"unit":"cm","precision":1}' });
+    expect(failed).toEqual(['vormcraft.settings']);
+    expect(s.data.get('vormcraft.units.default')).toBe('{"unit":"cm","precision":1}');
+  });
+
   it('reads the settings file, leaving out damaged entries; refuses other files and newer versions', () => {
     const file = { ...emptySettingsFile(), devices: { a: { name: 'Office PC', saved: 1, app: '0.5.12', settings: { k: 'v', bad: 3 } }, b: { name: 7 } } };
     const parsed = parseSettingsFile(JSON.stringify(file));

@@ -503,7 +503,7 @@ describe('model keys (redraw only what changed)', () => {
     const soft = box();
     const e = [...soft.edges()][0];
     soft.setEdgeSoft(soft.he(e).origin, soft.dest(e), true);
-    soft.setEdgeHidden(soft.he(e).origin, soft.dest(e), true);
+    soft.setEdgeHidden(soft.he(e).origin, soft.dest(e), 1);
     [...soft.faces.values()][0].material = 'oak';
     models.push(soft);
     const seen = { vertex: new Set<string>(), halfEdge: new Set<string>(), loop: new Set<string>(), face: new Set<string>(), curve: new Set<string>() };
@@ -540,7 +540,7 @@ describe('model keys (redraw only what changed)', () => {
 
     const hidden = m.clone();
     const h = [...hidden.edges()][0];
-    hidden.setEdgeHidden(hidden.he(h).origin, hidden.dest(h), true);
+    hidden.setEdgeHidden(hidden.he(h).origin, hidden.dest(h), 1);
     expect(modelKey(hidden)).not.toBe(key);
 
     const face = new Model();

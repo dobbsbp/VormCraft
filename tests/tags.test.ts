@@ -177,7 +177,7 @@ describe('tags in the app', () => {
     h.controller.setTagHidden(t, true);
     expect(h.doc.groups.isHidden(id)).toBe(true);
     expect(h.controller.selection.groups.size).toBe(0);
-    expect(h.controller.hiddenCount()).toEqual({ groups: 0, lines: 0, tags: 1 });
+    expect(h.controller.hiddenCount()).toEqual({ groups: 0, lines: 0, faces: 0, labels: 0, tags: 1 });
     h.controller.selectAll();
     expect(h.controller.selection.groups.size).toBe(0);
     h.controller.undo();

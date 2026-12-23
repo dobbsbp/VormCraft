@@ -36,10 +36,17 @@ export interface HalfEdge {
   soft?: boolean;
   /**
    * Hidden by the user (Hide), set on both halves: not drawn, picked or box-selected. Unlike a soft
-   * edge, the faces either side stay separate faces.
+   * edge, the faces either side stay separate faces. The value is the hide set (`HideSetId`: the
+   * Hide that hid it, so it can be shown again on its own).
    */
-  hidden?: true;
+  hidden?: HideSetId;
 }
+
+/**
+ * Which Hide hid something: the time it was done (ms since 1970), so the list of hides can say
+ * when; 1 for things hidden before hides were told apart (older files).
+ */
+export type HideSetId = number;
 
 export interface Loop {
   readonly id: LoopId;
@@ -55,6 +62,8 @@ export interface Face {
   normal: Vec3;
   /** Paint on the face (both sides); unset for the default material. */
   material?: MaterialId;
+  /** Hidden by the person (Hide): not drawn, picked or selected, but kept, saved and exported. Which Hide hid it. */
+  hidden?: HideSetId;
 }
 
 export interface CircleCurve {
@@ -74,6 +83,8 @@ export interface AddFaceOptions {
   /** Reuse a specific face id (must not be in use). */
   id?: FaceId;
   material?: MaterialId;
+  /** Hidden (Hide): see `Face.hidden`. Rebuilding a face carries it over, as it does paint. */
+  hidden?: HideSetId;
 }
 
 const edgeKey = (a: VertexId, b: VertexId) => `${a}>${b}`;
@@ -252,13 +263,21 @@ export class Model {
     }
   }
 
-  /** Hide the edge a–b (true) or show it again (false). */
-  setEdgeHidden(a: VertexId, b: VertexId, hidden: boolean): void {
+  /** Hide a face (as part of hide set `hidden`) or show it again (false). */
+  setFaceHidden(id: FaceId, hidden: HideSetId | false): void {
+    const f = this.face(id);
+    this.changes++;
+    if (hidden) f.hidden = hidden;
+    else delete f.hidden;
+  }
+
+  /** Hide the edge a–b (as part of hide set `hidden`) or show it again (false). */
+  setEdgeHidden(a: VertexId, b: VertexId, hidden: HideSetId | false): void {
     const id = this.halfEdgeBetween(a, b);
     if (id === undefined) throw new Error(`No edge ${a}-${b}`);
     this.changes++;
     for (const h of [this.he(id), this.he(this.he(id).twin)]) {
-      if (hidden) h.hidden = true;
+      if (hidden) h.hidden = hidden;
       else delete h.hidden;
     }
   }
@@ -300,8 +319,8 @@ export class Model {
       this.setEdgeSoft(m, b, soft);
     }
     if (hidden) {
-      this.setEdgeHidden(a, m, true);
-      this.setEdgeHidden(m, b, true);
+      this.setEdgeHidden(a, m, hidden);
+      this.setEdgeHidden(m, b, hidden);
     }
     const bm = this.he(mb).twin;
     const ma = this.he(am).twin;
@@ -376,7 +395,7 @@ export class Model {
     if (opts.id !== undefined && opts.id >= this.nextId) this.nextId = opts.id + 1;
     const normal = opts.normal ? normalize(opts.normal) : newellNormal(outer.map((v) => this.pos(v)));
     const loopIds = all.map((ring) => this.buildLoop(id, ring));
-    this.faces.set(id, { id, outer: loopIds[0], holes: loopIds.slice(1), normal, ...(opts.material !== undefined ? { material: opts.material } : {}) });
+    this.faces.set(id, { id, outer: loopIds[0], holes: loopIds.slice(1), normal, ...(opts.material !== undefined ? { material: opts.material } : {}), ...(opts.hidden ? { hidden: opts.hidden } : {}) });
     return id;
   }
 
@@ -408,9 +427,9 @@ export class Model {
     const f = this.face(id);
     const rings = this.faceVertexLoops(id).map((r) => [...r].reverse());
     const normal: Vec3 = [-f.normal[0], -f.normal[1], -f.normal[2]];
-    const material = f.material;
+    const { material, hidden } = f;
     this.removeFace(id);
-    this.addFace(rings[0], rings.slice(1), { normal, id, material });
+    this.addFace(rings[0], rings.slice(1), { normal, id, material, hidden });
   }
 
   loopHalfEdges(id: LoopId): HalfEdgeId[] {

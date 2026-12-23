@@ -136,6 +136,15 @@ describe('STL files', () => {
   it('not an STL file', () => {
     expect(() => parseStl(new TextEncoder().encode('hello'))).toThrow(MeshFileError);
   });
+
+  it('binary STL with a damaged number is refused, naming the triangle', () => {
+    for (const bad of [NaN, Infinity]) {
+      const bytes = solidStl().slice();
+      // Triangle 5, its second corner's y: 84 + 4 * 50 + 12 (normal) + 12 + 4.
+      new DataView(bytes.buffer, bytes.byteOffset).setFloat32(84 + 4 * 50 + 28, bad, true);
+      expect(() => parseStl(bytes)).toThrow(/damaged: triangle 5 has bad coordinates/);
+    }
+  });
 });
 
 describe('OBJ files', () => {

@@ -37,6 +37,8 @@ export const PREFERENCES: readonly Preference[] = [
   { key: 'vormcraft.files.lastFolder', synced: false },
   { key: 'vormcraft.files.saveTo', synced: false },
   { key: 'vormcraft.ai.request', synced: false },
+  // Library preview pictures, a cache: one key per item (`vormcraft.library.thumb.<version>.<id>`).
+  { key: 'vormcraft.library.thumb.', synced: false },
 ];
 
 /** The part of localStorage these helpers use (so tests can pass a plain object). */
@@ -72,21 +74,29 @@ export function collectPreferences(store: PreferenceStore): Record<string, strin
 /**
  * Use saved preferences on this device: every synced preference takes the saved value, or goes
  * back to its default when the saved set has none. Device-only preferences, and device-only
- * fields of synced ones, are kept. Unknown keys are ignored.
+ * fields of synced ones, are kept. Unknown keys are ignored. Each is written on its own, so one
+ * the browser refuses (storage full, or turned off) does not stop the rest: returns the keys that
+ * could not be written.
  */
-export function applyPreferences(store: PreferenceStore, saved: Record<string, string>): void {
+export function applyPreferences(store: PreferenceStore, saved: Record<string, string>): string[] {
+  const failed: string[] = [];
   for (const p of PREFERENCES) {
     if (!p.synced) continue;
-    const value = typeof saved[p.key] === 'string' ? saved[p.key] : null;
-    if (value === null) {
-      store.removeItem(p.key);
-      continue;
+    try {
+      const value = typeof saved[p.key] === 'string' ? saved[p.key] : null;
+      if (value === null) {
+        store.removeItem(p.key);
+        continue;
+      }
+      const obj = p.local ? parseObject(value) : null;
+      const here = p.local ? parseObject(store.getItem(p.key)) : null;
+      if (obj) for (const field of p.local!) if (here && field in here) obj[field] = here[field];
+      store.setItem(p.key, obj ? JSON.stringify(obj) : value);
+    } catch {
+      failed.push(p.key);
     }
-    const obj = p.local ? parseObject(value) : null;
-    const here = p.local ? parseObject(store.getItem(p.key)) : null;
-    if (obj) for (const field of p.local!) if (here && field in here) obj[field] = here[field];
-    store.setItem(p.key, obj ? JSON.stringify(obj) : value);
   }
+  return failed;
 }
 
 /** One device's settings as saved in Google Drive. */

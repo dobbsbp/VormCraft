@@ -68,7 +68,8 @@ All versions have the same version number and open the same `.vorm` files.
   - **Merge Shapes…**: overlapping flat faces in one plane become one face; for solids and groups, choose **Unify** (one solid, with the faces inside removed) or **Keep shapes** (put together in one group, unchanged). Flat faces selected along with solids (such as the circle left inside a Follow Me ring) are left as they are.
   - **Subtract** (also in the tools, key **X**): select the shapes, choose Subtract and click the one to keep; the others are removed and leave their form cut out of it. With nothing selected, click the shape to keep, then the shape to cut away. Press **Ctrl** first to keep the cut-away shapes. A cylinder pushed through a box leaves a round hole with true circle edges.
   - **Intersect**: select two or more solids and keep only the space they all fill.
-  - Loose solids and groups can be mixed. A group that is cut stays a group, with its name, tag and paint; cutting one copy of a component makes it a component of its own, leaving the other copies as they were. Solids that are inside out are turned the right way first. Each is one undo step, and if it isn't possible (the shapes don't overlap, or a shape isn't a closed solid) it says why and changes nothing. A box drawn on another shape's face is part of that shape; draw it apart, or make it a group, to cut with it.
+  - **Make Separate Solid**: a box drawn on another shape's face and pulled out is part of that shape. Click one of its faces and choose Make Separate Solid: it is cut off where it meets the shape, both are closed there, and it becomes a group of its own, ready for Subtract, Intersect or Merge Shapes. If it can't tell where the part ends, select all of its faces first.
+  - Loose solids and groups can be mixed. A group that is cut stays a group, with its name, tag and paint; cutting one copy of a component makes it a component of its own, leaving the other copies as they were. Solids that are inside out are turned the right way first. Each is one undo step, and if it isn't possible (the shapes don't overlap, or a shape isn't a closed solid) it says why and changes nothing. A box drawn on another shape's face is part of that shape: use Make Separate Solid (or draw it apart, or make it a group) to cut with it.
 - **Wall**: click along the floor to draw walls (or type each length), and click the first corner to close a room. Type `thickness, height` (`150, 2700`); Ctrl puts the walls centred on the line, to its left or to its right. The walls come out as one closed solid in a group.
 - **Section Plane**: click a face to cut the model there and look inside (click the ground for a level cut), then type a distance to move the cut. The cut is outlined and filled. Drag a plane's outline with the tool to slide it along, and the cut follows as you drag (it snaps to points, or type how far); Move slides a plane straight along too, and Rotate turns it. **Section tips** in the status bar explain placing, moving and removing cuts. Click a plane's outline to select it (Delete removes it, as does the Eraser); right-click it to reverse the cut, turn it off or hide the planes. Scenes remember the cut.
 - **Eraser**, **Tape Measure** (measure, place guides, rescale the model) and **Text** labels (Delete, the Eraser, a box or right-click erases them; drag to move, double-click to edit).
@@ -93,15 +94,19 @@ All versions have the same version number and open the same `.vorm` files.
 - **Components** (right-click → Make Component): linked copies. Copy a component with Move or Rotate (Ctrl) and editing any copy changes them all, however each is turned, sized or mirrored. **Make Unique** unlinks a copy. A component is saved once in the file, however many copies there are.
 - **Explode** turns a group back into loose geometry; **Hide** and **Unhide All** hide and show groups.
 - **Tags** (layers): give groups a tag in the Tags panel or Entity Info, then untick the tag to hide everything carrying it. Scenes remember which tags are hidden, and SketchUp tags and DXF layers come in as tags.
-- **Hide lines**: select lines (or faces, for the lines between them) and press **Ctrl+H** to stop them being drawn; the faces stay as they are. While anything is hidden, the status bar shows **Show** (draws hidden lines dashed, so you can select a few and right-click → **Unhide**) and **Unhide all**.
+- **Hide**: select anything (faces, lines, groups, text labels; Ctrl+A for everything) and press **Ctrl+H** to stop it being drawn. Hidden things stay in the design, saved and exported. Hiding one face leaves its outline; hiding a line leaves the faces either side as they are. Bring things back a few at a time:
+  - **Each Hide on its own:** click what the status bar says is hidden (for example "6 faces, 12 lines hidden ▾") for a list of your hides, newest first, and choose one to bring back just that. **Ctrl+Alt+H** brings back the last one.
+  - **Show:** draws hidden faces faded, lines dashed and labels greyed. Click, box or lasso a few, then press **Ctrl+H** (or right-click → **Unhide**) to bring back only those.
+  - **Hide Others** (right-click, Search): hides everything except what you selected, so you can work on one part. **Show Others** in the status bar brings back just what it hid; things you hid before stay hidden.
+  - **Unhide All** (Ctrl+Shift+H) brings back everything. While a group is open it brings back only what is hidden inside that group.
 - Rename groups and see their size and contents in **Entity Info**.
 
 ### Right-click menu
 Right-click anything to select it and get a menu for it:
 - **Entity Info**: a panel with a group's name (editable), contents, size and paint; faces' area and paint; edges' length and smoothing; the **volume** of solids and groups (listed one by one for up to five, with the total); and whether a shape is a proper **Solid** (or not closed, inside out, or pressed against another), with a button to select its open edges.
-- **Erase**, **Hide** (lines or groups, Ctrl+H), **Unhide All** (Ctrl+Shift+H)
+- **Erase**, **Hide** (anything selected, Ctrl+H), **Unhide All** (Ctrl+Shift+H)
 - **Edit Group**, **Close Group**, **Explode**, **Make Group**
-- **Shapes ▸** Merge Shapes…, Subtract, Intersect
+- **Shapes ▸** Merge Shapes…, Subtract, Intersect, Make Separate Solid
 - **Select ▸** bounding edges, connected faces, all connected, all with the same material, all, none. Triple-click a line or face to select everything joined to it, loose lines included.
 - **Reverse Faces**, **Flip Along ▸** red/green/blue, **Soften / Unsoften Edges**, **Zoom Selection**
 
@@ -135,7 +140,8 @@ Right-click anything to select it and get a menu for it:
 - **Undo after reopening:** the last 100 undo steps are saved in the file too, so Ctrl+Z still goes back after you close and reopen a design. Each step stores only what changed, so 100 steps usually add well under a megabyte.
 - **Save a Copy Without History** for sending a design to someone (it leaves out the undo steps too).
 - **Files from every version open:** `.vorm` files saved by earlier versions always open, and the first save over one keeps the original beside it. Files from a later version open too when they allow it (VormCraft says what it left out), or VormCraft offers the update.
-- **Settings** (gear button): autosave on/off and how often, the backup folder, how long unrecovered backups are kept, history on/off and its size limit, the graphics card (Windows), update checks.
+- **Settings** (gear button): autosave on/off and how often, the backup folder, how long unrecovered backups are kept, history on/off and its size limit, the graphics card (Windows), update checks, and (desktop) **Reset window size and position**.
+- The desktop app opens as you left it: maximised, or at the size and place it had (also after a crash). If that place is on a screen that is no longer there, it opens centred on the main screen.
 
 ### Google Drive (optional)
 - Save and open designs in your own Google Drive (the cloud button), from the web version and the desktop app, and optionally keep an autosaved copy there.
@@ -202,7 +208,7 @@ Standard views (top, front, iso, …), Zoom Window, Previous View, display style
 | K | Back Edges | Shift+S | Search commands |
 | Ctrl+G | Make Group | Esc | Cancel / clear selection / close group |
 | Ctrl+I | Import SketchUp, OBJ, STL or DXF | Ctrl+A | Select everything in the model |
-| Ctrl | Copy (Move, Rotate); new starting face (Push/Pull); keep the cut-away shapes (Subtract) | Ctrl+H / Ctrl+Shift+H | Hide selection / Unhide all |
+| Ctrl | Copy (Move, Rotate); new starting face (Push/Pull); keep the cut-away shapes (Subtract) | Ctrl+H / Ctrl+Shift+H / Ctrl+Alt+H | Hide selection (unhide, if only hidden things are selected) / Unhide all / Unhide the last hide |
 | Delete | Erase selection | Page Down / Page Up | Next / previous scene |
 | Ctrl+Z / Ctrl+Y | Undo / Redo | Ctrl+N / O / S | New / Open / Save |
 | Ctrl+Shift+S | Save As | Esc | Leave an earlier version (History) |

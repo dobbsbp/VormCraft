@@ -65,17 +65,27 @@ function toManifold(solid: SolidRef, faceIdOf: (f: FaceId) => number): Manifold 
 
 /** Volume of a solid computed by Manifold (used for containment checks). */
 export function manifoldVolume(op: BooleanOp | null, a: SolidRef, b?: SolidRef): number {
-  const ma = toManifold(a, (f) => f);
-  if (!op || !b) {
-    const v = ma.volume();
-    ma.delete();
-    return v;
+  return withManifolds((keep) => {
+    const ma = keep(toManifold(a, (f) => f));
+    if (!op || !b) return ma.volume();
+    return keep(applyOp(ma, keep(toManifold(b, (f) => f)), op)).volume();
+  });
+}
+
+/**
+ * Run `fn`, freeing every Manifold object it keeps when it ends, also when it throws (they live
+ * in WebAssembly memory, which the garbage collector does not free).
+ */
+function withManifolds<T>(fn: (keep: (m: Manifold) => Manifold) => T): T {
+  const made: Manifold[] = [];
+  try {
+    return fn((m) => {
+      made.push(m);
+      return m;
+    });
+  } finally {
+    for (const m of made) m.delete();
   }
-  const mb = toManifold(b, (f) => f);
-  const r = applyOp(ma, mb, op);
-  const v = r.volume();
-  for (const m of [ma, mb, r]) m.delete();
-  return v;
 }
 
 function applyOp(a: Manifold, b: Manifold, op: BooleanOp): Manifold {
@@ -123,11 +133,11 @@ export function booleanInPlace(model: Model, targetFaces: ReadonlySet<FaceId>, t
     normals.set(toolFaceIds.get(f)!, n);
   }
 
-  const a = toManifold({ model, faces: targetFaces }, (f) => f);
-  const b = toManifold({ model: tool.model, faces: toolFaces }, (f) => toolFaceIds.get(f)!);
-  const r = applyOp(a, b, op);
-  const out = r.getMesh64();
-  for (const m of [a, b, r]) m.delete();
+  const out = withManifolds((keep) => {
+    const a = keep(toManifold({ model, faces: targetFaces }, (f) => f));
+    const b = keep(toManifold({ model: tool.model, faces: toolFaces }, (f) => toolFaceIds.get(f)!));
+    return keep(applyOp(a, b, op)).getMesh64();
+  });
 
   const oldEdges: HalfEdgeId[] = [];
   const snap = new SpatialHash<VertexId>();
@@ -139,20 +149,26 @@ export function booleanInPlace(model: Model, targetFaces: ReadonlySet<FaceId>, t
     }
   }
   const materials = new Map<number, MaterialId>();
+  const hidden = new Map<number, number>();
   for (const f of targetFaces) {
     const m = model.face(f).material;
     if (m !== undefined) materials.set(f, m);
+    const h = model.face(f).hidden;
+    if (h) hidden.set(f, h);
   }
-  const saved = [...targetFaces].map((f) => ({ id: f, rings: model.faceVertexLoops(f), normal: model.face(f).normal, material: model.face(f).material }));
+  const saved = [...targetFaces].map((f) => ({ id: f, rings: model.faceVertexLoops(f), normal: model.face(f).normal, material: model.face(f).material, hidden: model.face(f).hidden }));
   for (const f of targetFaces) model.removeFace(f);
   const newVertices: VertexId[] = [];
-  let faces: FaceId[];
+  const faces: FaceId[] = [];
   try {
-    faces = rebuildFaces(model, out, planes, normals, snap, materials, newVertices);
+    rebuildFaces(model, out, planes, normals, snap, materials, hidden, newVertices, faces);
   } catch (err) {
-    if (!(err instanceof NonManifoldResult)) throw err;
-    // Put the solid back as it was.
-    for (const s of saved) model.addFace(s.rings[0], s.rings.slice(1), { id: s.id, normal: s.normal, material: s.material });
+    // Whatever went wrong, put the solid back as it was: take out the faces already made, then
+    // the edges and vertices only they used.
+    const made = faces.flatMap((f) => model.faceHalfEdges(f));
+    for (const f of faces) model.removeFace(f);
+    for (const s of saved) model.addFace(s.rings[0], s.rings.slice(1), { id: s.id, normal: s.normal, material: s.material, hidden: s.hidden });
+    model.purgeFree(made);
     for (const v of newVertices) model.removeVertexIfIsolated(v);
     throw err;
   }
@@ -167,8 +183,12 @@ function rebuildFaces(
   normals: Map<number, Vec3>,
   snap: SpatialHash<VertexId>,
   materials: Map<number, MaterialId>,
+  /** Faces hidden before, with their hide sets (their pieces stay hidden). */
+  hidden: ReadonlyMap<number, number>,
   newVertices: VertexId[],
-): FaceId[] {
+  /** Filled with the faces made, as they are made (so a failure part-way can take them out). */
+  faces: FaceId[],
+): void {
   const np = mesh.numProp;
   const nVerts = mesh.vertProperties.length / np;
   const nTris = mesh.triVerts.length / 3;
@@ -229,7 +249,6 @@ function rebuildFaces(
       owner.add(k);
     }
   }
-  const faces: FaceId[] = [];
   for (const [id, edges] of groups) {
     if (edges.size === 0) continue;
     const plane = planes.get(id);
@@ -238,8 +257,7 @@ function rebuildFaces(
     const { faces: rings } = assembleFaces(traceLoops([...edges.values()], pos2), pos2);
     rings.forEach((r, i) => {
       const reuse = i === 0 && !model.faces.has(id);
-      faces.push(model.addFace(r.outer, r.holes, { normal: normals.get(id), id: reuse ? id : undefined, material: materials.get(id) }));
+      faces.push(model.addFace(r.outer, r.holes, { normal: normals.get(id), id: reuse ? id : undefined, material: materials.get(id), hidden: hidden.get(id) }));
     });
   }
-  return faces;
 }

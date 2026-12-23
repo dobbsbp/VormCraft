@@ -1,4 +1,5 @@
-import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
+import { gzipSync, strFromU8, strToU8 } from 'fflate';
+import { gunzipLimited } from './gzip';
 import type { Vec3 } from '../core/math/vec3';
 import { Model } from '../core/model/Model';
 import type { Affine } from '../core/ops/transform';
@@ -52,13 +53,15 @@ const roundVec = (v: Vec3): Vec3 => [round(v[0]), round(v[1]), round(v[2])];
 interface GeometryData {
   vertices: [number, number, number, number][];
   curves: { id: number; kind: 'circle'; center: Vec3; normal: Vec3; radius: number; segments: number }[];
-  faces: { id: number; normal: Vec3; loops: number[][]; material?: string }[];
+  /** `hidden`: the face's hide set (`HideSetId`). */
+  faces: { id: number; normal: Vec3; loops: number[][]; material?: string; hidden?: number }[];
   /**
    * [a, b, curveId | null, soft?, hidden?] for every edge, including loose (wire) edges. `soft` is 1
    * for a soft edge, 0 for one that always shows, and absent (or null before `hidden`) for automatic
    * (version 2); `hidden` is 1 for an edge the user hid (version 7).
    */
-  edges: ([number, number, number | null] | [number, number, number | null, 0 | 1 | null] | [number, number, number | null, 0 | 1 | null, 1])[];
+  /** A hidden edge has 1 fifth (what older versions read) and, after it, its hide set (when not 1). */
+  edges: ([number, number, number | null] | [number, number, number | null, 0 | 1 | null] | [number, number, number | null, 0 | 1 | null, 1] | [number, number, number | null, 0 | 1 | null, 1, number])[];
 }
 
 /**
@@ -87,13 +90,13 @@ export interface FileV3 extends GeometryData {
   displayUnits?: DisplayUnits;
   guides: { visible: boolean; lines: { point: Vec3; dir: Vec3 }[]; points: { pos: Vec3 }[] };
   /** Text labels (optional: files saved before labels existed have none), and dimensions (with `end`, version 7). */
-  labels?: { anchor: Vec3; position: Vec3; text: string; end?: Vec3 }[];
+  labels?: { anchor: Vec3; position: Vec3; text: string; end?: Vec3; hidden?: number }[];
   /** Materials (version 2); textures are embedded as data URLs. */
   materials?: Material[];
   /** Tags in order (optional; see above), before the groups that carry them. */
   tags?: { id: number; name: string; hidden?: boolean }[];
   /** Groups (version 3), parents before the groups inside them. */
-  groups?: ({ id: number; name: string; parent: number | null; material?: string; hidden?: boolean; tag?: number; component?: { id: number; place: Affine } } & GeometryData)[];
+  groups?: ({ id: number; name: string; parent: number | null; material?: string; hidden?: boolean; hideSet?: number; tag?: number; component?: { id: number; place: Affine } } & GeometryData)[];
   /**
    * Component definitions (version 8), in their own coordinates. Instances are groups with
    * `component` and no geometry of their own; the groups inside them are not saved either: they
@@ -120,15 +123,20 @@ interface FileUndo {
   steps: { label: string; data: string; full?: 1 }[];
 }
 
+/** A hide set id as read from a file: a positive whole number, else none. */
+function hideSet(x: unknown): number | undefined {
+  return typeof x === 'number' && Number.isSafeInteger(x) && x > 0 ? x : undefined;
+}
+
 function geometryData(m: Model): GeometryData {
   return {
     vertices: [...m.vertices.values()].map((v) => [v.id, round(v.pos[0]), round(v.pos[1]), round(v.pos[2])]),
     curves: [...m.curves.values()].map((c) => ({ id: c.id, kind: c.kind, center: roundVec(c.center), normal: c.normal, radius: round(c.radius), segments: c.segments })),
-    faces: [...m.faces.values()].map((f) => ({ id: f.id, normal: f.normal, loops: m.faceVertexLoops(f.id), ...(f.material !== undefined ? { material: f.material } : {}) })),
+    faces: [...m.faces.values()].map((f) => ({ id: f.id, normal: f.normal, loops: m.faceVertexLoops(f.id), ...(f.material !== undefined ? { material: f.material } : {}), ...(f.hidden ? { hidden: f.hidden } : {}) })),
     edges: [...m.edges()].map((e) => {
       const h = m.he(e);
       const soft = h.soft === undefined ? null : h.soft ? 1 : 0;
-      if (h.hidden) return [h.origin, m.dest(e), h.curve, soft, 1];
+      if (h.hidden) return h.hidden === 1 ? [h.origin, m.dest(e), h.curve, soft, 1] : [h.origin, m.dest(e), h.curve, soft, 1, h.hidden];
       return soft === null ? [h.origin, m.dest(e), h.curve] : [h.origin, m.dest(e), h.curve, soft];
     }),
   };
@@ -168,7 +176,7 @@ function documentFile(doc: Document, version = WRITE_VERSION): FileV3 {
       lines: doc.guides.lines().map((g) => ({ point: g.point, dir: g.dir })),
       points: doc.guides.points().map((g) => ({ pos: g.pos })),
     },
-    labels: [...doc.labels.items.values()].map((l) => ({ anchor: l.anchor, position: l.position, text: l.text, ...(l.end ? { end: l.end } : {}) })),
+    labels: [...doc.labels.items.values()].map((l) => ({ anchor: l.anchor, position: l.position, text: l.text, ...(l.end ? { end: l.end } : {}), ...(l.hidden ? { hidden: l.hidden } : {}) })),
     materials: [...doc.materials.items.values()],
     ...(doc.groups.tags.items.length ? { tags: doc.groups.tags.items.map((t) => ({ id: t.id, name: t.name, ...(t.hidden ? { hidden: true } : {}) })) } : {}),
     groups: ordered.map((g) => ({
@@ -177,6 +185,7 @@ function documentFile(doc: Document, version = WRITE_VERSION): FileV3 {
       parent: g.parent,
       ...(g.material !== undefined ? { material: g.material } : {}),
       ...(g.hidden ? { hidden: true } : {}),
+      ...(g.hidden && g.hideSet ? { hideSet: g.hideSet } : {}),
       ...(g.tag !== undefined ? { tag: g.tag } : {}),
       ...(g.component ? { component: { id: g.component.id, place: { m: [...g.component.place.m] as unknown as Affine['m'], t: g.component.place.t } }, ...empty } : geometryData(g.model)),
     })),
@@ -241,7 +250,7 @@ function unpack<T>(data: string): T {
   const s = atob(data);
   const bytes = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
-  return JSON.parse(strFromU8(gunzipSync(bytes))) as T;
+  return JSON.parse(strFromU8(gunzipLimited(bytes))) as T;
 }
 
 /** A step's saved form, remembered so each save only works out the steps that are new. */
@@ -359,12 +368,12 @@ function readGeometry(f: Partial<GeometryData>, materials: Materials): Model {
   for (const face of f.faces ?? []) {
     if (!Array.isArray(face.loops) || face.loops.length === 0) throw new Error(`face ${face.id} has no loops`);
     if (face.material !== undefined && !materials.get(face.material)) throw new Error(`face ${face.id} uses missing material ${face.material}`);
-    model.addFace(face.loops[0], face.loops.slice(1), { normal: vec(face.normal, 'face normal'), id: face.id, material: face.material });
+    model.addFace(face.loops[0], face.loops.slice(1), { normal: vec(face.normal, 'face normal'), id: face.id, material: face.material, hidden: hideSet(face.hidden) });
   }
-  for (const [a, b, curve, soft, hidden] of f.edges ?? []) {
+  for (const [a, b, curve, soft, hidden, set] of f.edges ?? []) {
     model.addEdge(a, b);
     if (soft !== undefined && soft !== null) model.setEdgeSoft(a, b, soft === 1);
-    if (hidden === 1) model.setEdgeHidden(a, b, true);
+    if (hidden === 1) model.setEdgeHidden(a, b, hideSet(set) ?? 1);
     if (curve !== null) {
       if (!model.curves.has(curve)) throw new Error(`edge ${a}-${b} references missing curve ${curve}`);
       model.setEdgeCurve(a, b, curve);
@@ -432,7 +441,11 @@ export function parseFile(raw: unknown): Document {
       if (g.parent !== null && !groups.has(g.parent)) throw new Error(`group ${g.id} is inside missing group ${g.parent}`);
       if (g.material !== undefined && !materials.get(g.material)) throw new Error(`group ${g.id} uses missing material ${g.material}`);
       groups.add(readGeometry(g, materials), g.parent, { id: g.id, name: typeof g.name === 'string' ? g.name : undefined, material: g.material, ...tag(g.tag) });
-      if (g.hidden) groups.get(g.id)!.hidden = true;
+      if (g.hidden) {
+        groups.get(g.id)!.hidden = true;
+        const set = hideSet(g.hideSet);
+        if (set) groups.get(g.id)!.hideSet = set;
+      }
       if (g.component) groups.get(g.id)!.component = { id: g.component.id, place: affine(g.component.place) };
     }
     for (const c of f.components ?? []) {
@@ -483,7 +496,9 @@ export function parseFile(raw: unknown): Document {
   const labels = new Labels();
   for (const l of f.labels ?? []) {
     if (typeof l.text !== 'string') throw new FileFormatError('The file is damaged: a label has no text.');
-    labels.add(l.anchor, l.position, l.text, l.end === undefined ? undefined : vec(l.end, 'dimension end'));
+    const id = labels.add(l.anchor, l.position, l.text, l.end === undefined ? undefined : vec(l.end, 'dimension end'));
+    const set = hideSet(l.hidden);
+    if (set) labels.setHidden(id, set);
   }
   const sections = new Sections();
   if (f.sections) {

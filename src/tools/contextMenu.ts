@@ -1,4 +1,4 @@
-import type { ToolController } from './ToolController';
+import { hiddenTotal, type ToolController } from './ToolController';
 
 /** One line of the right-click menu: a command, a submenu, or a separator. */
 export type MenuEntry =
@@ -31,11 +31,14 @@ export function contextMenuItems(c: ToolController, host: MenuHost): MenuEntry[]
     { label: 'Entity Info', run: () => host.entityInfo() },
     { label: 'Erase', run: () => c.deleteSelection(), disabled: !anything, shortcut: 'Delete' },
     { label: 'Hide', run: () => c.hideSelection(), disabled: !c.canHide(), shortcut: 'Ctrl+H' },
+    { label: 'Hide Others', run: () => c.hideOthers(), disabled: !anything },
   ];
-  if (c.canUnhide()) entries.push({ label: 'Unhide', run: () => c.unhideSelection() });
-  if (hidden.groups + hidden.lines + hidden.tags > 0) entries.push({ label: 'Unhide All', run: () => c.unhideAll(), shortcut: 'Ctrl+Shift+H' });
+  if (c.canUnhide()) entries.push({ label: 'Unhide', run: () => c.unhideSelection(), shortcut: 'Ctrl+H' });
+  if (c.isolatedSet !== null) entries.push({ label: 'Show Others', run: () => c.showOthers() });
+  if (c.hideSets().length) entries.push({ label: 'Unhide Last', run: () => c.unhideLast(), shortcut: 'Ctrl+Alt+H' });
+  if (hiddenTotal(hidden) > 0) entries.push({ label: c.editingName === null ? 'Unhide All' : 'Unhide All in Group', run: () => c.unhideAll(), shortcut: 'Ctrl+Shift+H' });
   const lines = host.hiddenLines;
-  if (lines && hidden.lines > 0) entries.push({ label: lines.shown ? '✓ Show Hidden Lines' : 'Show Hidden Lines', run: () => lines.toggle() });
+  if (lines && hidden.lines + hidden.faces + hidden.labels > 0) entries.push({ label: lines.shown ? '✓ Show Hidden' : 'Show Hidden', run: () => lines.toggle() });
   entries.push('separator');
 
   if (groups === 1 && geometry === 0) {
@@ -56,6 +59,7 @@ export function contextMenuItems(c: ToolController, host: MenuHost): MenuEntry[]
         { label: 'Merge Shapes…', run: () => host.mergeShapes(), disabled: sel.faces.size + groups < 2 },
         { label: 'Subtract', run: () => c.setTool('subtract'), shortcut: 'X' },
         { label: 'Intersect', run: () => c.intersectSelection(), disabled: sel.faces.size + groups < 2 },
+        { label: 'Make Separate Solid', run: () => c.separateSelection(), disabled: sel.faces.size === 0 },
       ],
     },
     'separator',

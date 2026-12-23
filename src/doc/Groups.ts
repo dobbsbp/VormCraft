@@ -47,6 +47,8 @@ export interface Group {
   material?: MaterialId;
   /** Hidden groups (and everything inside them) are not drawn, picked or snapped to. */
   hidden?: boolean;
+  /** Which Hide (Ctrl+H) hid it (`HideSetId`); unset when hidden otherwise (a scene, an import, an older file). */
+  hideSet?: number;
   /** The group's tag (`Groups.tags`): hiding the tag hides the group and everything inside it. */
   tag?: TagId;
   /** Set on a component instance: which component, and where its definition is placed. */

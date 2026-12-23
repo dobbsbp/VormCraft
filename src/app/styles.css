@@ -663,6 +663,12 @@ body {
   user-select: none;
 }
 
+/* A hidden label while hidden things are shown. */
+.model-label.hidden-shown {
+  opacity: 0.4;
+  border-style: dashed;
+}
+
 .model-label.selected {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);

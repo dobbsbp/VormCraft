@@ -1,4 +1,5 @@
-import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
+import { gzipSync, strFromU8, strToU8 } from 'fflate';
+import { gunzipLimited } from './gzip';
 import type { Document } from '../doc/Document';
 import type { Version, VersionKind, Versions } from '../doc/Versions';
 import { parseDocument, serializeDocument } from './fileFormat';
@@ -61,7 +62,7 @@ export function recordVersion(doc: Document, label: string, kind: VersionKind, o
 export function openVersion(versions: Versions, id: number): Document {
   const v = versions.get(id);
   if (!v) throw new Error('That version is no longer in the history');
-  const file = JSON.parse(strFromU8(gunzipSync(fromBase64(v.data)))) as { materials?: { texture?: { image: string } }[] };
+  const file = JSON.parse(strFromU8(gunzipLimited(fromBase64(v.data)))) as { materials?: { texture?: { image: string } }[] };
   for (const m of file.materials ?? []) {
     if (m.texture?.image.startsWith(TEXTURE_REF)) {
       const image = versions.textures.get(m.texture.image.slice(TEXTURE_REF.length));

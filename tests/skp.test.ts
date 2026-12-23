@@ -168,6 +168,26 @@ describe('components placed thousands of times', () => {
     expect(checkWatertight(parts[1].model).watertight).toBe(true);
   });
 
+  it('copies of copies of copies: counting stops instead of freezing the window, and says too many', () => {
+    // Ten copies of ten copies… eight levels deep: 100 million tiles from a tiny file.
+    const skp = roundTrip((b) => {
+      let level = b.addComponentDefinition('Tile', (def) => boxFaces(1, 1, 0.1).forEach((f) => def.addFace(f)));
+      for (let k = 1; k <= 8; k++) {
+        const inner = level;
+        level = b.addComponentDefinition(`Level ${k}`, (def) => {
+          for (let i = 0; i < 10; i++) def.addInstance(inner, { translation: [i * 2, 0, 0] });
+        });
+      }
+      b.addInstance(level, { translation: [0, 0, 0] });
+    });
+    const started = performance.now();
+    const stats = summarizeSkp(skp);
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(stats.placedFaces).toBe(Infinity);
+    expect(stats.placements).toBe(Infinity);
+    expect(stats.heavy[0].name).toBe('Tile');
+  });
+
   it('the biggest are suggested for leaving out only when the model is over budget', () => {
     const stats = summarizeSkp(skp);
     expect(suggestLeaveOut(skp, stats, 1000)).toEqual([stats.heavy[0].id]);

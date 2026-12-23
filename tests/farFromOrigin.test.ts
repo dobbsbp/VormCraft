@@ -77,3 +77,30 @@ describe('booleans far from the origin', () => {
     });
   }
 });
+
+describe('a boolean that fails part-way', () => {
+  it('puts the solid back exactly as it was, whatever the error', () => {
+    const m = new Model();
+    const target = box(m, [0, 0, 0], [100, 100, 100]);
+    const tool = new Model();
+    const cutter = box(tool, [50, 50, 50], [150, 150, 150]);
+    const before = { faces: [...m.faces.keys()].sort(), vertices: m.vertices.size, edges: [...m.edges()].length, rings: [...target].map((f) => m.faceVertexLoops(f)) };
+    // The third new face fails, as an unexpected error inside the rebuild would.
+    const addFace = m.addFace.bind(m);
+    let calls = 0;
+    m.addFace = (...args: Parameters<Model['addFace']>) => {
+      if (++calls === 3) throw new Error('boom');
+      return addFace(...args);
+    };
+    expect(() => booleanInPlace(m, target, { model: tool, faces: cutter }, 'subtract')).toThrow('boom');
+    m.addFace = addFace;
+    expect([...m.faces.keys()].sort()).toEqual(before.faces);
+    expect(m.vertices.size).toBe(before.vertices);
+    expect([...m.edges()].length).toBe(before.edges);
+    expect([...target].map((f) => m.faceVertexLoops(f))).toEqual(before.rings);
+    expect(checkWatertight(m, [...m.faces.keys()]).watertight).toBe(true);
+    // And it still works afterwards.
+    booleanInPlace(m, target, { model: tool, faces: cutter }, 'subtract');
+    expect(checkWatertight(m, [...m.faces.keys()]).watertight).toBe(true);
+  });
+});

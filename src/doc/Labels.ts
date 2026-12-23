@@ -14,6 +14,8 @@ export interface Label {
   position: Vec3;
   text: string;
   end?: Vec3;
+  /** Hidden by the person (Hide): not drawn or selected, but kept and saved. Which Hide hid it (`HideSetId`). */
+  hidden?: number;
 }
 
 /**
@@ -41,6 +43,19 @@ export class Labels {
     const l = this.items.get(id);
     if (!l) throw new Error('That label no longer exists');
     l.text = text;
+  }
+
+  /** Hide a label (as part of hide set `hidden`) or show it again (false). */
+  setHidden(id: LabelId, hidden: number | false): void {
+    const l = this.items.get(id);
+    if (!l) throw new Error('That label no longer exists');
+    if (hidden) l.hidden = hidden;
+    else delete l.hidden;
+  }
+
+  /** The labels that are not hidden. */
+  shown(): Label[] {
+    return [...this.items.values()].filter((l) => !l.hidden);
   }
 
   delete(id: LabelId): void {

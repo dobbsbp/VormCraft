@@ -15,6 +15,8 @@ export interface SettingsContext {
   graphics: GraphicsChoice | null;
   /** The graphics card in use now (for showing). */
   graphicsInUse: string;
+  /** Put the desktop window back to its first size and place (desktop only). */
+  resetWindow?: () => void;
 }
 
 export interface SettingsResult {
@@ -54,6 +56,10 @@ export function showSettingsDialog(current: Settings, ctx: SettingsContext): Pro
         ${(Object.keys(GRAPHICS_LABELS) as GraphicsChoice[]).map((g) => `<label class="row"><input type="radio" name="graphics" value="${g}"> ${GRAPHICS_LABELS[g]}</label>`).join('')}
         <p class="note">In use now: <span class="gpu"></span>. A change takes effect when VormCraft restarts.</p>
       </fieldset>
+      ${desktop && ctx.resetWindow ? `<fieldset>
+        <legend>Window</legend>
+        <p class="row note">VormCraft opens as you left it: maximised, full screen, or at the size and place it had. <button type="button" value="window">Reset window size and position</button></p>
+      </fieldset>` : ''}
       <fieldset>
         <legend>Updates</legend>
         <label class="row"><input type="checkbox" name="updates"> Check for a newer version when VormCraft starts</label>
@@ -119,6 +125,7 @@ export function showSettingsDialog(current: Settings, ctx: SettingsContext): Pro
     input('folder').value = `${ctx.defaultFolder} (default)`;
   });
   form.querySelector('button[value="check"]')!.addEventListener('click', () => ctx.checkForUpdates());
+  form.querySelector('button[value="window"]')?.addEventListener('click', () => ctx.resetWindow?.());
   form.querySelector('button[value="reset"]')!.addEventListener('click', () => {
     fill(DEFAULT_SETTINGS);
     if (ctx.graphics !== null) setGraphics('high');

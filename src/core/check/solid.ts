@@ -3,7 +3,7 @@ import { interiorPoint, pointInRegion } from '../math/polygon2d';
 import { ANGLE_TOL, TOL } from '../math/tolerance';
 import { cross, dot, normalize, sub, type Vec3 } from '../math/vec3';
 import type { FaceId, HalfEdgeId, Model } from '../model/Model';
-import { triangulateFace } from '../triangulate';
+import { faceFilled, triangulateFace } from '../triangulate';
 import { volume } from './measure';
 
 /** What a set of faces makes, as solids: the problems a person would need to fix to have solids. */
@@ -22,6 +22,8 @@ export interface SolidReport {
   flat: number;
   /** Faces of different shapes lying against each other, back to back (Merge Shapes joins them). */
   pressed: number;
+  /** Faces their triangles do not cover whole (drawn, exported and cut with a gap; see `faceFilled`). */
+  unfilled: FaceId[];
 }
 
 /** Above this many faces the back-to-back check (every pair of faces) is skipped. */
@@ -83,7 +85,7 @@ export function faceWithinSolid(model: Model, face: FaceId, solid: ReadonlySet<F
 
 /** Check the shapes the given faces belong to (whole shapes, each once). */
 export function solidReport(model: Model, faces: Iterable<FaceId> = model.faces.keys()): SolidReport {
-  const r: SolidReport = { solids: 0, volumes: [], insideOut: 0, open: 0, openEdges: [], flat: 0, pressed: 0 };
+  const r: SolidReport = { solids: 0, volumes: [], insideOut: 0, open: 0, openEdges: [], flat: 0, pressed: 0, unfilled: [] };
   const seen = new Set<FaceId>();
   const partOf = new Map<FaceId, number>();
   const closedFaces: FaceId[] = [];
@@ -94,6 +96,7 @@ export function solidReport(model: Model, faces: Iterable<FaceId> = model.faces.
     for (const g of part) {
       seen.add(g);
       partOf.set(g, index);
+      if (!faceFilled(model, g)) r.unfilled.push(g);
     }
     if (model.isClosed(part)) {
       r.solids++;
@@ -131,6 +134,7 @@ export function solidsMadeWorse(before: SolidReport, after: SolidReport): string
   if (opened > 0) worse.push(`opened a solid (${opened} more open edge${opened === 1 ? '' : 's'})`);
   if (after.insideOut > before.insideOut) worse.push('turned a solid inside out');
   if (after.pressed > before.pressed) worse.push('left solids pressed face to face');
+  if (after.unfilled.length > before.unfilled.length) worse.push('left a face that cannot be filled');
   return worse.length ? worse.join('; ') : null;
 }
 
@@ -157,6 +161,8 @@ export function describeSolid(r: SolidReport): string {
   if (r.open) problems.push(`not closed: ${r.openEdges.length} open edge${r.openEdges.length === 1 ? '' : 's'}`);
   if (r.insideOut) problems.push(`${r.insideOut === 1 ? 'inside out' : `${r.insideOut} inside out`} (select all its faces, then Reverse Faces)`);
   if (r.pressed) problems.push('solids pressed face to face (Merge Shapes joins them)');
+  const n = r.unfilled.length;
+  if (n) problems.push(`${n === 1 ? 'a face' : `${n} faces`} cannot be filled and ${n === 1 ? 'shows' : 'show'} a gap (twisted outline: erase ${n === 1 ? 'it' : 'them'} and draw again)`);
   if (problems.length) return problems.join('; ').replace(/^./, (c) => c.toUpperCase());
   if (r.solids) return r.solids === 1 ? 'Solid' : `${r.solids} solids`;
   return r.flat ? 'Flat (not a solid)' : '';

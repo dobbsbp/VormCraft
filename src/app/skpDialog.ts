@@ -33,7 +33,7 @@ export function showSkpDialog(fileName: string, stats: SkpStats, count: (leaveOu
   } catch {
     // Defaults.
   }
-  const n = (x: number) => x.toLocaleString();
+  const n = (x: number) => (Number.isFinite(x) ? x.toLocaleString() : 'millions of');
   const dlg = document.createElement('dialog');
   dlg.className = 'modal';
   dlg.innerHTML = `

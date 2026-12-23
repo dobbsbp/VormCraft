@@ -2,7 +2,7 @@ import wasmUrl from 'manifold-3d/manifold.wasm?url';
 import { WRITE_ZIPPED } from '../io/fileFormat';
 import { distance, initBooleanKernel } from '../core';
 import { Document } from '../doc/Document';
-import { ToolController } from '../tools/ToolController';
+import { hiddenSummary, hiddenTotal, ToolController, type HideSet } from '../tools/ToolController';
 import type { ToolId } from '../tools/types';
 import type { StandardView } from '../view/navigation';
 import { Viewer } from '../view/Viewer';
@@ -192,21 +192,29 @@ async function start(): Promise<void> {
   // Shown only while something is hidden, so hidden lines and groups are never lost from sight:
   // how much is hidden, Show (hidden lines dashed, to pick and unhide one by one), Unhide all.
   const hiddenBar = document.getElementById('status-hidden')!;
-  const hiddenLabel = document.createElement('span');
+  // What is hidden: a button listing each Hide to bring back on its own, Show (hidden things
+  // faded, to pick a few), Show Others (after Hide Others) and Unhide all.
+  const hiddenLabel = Object.assign(document.createElement('button'), { type: 'button', className: 'hidden-sets', title: 'What is hidden: choose a Hide to bring back just that' });
   const showHiddenButton = Object.assign(document.createElement('button'), { type: 'button' });
-  const unhideButton = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Unhide all', title: 'Show every hidden line, group and tag again (Ctrl+Shift+H)' });
-  hiddenBar.append(hiddenLabel, showHiddenButton, unhideButton);
+  const showOthersButton = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Show others', title: 'Bring back what Hide Others hid' });
+  const unhideButton = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Unhide all' });
+  hiddenBar.append(hiddenLabel, showHiddenButton, showOthersButton, unhideButton);
   const hiddenLines = {
     get shown() {
-      return viewer.showHiddenLines;
+      return controller.showHidden;
     },
     toggle: () => {
-      viewer.showHiddenLines = !viewer.showHiddenLines;
+      controller.showHidden = !controller.showHidden;
       update();
     },
   };
   showHiddenButton.addEventListener('click', hiddenLines.toggle);
+  showOthersButton.addEventListener('click', () => controller.showOthers());
   unhideButton.addEventListener('click', () => controller.unhideAll());
+  hiddenLabel.addEventListener('click', () => {
+    const r = hiddenLabel.getBoundingClientRect();
+    menu.open(hiddenMenu(controller, hiddenLines), r.left - 2, r.top - 2);
+  });
   // While looking at an earlier version: what it is, Restore, Back to now.
   const previewBar = document.getElementById('preview-bar')!;
   const previewText = document.createElement('span');
@@ -330,13 +338,18 @@ async function start(): Promise<void> {
     const editing = controller.editingName;
     contextBadge.hidden = editing === null;
     const hidden = controller.hiddenCount();
-    hiddenBar.hidden = hidden.groups + hidden.lines + hidden.tags === 0;
-    hiddenLabel.textContent = `${hiddenText(hidden)} hidden`;
-    // Nothing left to show: switch it off, so lines hidden later are not drawn dashed.
-    if (hidden.lines === 0 && viewer.showHiddenLines) viewer.showHiddenLines = false;
-    showHiddenButton.hidden = hidden.lines === 0;
-    showHiddenButton.textContent = viewer.showHiddenLines ? 'Stop showing' : 'Show';
-    showHiddenButton.title = viewer.showHiddenLines ? 'Stop drawing hidden lines' : 'Draw hidden lines dashed, so you can select them and unhide a few (right-click → Unhide)';
+    hiddenBar.hidden = hiddenTotal(hidden) === 0;
+    hiddenLabel.textContent = `${hiddenSummary(hidden)} hidden ▾`;
+    // Nothing left to show: switch it off, so things hidden later are not drawn faded.
+    const showable = hidden.lines + hidden.faces + hidden.labels;
+    if (showable === 0) controller.showHidden = false;
+    viewer.showHiddenLines = controller.showHidden;
+    showHiddenButton.hidden = showable === 0;
+    showHiddenButton.textContent = controller.showHidden ? 'Stop showing' : 'Show';
+    showHiddenButton.title = controller.showHidden ? 'Stop drawing hidden things' : 'Draw hidden faces, lines and labels faded, so you can select a few and unhide them (Ctrl+H or right-click → Unhide)';
+    showOthersButton.hidden = controller.isolatedSet === null;
+    unhideButton.textContent = editing === null ? 'Unhide all' : 'Unhide all in group';
+    unhideButton.title = editing === null ? 'Show everything hidden again (Ctrl+Shift+H)' : 'Show everything hidden in this group again (Ctrl+Shift+H); things hidden outside it stay hidden';
     if (editing !== null) contextBadge.textContent = `Editing ${editing} · Close`;
     materialsButton?.setAttribute('aria-pressed', String(materials.isOpen));
     viewer.leftDragNavigation = tool.id === 'orbit' || tool.id === 'pan' || tool.id === 'zoom' ? tool.id : null;
@@ -501,6 +514,7 @@ Keep shapes: leave every solid as it is and put them together in one group.${
         { label: 'Merge Shapes…', run: () => void mergeShapes(), shortcut: 'selected' },
         { label: 'Subtract', run: () => setTool('subtract'), shortcut: 'X' },
         { label: 'Intersect', run: () => controller.intersectSelection(), shortcut: 'selected' },
+        { label: 'Make Separate Solid', run: () => controller.separateSelection(), shortcut: 'a face' },
       ],
       r.left - 2,
       r.bottom,
@@ -663,7 +677,7 @@ Keep shapes: leave every solid as it is and put them together in one group.${
         o: () => void files.open(),
         n: () => void files.newDocument(),
         g: () => controller.makeGroup(),
-        h: () => (e.shiftKey ? controller.unhideAll() : controller.hideSelection()),
+        h: () => (e.altKey ? controller.unhideLast() : e.shiftKey ? controller.unhideAll() : controller.hideSelection()),
         i: () => void files.importModel(),
         // Everything in the model (not the page's text and buttons).
         a: () => controller.selectAll(),
@@ -781,9 +795,32 @@ function editSelectedGroup(controller: ToolController): void {
 
 /** Back to the view before the last orbit, pan, zoom or standard view. */
 /** "3 lines, 1 group, 2 tags", for the Unhide all button. */
-function hiddenText({ groups, lines, tags }: { groups: number; lines: number; tags: number }): string {
-  const count = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : '');
-  return [count(lines, 'line'), count(groups, 'group'), count(tags, 'tag')].filter(Boolean).join(', ');
+
+/** When a Hide was done, for the list of hides: the time today, else the day and time; with seconds to tell apart hides in the same minute. */
+function hideTime(set: HideSet, seconds = false): string {
+  if (set.time === null) return 'Hidden earlier';
+  const d = new Date(set.time);
+  const today = d.toDateString() === new Date().toDateString();
+  const time: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) };
+  return today ? d.toLocaleTimeString(undefined, time) : `${d.toLocaleDateString(undefined, { dateStyle: 'medium' })} ${d.toLocaleTimeString(undefined, time)}`;
+}
+
+/** The status bar's list of hides (newest first, each brought back on its own) and the other unhide commands. */
+function hiddenMenu(controller: ToolController, shown: { shown: boolean; toggle: () => void }): MenuEntry[] {
+  const sets = controller.hideSets();
+  const isolated = controller.isolatedSet;
+  const minutes = sets.map((s) => hideTime(s));
+  const entries: MenuEntry[] = sets.slice(0, 12).map((s, i) => ({
+    label: `Unhide ${hideTime(s, minutes.filter((m) => m === minutes[i]).length > 1)}: ${hiddenSummary(s)}${s.id === isolated ? ' (Hide Others)' : ''}`,
+    run: () => controller.unhideSet(s.id),
+  }));
+  if (sets.length > 12) entries.push({ label: `${sets.length - 12} older hides (Unhide all brings them back)`, run: () => undefined, disabled: true });
+  if (entries.length) entries.push('separator');
+  entries.push({ label: 'Unhide Last', run: () => controller.unhideLast(), disabled: !sets.length, shortcut: 'Ctrl+Alt+H' });
+  if (isolated !== null) entries.push({ label: 'Show Others', run: () => controller.showOthers() });
+  entries.push({ label: shown.shown ? '✓ Show Hidden' : 'Show Hidden', run: () => shown.toggle() });
+  entries.push({ label: controller.editingName === null ? 'Unhide All' : 'Unhide All in Group', run: () => controller.unhideAll(), shortcut: 'Ctrl+Shift+H' });
+  return entries;
 }
 
 function previousView(viewer: Viewer, controller: ToolController): void {
@@ -940,6 +977,7 @@ function commandList(viewer: Viewer, controller: ToolController, files: FileComm
     { id: 'edit:delete', name: 'Delete Selection', keywords: ['edit', 'erase', 'remove'], shortcut: 'Delete', run: () => controller.deleteSelection() },
     { id: 'shapes:merge', name: 'Merge Shapes…', keywords: ['shapes', 'union', 'unify', 'join', 'combine', 'boolean', 'solid'], run: mergeShapes },
     { id: 'shapes:intersect', name: 'Intersect Shapes', keywords: ['shapes', 'common', 'overlap', 'shared', 'boolean', 'solid'], run: () => controller.intersectSelection() },
+    { id: 'shapes:separate', name: 'Make Separate Solid', keywords: ['shapes', 'separate', 'split', 'bump', 'detach', 'part', 'cut off', 'solid', 'group'], run: () => controller.separateSelection() },
     { id: 'group:make', name: 'Make Group', keywords: ['group', 'combine'], shortcut: 'Ctrl+G', run: () => controller.makeGroup() },
     { id: 'component:make', name: 'Make Component', keywords: ['component', 'linked', 'copies', 'instance', 'block'], run: () => controller.makeComponent() },
     { id: 'component:unique', name: 'Make Unique', keywords: ['component', 'unlink', 'unique', 'copy'], run: () => controller.makeUnique() },
@@ -986,14 +1024,17 @@ function commandList(viewer: Viewer, controller: ToolController, files: FileComm
     { id: 'select:allconnected', name: 'Select All Connected', keywords: ['selection'], run: () => controller.selectAllConnected() },
     { id: 'select:material', name: 'Select All with Same Material', keywords: ['selection', 'paint'], run: () => controller.selectSameMaterial() },
     { id: 'group:hide', name: 'Hide Selection', keywords: ['hide', 'visibility', 'group', 'lines', 'edges'], shortcut: 'Ctrl+H', run: () => controller.hideSelection() },
-    { id: 'edit:unhide', name: 'Unhide Selected Lines', keywords: ['show', 'unhide', 'lines', 'edges'], run: () => controller.unhideSelection() },
+    { id: 'edit:unhide', name: 'Unhide Selected', keywords: ['show', 'unhide', 'lines', 'edges', 'faces', 'labels'], run: () => controller.unhideSelection() },
+    { id: 'edit:unhideLast', name: 'Unhide Last', keywords: ['show', 'unhide', 'undo hide', 'last'], shortcut: 'Ctrl+Alt+H', run: () => controller.unhideLast() },
+    { id: 'edit:hideOthers', name: 'Hide Others', keywords: ['isolate', 'hide', 'rest', 'only', 'focus'], run: () => controller.hideOthers() },
+    { id: 'edit:showOthers', name: 'Show Others', keywords: ['isolate', 'unhide', 'rest', 'show'], run: () => controller.showOthers() },
     {
       id: 'view:hiddenLines',
-      name: 'Show Hidden Lines (on/off)',
-      keywords: ['hidden', 'lines', 'edges', 'dashed', 'unhide'],
+      name: 'Show Hidden (on/off)',
+      keywords: ['hidden', 'lines', 'edges', 'faces', 'labels', 'dashed', 'faded', 'unhide'],
       run: () => {
-        viewer.showHiddenLines = !viewer.showHiddenLines;
-        controller.notify(viewer.showHiddenLines ? 'Hidden lines shown dashed: select some, then right-click → Unhide' : 'Hidden lines not shown');
+        controller.showHidden = !controller.showHidden;
+        controller.notify(controller.showHidden ? 'Hidden things shown faded: select some, then Ctrl+H or right-click → Unhide' : 'Hidden things not shown');
       },
     },
     { id: 'group:unhide', name: 'Unhide All', keywords: ['show', 'unhide', 'visibility', 'group', 'lines', 'edges'], shortcut: 'Ctrl+Shift+H', run: () => controller.unhideAll() },

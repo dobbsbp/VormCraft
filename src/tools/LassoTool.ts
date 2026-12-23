@@ -1,5 +1,5 @@
 import { smoothSurface } from '../core/model/surfaces';
-import { polygonSelect, polygonSelectGroups, screenArea } from './boxSelect';
+import { polygonSelect, polygonSelectGroups, polygonSelectLabels, screenArea } from './boxSelect';
 import { contextGroups } from './groupModels';
 import { guideFirst } from './SelectTool';
 import { edgeId } from './Selection';
@@ -66,10 +66,12 @@ export class LassoTool implements Tool {
       return;
     }
     const crossing = screenArea(path) < 0;
-    const hit = polygonSelect(doc.model, this.ctx.projector(), path, crossing, doc.guides);
+    const withHidden = this.ctx.showingHidden();
+    const hit = polygonSelect(doc.model, this.ctx.projector(), path, crossing, doc.guides, withHidden);
     const groups = polygonSelectGroups(contextGroups(doc), this.ctx.projector(), path, crossing);
-    if (e.shift) selection.toggle(hit.faces, hit.edges, hit.guides, groups);
-    else selection.set(hit.faces, hit.edges, hit.guides, groups);
+    const labels = polygonSelectLabels(withHidden ? doc.labels.items.values() : doc.labels.shown(), this.ctx.projector(), path);
+    if (e.shift) selection.toggle(hit.faces, hit.edges, hit.guides, groups, [], labels);
+    else selection.set(hit.faces, hit.edges, hit.guides, groups, [], labels);
   }
 
   typed(): void {

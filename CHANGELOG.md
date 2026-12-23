@@ -16,7 +16,34 @@ bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 - When two shapes are really one solid (a box drawn on another shape's face and pulled out), Subtract and Intersect explain how to make them separate.
 - Cuts and joins are now worked out in full precision, so thin walls stay exact even on a model far from the origin, and cutting there is faster.
 - On a narrower window the top bar stays on one row for longer: Import, Library, Shapes and Export show only their icons first.
-- The red, green and blue axes now run out to the horizon, instead of stopping just past the model.
+- The red, green and blue axes, and guide lines, now run out to the horizon, instead of stopping just past the model.
+- Select All (Ctrl+A) and the Lasso now select text labels too.
+- Hide (Ctrl+H) now hides everything selected: faces and text labels as well as lines and groups, so Ctrl+A then Ctrl+H hides the whole design. Hidden faces are still saved and exported.
+- The desktop app now opens as you left it: maximised, or at the size and place it had, even after a crash. A window left on a screen that is no longer connected opens on the main screen. Settings → Reset window size and position puts it back to the default.
+- New Make Separate Solid (right-click → Shapes, the Shapes button, Search): click a box pulled out of another shape's face, and it becomes a closed solid in a group of its own, ready for Subtract, Intersect or Merge Shapes. The shape it came from is closed and whole again.
+- A shape being drawn far beyond the rest of the model (a large rectangle, say) is no longer cut off in the distance while you draw it.
+- Solids that are inside out (faces facing in, from older versions or other programs) are now turned the right way round when a file is opened or imported, and by Push/Pull. Opening says how many were turned, and Ctrl+Z puts them back.
+- Entity Info now reports a face that cannot be filled (one that would be drawn with a gap, as a twisted outline from a damaged file would be).
+- The precision cutting library (Mesh64) was tried in the web app as well as the desktop app.
+- Hidden things can now come back a few at a time instead of all at once:
+  - Click what the status bar says is hidden for a list of your hides, newest first, and bring back just one. Ctrl+Alt+H brings back the last one.
+  - Show now draws hidden faces faded and hidden labels greyed, as well as hidden lines dashed. Click, box or lasso a few, then press Ctrl+H (or right-click → Unhide) to bring back only those.
+  - New Hide Others (right-click, Search) hides everything except the selection, to work on one part. Show Others brings back just what it hid.
+  - Unhide All inside an open group brings back only what is hidden in that group.
+- Snapping no longer catches the corners of lines that are hidden.
+- 3D Text marks the fonts that are not on this computer, instead of quietly using another one.
+- After Hide (Ctrl+H), Undo or the Eraser, the line or face that was under the cursor no longer stays highlighted until the mouse moves.
+- Merge Shapes on a component keeps it a component of its own, with its tag, as Subtract and Intersect do.
+- Follow Me round the outline of a face (a picture frame, a dish standing on a plate) now cuts that face back to the part outside the new solid, so the two no longer overlap. The face keeps the picture inside the frame, or the plate's rim.
+- With a section cut on, snapping no longer catches points on the side that is cut away.
+- A cut or join that fails part-way now leaves the model exactly as it was.
+- STL files with impossible numbers in them are refused with a message, and DXF curves with damaged numbers are skipped and counted.
+- STL export: if making curves finer would leave a gap in a solid, that solid is exported at its drawn detail instead, and the message says so.
+- Drawing for a long time no longer slowly uses up graphics memory.
+- A DXF drawing whose blocks expand to more than a million lines is refused with a message, and a SketchUp file that places components inside one another millions of times no longer freezes the window while it is counted.
+- Undo steps and History versions that would unpack to more than 500 MB (a damaged file) are refused instead of taking the app down, and an undo step or version that cannot be read is explained in the status bar.
+- Library preview pictures of earlier versions, or of items no longer in the Library, are now removed.
+- Long Google Drive file lists load reliably, and loading settings from Drive says which ones could not be stored when the browser's storage is full.
 
 ## 0.9.8
 

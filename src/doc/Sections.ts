@@ -13,6 +13,16 @@ export interface SectionPlane {
   normal: Vec3;
 }
 
+/** How far past a section plane things still show (mm), so the filled cut on the plane is not clipped. */
+export const SECTION_EPS = 0.01;
+
+/** Whether a point shows with a section cut: on the kept side of its plane, or on the plane. */
+export function sectionKeeps(s: { point: Vec3; normal: Vec3 }): (p: Vec3) => boolean {
+  const [px, py, pz] = s.point;
+  const [nx, ny, nz] = s.normal;
+  return (p) => (p[0] - px) * nx + (p[1] - py) * ny + (p[2] - pz) * nz <= SECTION_EPS;
+}
+
 /**
  * The document's section planes. At most one cuts the view at a time (`active`). `visible` is
  * whether the planes themselves are drawn (the cut still works when they are not). Saved and

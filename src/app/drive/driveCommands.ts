@@ -398,8 +398,11 @@ export class DriveCommands {
         return;
       }
       const d = found.settings.devices[choice.load];
-      applyPreferences(store, d.settings);
-      this.controller.notify(`Settings from “${d.name}” loaded`);
+      const failed = applyPreferences(store, d.settings);
+      if (failed.length) {
+        this.controller.error = `Some settings from “${d.name}” could not be stored on this device (${failed.length} of them): the browser refused them, perhaps because its storage is full.`;
+        this.controller.onUpdate();
+      } else this.controller.notify(`Settings from “${d.name}” loaded`);
       const restart = await confirmDialog('Settings loaded', `The settings from “${d.name}” are on this device now. Restart VormCraft to use them all?`, 'Restart now', 'Later');
       if (restart && (await this.files.confirmLeave())) location.reload();
     });

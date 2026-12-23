@@ -1,5 +1,5 @@
 import { toPlane2D } from './math/plane';
-import { triangulate2D } from './math/polygon2d';
+import { fullTriangleCount, triangulate2D } from './math/polygon2d';
 import type { FaceId, Model, VertexId } from './model/Model';
 
 /** Triangles of one face as vertex-id triples, CCW about the face normal. */
@@ -9,6 +9,16 @@ export function triangulateFace(model: Model, face: FaceId): [VertexId, VertexId
   const flat = rings.flat();
   const rings2 = rings.map((r) => r.map((v) => toPlane2D(plane, model.pos(v))));
   return triangulate2D(rings2[0], rings2.slice(1)).map(([a, b, c]) => [flat[a], flat[b], flat[c]]);
+}
+
+/**
+ * Whether a face's triangles cover it whole. Not, when even nudged retries leave points out (a
+ * twisted outline from a damaged file, say): it is then drawn, exported and cut with a gap.
+ */
+export function faceFilled(model: Model, face: FaceId): boolean {
+  const rings = model.faceVertexLoops(face);
+  const sizes = rings.map((r) => new Array<[number, number]>(r.length));
+  return triangulateFace(model, face).length === fullTriangleCount(sizes[0], sizes.slice(1));
 }
 
 export interface TriangleMesh {

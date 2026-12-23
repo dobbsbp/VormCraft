@@ -1,11 +1,13 @@
 import { booleanInPlace, manifoldVolume } from '../boolean/manifold';
 import { volume } from '../check/measure';
 import { facesPressed } from '../check/solid';
-import { makePlane, type Plane } from '../math/plane';
+import { makePlane, planesCoincide, toPlane2D, type Plane } from '../math/plane';
+import { interiorPoint, pointInRegion } from '../math/polygon2d';
 import { TOL } from '../math/tolerance';
 import { add, cross, distance, dot, length, normalize, scale, sub, type Vec3 } from '../math/vec3';
 import { Model, type CircleCurve, type CurveId, type FaceId, type HalfEdgeId, type VertexId } from '../model/Model';
 import { mergeCoplanarFaces, onCircle, removeCollinearVertices } from './cleanup';
+import { imprintSegments, loopSegments } from './imprint';
 import { extractGeometry } from './group';
 import { unifySolids } from './mergeShapes';
 import { edgeChain } from './offsetEdges';
@@ -343,7 +345,53 @@ export function followMe(model: Model, profile: FaceId, pathEdges: Iterable<Half
   removeCollinearVertices(model, touched);
   const made = [...new Set([...faces, ...merged])].filter((f) => model.faces.has(f));
   faceOutward(model, made);
-  return settleIntoSolids(model, made) ?? { mode: 'solid', faces: made };
+  const result = settleIntoSolids(model, made) ?? { mode: 'solid', faces: made };
+  trimFacesUnder(model, result.faces);
+  return result;
+}
+
+/**
+ * Loose flat faces (not part of a solid) under the new solid, in the plane of one of its faces:
+ * the outline of a picture frame swept round it, a plate under a dish. Each is cut along the
+ * solid's face and the part under it removed (left, the two would show through each other); the
+ * rest stays (the picture inside the frame, the plate's rim).
+ */
+function trimFacesUnder(model: Model, solid: readonly FaceId[]): void {
+  const own = new Set(solid.filter((f) => model.faces.has(f)));
+  if (!own.size || !model.isClosed(own)) return;
+  const box = facesBox(model, own);
+  const loose = (f: FaceId) => !own.has(f) && !model.isClosed(model.connectedFaces(f, false));
+  for (const g of own) {
+    const plane = model.facePlane(g);
+    const region = model.faceVertexLoops(g).map((r) => r.map((v) => model.pos(v)));
+    const flat = region.map((r) => r.map((p) => toPlane2D(plane, p)));
+    const under = (f: FaceId) => {
+      const loops = model.faceVertexLoops(f).map((r) => r.map((v) => toPlane2D(plane, model.pos(v))));
+      return pointInRegion(interiorPoint(loops[0], loops.slice(1)), flat[0], flat.slice(1)) === 'inside';
+    };
+    for (const f of [...model.faces.keys()]) {
+      if (!model.faces.has(f) || !loose(f) || !planesCoincide(plane, model.facePlane(f))) continue;
+      const b = facesBox(model, [f]);
+      if ([0, 1, 2].some((i) => b.min[i] > box.max[i] + TOL || b.max[i] < box.min[i] - TOL)) continue;
+      // Cut along the solid face's outline (and holes), with vertices of its own (sharing the
+      // solid's would join the face onto it), then remove the pieces under it.
+      let pieces = [f];
+      for (const ring of region) pieces = pieces.flatMap((p) => (model.faces.has(p) ? imprintSegments(model, p, loopSegments(ring), false) : []));
+      const gone = pieces.filter((p) => model.faces.has(p) && under(p));
+      if (!gone.length) continue;
+      const edges = gone.flatMap((p) => model.faceHalfEdges(p));
+      for (const p of gone) model.removeFace(p);
+      // The face keeps its id on a piece that stays (still selected, as the path was).
+      const kept = pieces.find((p) => model.faces.has(p));
+      if (gone.includes(f) && kept !== undefined) {
+        const rings = model.faceVertexLoops(kept);
+        const { normal, material, hidden } = model.face(kept);
+        model.removeFace(kept);
+        model.addFace(rings[0], rings.slice(1), { normal, id: f, material, hidden });
+      }
+      model.purgeFree(edges);
+    }
+  }
 }
 
 export interface SpiralOptions {

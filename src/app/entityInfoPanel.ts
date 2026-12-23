@@ -68,7 +68,7 @@ export class EntityInfoPanel {
     const text = describeSolid(r);
     if (!text) return [];
     const row = this.row('Solid', text);
-    row.classList.toggle('problem', r.open + r.insideOut + r.pressed > 0);
+    row.classList.toggle('problem', r.open + r.insideOut + r.pressed + r.unfilled.length > 0);
     if (!r.openEdges.length) return [row];
     const show = el('button', { type: 'button', className: 'panel-button' }, 'Select open edges');
     show.addEventListener('click', () => this.controller.selectOpenEdges());

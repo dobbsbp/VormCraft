@@ -14,7 +14,27 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   return e;
 }
 
-const THUMB_KEY = (version: number, id: string) => `vormcraft.library.thumb.${version}.${id}`;
+const THUMB_PREFIX = 'vormcraft.library.thumb.';
+const THUMB_KEY = (version: number, id: string) => `${THUMB_PREFIX}${version}.${id}`;
+
+/**
+ * Stored preview pictures no longer used: from an earlier Library version (pictures are drawn
+ * again when the Library changes), or of items the Library no longer has.
+ */
+export function staleThumbKeys(keys: Iterable<string>, version: number, ids: ReadonlySet<string>): string[] {
+  const current = `${THUMB_PREFIX}${version}.`;
+  return [...keys].filter((k) => k.startsWith(THUMB_PREFIX) && !(k.startsWith(current) && ids.has(k.slice(current.length))));
+}
+
+/** Remove the stored preview pictures no longer used (about 10–20 KB each). */
+function removeStaleThumbs(version: number, ids: ReadonlySet<string>): void {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null);
+    for (const k of staleThumbKeys(keys, version, ids)) localStorage.removeItem(k);
+  } catch {
+    // Storage blocked: nothing to tidy.
+  }
+}
 
 /**
  * The Library panel: ready-made objects (our own, at real sizes) to place in the model. Search
@@ -64,7 +84,10 @@ export class LibraryPanel {
 
   /** The library's code, without opening the panel. */
   private async loadLibrary(): Promise<void> {
-    this.lib ??= await import('../library');
+    if (!this.lib) {
+      this.lib = await import('../library');
+      removeStaleThumbs(this.lib.LIBRARY_VERSION, new Set(this.lib.LIBRARY.map((i) => i.id)));
+    }
   }
 
   get isOpen(): boolean {

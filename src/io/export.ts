@@ -1,7 +1,7 @@
 import { checkWatertight, type WatertightReport } from '../core/check/watertight';
 import { cross, length, sub, type Vec3 } from '../core/math/vec3';
 import type { Model } from '../core/model/Model';
-import { tessellate, type ExportMesh, type TessellationOptions } from './tessellate';
+import { openMeshEdges, tessellate, type ExportMesh, type TessellationOptions } from './tessellate';
 
 export interface ExportOptions extends TessellationOptions {
   /** Export even if the model is not watertight (STL only; OBJ never checks). */
@@ -40,7 +40,26 @@ export function checkWatertightAll(models: Model | readonly Model[]): Watertight
 
 /** All models tessellated into one mesh. */
 function tessellateAll(models: Model | readonly Model[], opts: TessellationOptions): ExportMesh {
-  const meshes = asList(models).map((m) => tessellate(m, m.faces.keys(), opts));
+  return joinMeshes(asList(models).map((m) => tessellate(m, m.faces.keys(), opts)));
+}
+
+/**
+ * Each model tessellated, checked again after curves are re-divided: a model that was watertight
+ * but whose finer mesh has gaps (a curve divided differently on two sides) is tessellated at its
+ * own divisions instead, which share every edge. `kept` counts those.
+ */
+function tessellateClosed(models: Model | readonly Model[], opts: TessellationOptions): { mesh: ExportMesh; kept: number } {
+  let kept = 0;
+  const meshes = asList(models).map((m) => {
+    const mesh = tessellate(m, m.faces.keys(), opts);
+    if (opts.maxDeviation === undefined || openMeshEdges(mesh) === 0 || !checkWatertight(m).watertight) return mesh;
+    kept++;
+    return tessellate(m, m.faces.keys(), { ...opts, maxDeviation: undefined });
+  });
+  return { mesh: joinMeshes(meshes), kept };
+}
+
+function joinMeshes(meshes: readonly ExportMesh[]): ExportMesh {
   const positions: number[] = [];
   const triangles: number[] = [];
   for (const mesh of meshes) {
@@ -57,12 +76,13 @@ function vertex(mesh: ExportMesh, i: number): Vec3 {
 
 /**
  * Binary STL (millimetres). Runs the watertight check first and refuses an open model unless
- * `allowOpen` is set. Curves are re-divided to `maxDeviation` if given.
+ * `allowOpen` is set. Curves are re-divided to `maxDeviation` if given; a part that would have
+ * gaps after that keeps its own divisions (`keptDetail` counts them).
  */
-export function exportStl(model: Model | readonly Model[], opts: ExportOptions = {}): { data: ArrayBuffer; triangles: number; report: WatertightReport } {
+export function exportStl(model: Model | readonly Model[], opts: ExportOptions = {}): { data: ArrayBuffer; triangles: number; report: WatertightReport; keptDetail: number } {
   const report = checkWatertightAll(model);
   if (!report.watertight && !opts.allowOpen) throw new NotWatertightError(report);
-  const mesh = tessellateAll(model, opts);
+  const { mesh, kept } = tessellateClosed(model, opts);
   const n = mesh.triangles.length / 3;
   const buf = new ArrayBuffer(84 + n * 50);
   const view = new DataView(buf);
@@ -81,7 +101,7 @@ export function exportStl(model: Model | readonly Model[], opts: ExportOptions =
     view.setUint16(o, 0, true);
     o += 2;
   }
-  return { data: buf, triangles: n, report };
+  return { data: buf, triangles: n, report, keptDetail: kept };
 }
 
 /** Wavefront OBJ (triangles, millimetres, shared vertices). */

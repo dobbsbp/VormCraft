@@ -179,6 +179,8 @@ export interface ToolContext {
   enterGroup(id: GroupId): void;
   /** Close the group being edited (back to the group around it, or the top level). */
   exitGroup(): void;
+  /** Whether hidden things are shown (Show), so box and lasso selection take them too. */
+  showingHidden(): boolean;
 }
 
 /** A solid for Subtract and Intersect: a closed solid of the edited geometry (all its faces), or a group. */

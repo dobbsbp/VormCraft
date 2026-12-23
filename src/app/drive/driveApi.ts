@@ -157,7 +157,7 @@ export class DriveApi {
     let page = '';
     do {
       const r = await this.json<{ files: DriveFile[]; nextPageToken?: string }>(
-        `${API}/files?q=${encodeURIComponent(q)}&orderBy=${encodeURIComponent(orderBy)}&pageSize=200&fields=nextPageToken,files(${FIELDS})${page ? `&pageToken=${page}` : ''}`,
+        `${API}/files?q=${encodeURIComponent(q)}&orderBy=${encodeURIComponent(orderBy)}&pageSize=200&fields=nextPageToken,files(${FIELDS})${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`,
       );
       out.push(...r.files);
       page = r.nextPageToken ?? '';

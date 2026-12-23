@@ -56,7 +56,7 @@ function copyGeometry(src: Model, dst: Model, faces: Iterable<FaceId>, edges: It
     const c = curve(h.curve);
     if (c !== null) dst.setEdgeCurve(a, b, c);
     if (h.soft !== undefined) dst.setEdgeSoft(a, b, h.soft);
-    if (h.hidden) dst.setEdgeHidden(a, b, true);
+    if (h.hidden) dst.setEdgeHidden(a, b, h.hidden);
   };
 
   const faceList = [...faces].filter((f) => src.faces.has(f));
@@ -66,7 +66,7 @@ function copyGeometry(src: Model, dst: Model, faces: Iterable<FaceId>, edges: It
     const rings = src.faceVertexLoops(f).map((r) => r.map(vertex));
     const material = face.material ?? opts.material;
     try {
-      dst.addFace(rings[0], rings.slice(1), { normal: face.normal, ...(material !== undefined ? { material } : {}) });
+      dst.addFace(rings[0], rings.slice(1), { normal: face.normal, ...(material !== undefined ? { material } : {}), hidden: face.hidden });
     } catch {
       throw new Error('The group’s faces would overlap faces outside it');
     }

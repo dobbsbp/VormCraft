@@ -216,7 +216,7 @@ describe('Merge Shapes (right-click)', () => {
     expect(entries.some((e) => e !== 'separator' && e.label === 'Merge Shapes…')).toBe(false); // only under Shapes
     const shapes = entries.find((e) => e !== 'separator' && e.label === 'Shapes');
     const items = shapes && shapes !== 'separator' ? shapes.items! : [];
-    expect(items.map((e) => (e === 'separator' ? '-' : e.label))).toEqual(['Merge Shapes…', 'Subtract', 'Intersect']);
+    expect(items.map((e) => (e === 'separator' ? '-' : e.label))).toEqual(['Merge Shapes…', 'Subtract', 'Intersect', 'Make Separate Solid']);
     expect(menuEnabled(entries, 'Subtract')).toBe(true); // it asks for clicks, so it is always offered
     expect(menuEnabled(entries, 'Intersect')).toBe(false);
     const run = (label: string) => {

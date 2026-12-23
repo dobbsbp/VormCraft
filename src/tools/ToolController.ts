@@ -1,4 +1,4 @@
-import { Model, type FaceId, type HalfEdgeId, type MaterialId } from '../core/model/Model';
+import { Model, type FaceId, type HalfEdgeId, type HideSetId, type MaterialId } from '../core/model/Model';
 import { volume } from '../core/check/measure';
 import { solidReport, solidsMadeWorse } from '../core/check/solid';
 import { erase } from '../core/ops/erase';
@@ -14,7 +14,8 @@ import type { DrawingLabel, DrawingPart } from '../io/dxfImport';
 import { ALL_PARTS, applyScene, captureScene, type SceneId, type SceneParts, type SceneView } from '../doc/Scenes';
 import { extractGeometry, mergeGeometry, modelBounds } from '../core/ops/group';
 import { cutSolids, mergeFlatFaces, shapesOf, unifySolids } from '../core/ops/mergeShapes';
-import { orientSolidsOutward, reverseFaces } from '../core/ops/orient';
+import { insideOutSolids, orientSolidsOutward, reverseFaces } from '../core/ops/orient';
+import { partOfSolid, separateSolid } from '../core/ops/separate';
 import { modelKey } from '../core/model/modelKey';
 import { scaling, selectionVertices, transformVertices } from '../core/ops/transform';
 import { pointVertices } from '../core/ops/points';
@@ -22,6 +23,7 @@ import { edgeId } from './Selection';
 import { History } from '../doc/History';
 import { facesWithCurveEdges, smoothSurface, surfaceOutline } from '../core/model/surfaces';
 import type { LabelId } from '../doc/Labels';
+import { sectionKeeps } from '../doc/Sections';
 import { ArcTool } from './ArcTool';
 import { CircleTool } from './CircleTool';
 import { guideAt } from './guidePick';
@@ -83,6 +85,37 @@ const ERASING = new Set(['Erase', 'Eraser']);
  * Measurements input, applies model changes atomically (rolling back on error), and tells the
  * UI when anything visible changed.
  */
+/** What is hidden in the whole design (`ToolController.hiddenCount`). */
+export interface HiddenCount {
+  groups: number;
+  lines: number;
+  faces: number;
+  labels: number;
+  tags: number;
+}
+
+/** How many things are hidden altogether. */
+export function hiddenTotal(c: HiddenCount): number {
+  return c.groups + c.lines + c.faces + c.labels + c.tags;
+}
+
+/** One Hide still hiding something (`ToolController.hideSets`). */
+export interface HideSet {
+  id: HideSetId;
+  /** When it was hidden (ms since 1970); null for things hidden before hides were told apart. */
+  time: number | null;
+  faces: number;
+  lines: number;
+  groups: number;
+  labels: number;
+}
+
+/** What is hidden, in words: "6 faces, 12 lines, 1 group". */
+export function hiddenSummary(c: Partial<HiddenCount>): string {
+  const count = (n: number | undefined, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : '');
+  return [count(c.faces, 'face'), count(c.lines, 'line'), count(c.groups, 'group'), count(c.labels, 'label'), count(c.tags, 'tag')].filter(Boolean).join(', ');
+}
+
 export class ToolController {
   readonly selection = new Selection();
   readonly tools: Record<ToolId, Tool>;
@@ -132,6 +165,7 @@ export class ToolController {
       projector,
       enterGroup: (id) => this.enterGroup(id),
       exitGroup: () => this.exitGroup(),
+      showingHidden: () => this.showHidden,
     };
     this.tools = {
       select: new SelectTool(this.ctx),
@@ -281,7 +315,16 @@ export class ToolController {
   undo(): void {
     if (this.blockedByPreview()) return;
     this.tool.cancel();
-    const label = this.history.undo(this.doc);
+    let label: string | null;
+    try {
+      label = this.history.undo(this.doc);
+    } catch (err) {
+      // A step saved in a damaged file (History drops it and the steps before it).
+      this.error = `That undo step could not be read, so the steps before it are gone (${err instanceof Error ? err.message : String(err)}). The design is as it was.`;
+      this.notice = null;
+      this.onUpdate();
+      return;
+    }
     this.error = label ? null : 'Nothing to undo';
     this.notice = label ? `Undo ${label}` : null;
     if (label) this.afterHistoryJump();
@@ -356,6 +399,22 @@ export class ToolController {
     this.afterDocumentChange();
   }
 
+  /**
+   * Turn every inside-out solid in the design the right way round (from older versions, imports or
+   * Reverse Faces): in the model, every group and every component's own parts, as one undo step.
+   * Done when a file is opened. Returns how many were turned (none: nothing changes).
+   */
+  turnSolidsOutward(): number {
+    const models = [...this.doc.allModels(), ...[...this.doc.groups.components.values()].flatMap((c) => c.parts.map((p) => p.model))];
+    const wrong = models.filter((m) => insideOutSolids(m).length > 0);
+    if (!wrong.length) return 0;
+    let turned = 0;
+    this.editDocument('Turn solids the right way round', () => {
+      for (const m of wrong) turned += orientSolidsOutward(m);
+    });
+    return this.error === null ? turned : 0;
+  }
+
   /** Show and take lengths in other units (one undo step); nothing in the model changes size. */
   setUnits(units: DisplayUnits): void {
     if (units.unit === this.doc.units.unit && units.precision === this.doc.units.precision) return;
@@ -428,6 +487,12 @@ export class ToolController {
     this.onUpdate();
   }
 
+  /** With a section cut on: whether a point shows (snapping leaves out what is cut away). */
+  private sectionShows(): ((p: Vec3) => boolean) | undefined {
+    const s = this.doc.sections.activePlane();
+    return s ? sectionKeeps(s) : undefined;
+  }
+
   private event(s: PointerSample): ToolEvent {
     const other = s.otherHit ?? null;
     const otherModel = other ? this.doc.modelOf(other.owner) : null;
@@ -443,6 +508,7 @@ export class ToolController {
       others: this.visibleModels().filter((m) => m !== this.doc.model),
       hints: this.hints(),
       boundsOf: (m) => this.boundsOf(m),
+      shows: this.sectionShows(),
     });
     const edge = s.edge ?? this.snap?.edge;
     if (edge !== undefined && edge !== null && this.doc.model.halfEdges.has(edge)) {
@@ -603,10 +669,12 @@ export class ToolController {
     this.onUpdate();
   }
 
-  /** Select every face and edge. */
+  /** Select every face, edge, group and text label (labels as box selection takes them, open group or not). */
   selectAll(): void {
     const model = this.doc.model;
-    this.selection.set(model.faces.keys(), [...model.edges()].filter((e) => !model.he(e).hidden), [], this.doc.groups.children(this.doc.editing).filter((g) => !this.doc.groups.isHidden(g.id)).map((g) => g.id));
+    const groups = this.doc.groups.children(this.doc.editing).filter((g) => !this.doc.groups.isHidden(g.id)).map((g) => g.id);
+    const faces = [...model.faces.values()].filter((f) => !f.hidden).map((f) => f.id);
+    this.selection.set(faces, [...model.edges()].filter((e) => !model.he(e).hidden), [], groups, [], this.doc.labels.shown().map((l) => l.id));
   }
 
   /** Each model's bounds for snapping, worked out again when the model changes. */
@@ -749,30 +817,48 @@ export class ToolController {
     this.goToScene(items[next].id);
   }
 
-  /** Whether Hide has something to work on: selected groups, or lines (see `softenTargets`). */
+  /** Whether Hide has something to work on: selected groups, faces, labels or lines (see `softenTargets`). */
   canHide(): boolean {
-    return this.selection.groups.size > 0 || this.softenTargets().length > 0;
+    return this.selection.groups.size > 0 || this.selection.faces.size > 0 || this.selection.labels.size > 0 || this.softenTargets().length > 0;
+  }
+
+  /** Whether hidden things are shown (Show in the status bar): lines dashed, faces faded, labels greyed, all pickable. */
+  showHidden = false;
+
+  /** A new hide set's id: the time now, after every hide set in the design (`HideSetId`). */
+  private newHideSet(): HideSetId {
+    const newest = this.hideSets()[0]?.id ?? 0;
+    return Math.max(Date.now(), newest + 1);
   }
 
   /**
-   * Hide the selected groups, and the selected lines (with the lines between selected faces), as
-   * one undo step. Hidden lines are not drawn; the faces either side stay as they are.
+   * Hide everything selected, as one undo step and one hide set: faces, lines (with the lines
+   * between selected faces), groups and text labels. Hidden things are not drawn, picked or
+   * selected, but stay in the design (saved and exported). A face's own outline stays unless its
+   * lines are selected too (as Select All selects them). With only hidden things selected (picked
+   * while they are shown), Hide shows them again instead.
    */
   hideSelection(): void {
-    const groups = [...this.selection.groups];
-    const edges = this.softenTargets();
-    if (!groups.length && !edges.length) {
-      this.error = 'Select the lines or groups to hide';
+    const model = this.doc.model;
+    const groups = [...this.selection.groups].filter((g) => !this.doc.groups.get(g)?.hidden);
+    const faces = [...this.selection.faces].filter((f) => model.faces.has(f) && !model.face(f).hidden);
+    const labels = [...this.selection.labels].filter((l) => this.doc.labels.items.has(l) && !this.doc.labels.items.get(l)!.hidden);
+    const edges = this.softenTargets().filter((e) => !model.he(e).hidden);
+    if (!groups.length && !edges.length && !faces.length && !labels.length) {
+      if (this.canUnhide()) return this.unhideSelection();
+      this.error = 'Select what to hide';
       this.onUpdate();
       return;
     }
-    const model = this.doc.model;
+    const set = this.newHideSet();
     this.editDocument('Hide', () => {
       for (const id of groups) {
         const g = this.doc.groups.get(id);
-        if (g) g.hidden = true;
+        if (g) Object.assign(g, { hidden: true, hideSet: set });
       }
-      for (const e of edges) model.setEdgeHidden(model.he(e).origin, model.dest(e), true);
+      for (const e of edges) model.setEdgeHidden(model.he(e).origin, model.dest(e), set);
+      for (const f of faces) model.setFaceHidden(f, set);
+      for (const l of labels) this.doc.labels.setHidden(l, set);
     });
     // What was hidden cannot stay selected (Delete would erase lines nobody can see).
     if (this.error === null) {
@@ -781,59 +867,204 @@ export class ToolController {
     }
   }
 
-  /** How many groups, lines and tags are hidden, in the whole design (counted once per change). */
-  hiddenCount(): { groups: number; lines: number; tags: number } {
-    if (this.hidden?.revision !== this.revision || this.hidden.doc !== this.doc) {
-      let lines = 0;
-      for (const m of this.doc.allModels()) for (const e of m.edges()) if (m.he(e).hidden) lines++;
-      const groups = [...this.doc.groups.items.values()].filter((g) => g.hidden).length;
-      const tags = this.doc.groups.tags.items.filter((t) => t.hidden).length;
-      this.hidden = { revision: this.revision, doc: this.doc, groups, lines, tags };
+  /** How many groups, lines, faces, labels and tags are hidden, in the whole design (counted once per change). */
+  hiddenCount(): HiddenCount {
+    const sets = this.hideSets();
+    const sum = (k: 'faces' | 'lines' | 'groups' | 'labels') => sets.reduce((n, s) => n + s[k], 0);
+    // Groups hidden by a scene or an import, not by Hide, belong to no set.
+    const groups = [...this.doc.groups.items.values()].filter((g) => g.hidden).length;
+    const tags = this.doc.groups.tags.items.filter((t) => t.hidden).length;
+    return { groups, lines: sum('lines'), faces: sum('faces'), labels: sum('labels'), tags };
+  }
+
+  /**
+   * Each Hide still hiding something, newest first, with what it hides (in the whole design).
+   * Groups hidden other than by Hide (a scene, an import, an older file) and things hidden before
+   * hides were told apart come under one set, id 1 (`time` null).
+   */
+  hideSets(): HideSet[] {
+    if (this.sets?.revision === this.revision && this.sets.doc === this.doc) return this.sets.list;
+    const sets = new Map<HideSetId, HideSet>();
+    const of = (id: HideSetId) => {
+      let s = sets.get(id);
+      if (!s) sets.set(id, (s = { id, time: id === 1 ? null : id, faces: 0, lines: 0, groups: 0, labels: 0 }));
+      return s;
+    };
+    for (const m of this.doc.allModels()) {
+      for (const e of m.edges()) {
+        const h = m.he(e).hidden;
+        if (h) of(h).lines++;
+      }
+      for (const f of m.faces.values()) if (f.hidden) of(f.hidden).faces++;
     }
-    return { groups: this.hidden.groups, lines: this.hidden.lines, tags: this.hidden.tags };
+    for (const g of this.doc.groups.items.values()) if (g.hidden) of(g.hideSet ?? 1).groups++;
+    for (const l of this.doc.labels.items.values()) if (l.hidden) of(l.hidden).labels++;
+    const list = [...sets.values()].sort((a, b) => b.id - a.id);
+    this.sets = { revision: this.revision, doc: this.doc, list };
+    return list;
   }
 
-  private hidden: { revision: number; doc: Document; groups: number; lines: number; tags: number } | null = null;
+  private sets: { revision: number; doc: Document; list: HideSet[] } | null = null;
 
-  /** Selected lines that are hidden (they can be picked while hidden lines are shown). */
-  private hiddenSelectedEdges(): HalfEdgeId[] {
+  /** Show again everything one Hide hid (anywhere in the design), as one undo step. */
+  unhideSet(id: HideSetId): void {
+    const set = this.hideSets().find((s) => s.id === id);
+    if (!set) {
+      this.notify('That is no longer hidden');
+      return;
+    }
+    this.editDocument('Unhide', () => {
+      for (const m of this.doc.allModels()) {
+        for (const e of [...m.edges()]) if (m.he(e).hidden === id) m.setEdgeHidden(m.he(e).origin, m.dest(e), false);
+        for (const f of m.faces.values()) if (f.hidden === id) m.setFaceHidden(f.id, false);
+      }
+      for (const g of this.doc.groups.items.values()) {
+        if (g.hidden && (g.hideSet ?? 1) === id) {
+          delete g.hidden;
+          delete g.hideSet;
+        }
+      }
+      for (const l of this.doc.labels.items.values()) if (l.hidden === id) this.doc.labels.setHidden(l.id, false);
+    });
+    if (this.error === null) this.notify(`Shown again: ${hiddenSummary(set)}`);
+  }
+
+  /** Show again what the most recent Hide hid (Ctrl+Alt+H). */
+  unhideLast(): void {
+    const last = this.hideSets()[0];
+    if (!last) {
+      this.notify('Nothing is hidden');
+      return;
+    }
+    this.unhideSet(last.id);
+  }
+
+  /** The Hide Others still in force (hiding something), to show again with Show Others; else null. */
+  get isolatedSet(): HideSetId | null {
+    const id = this.isolated;
+    return id !== null && this.hideSets().some((s) => s.id === id) ? id : null;
+  }
+
+  private isolated: HideSetId | null = null;
+
+  /**
+   * Hide everything except the selection, in the group being edited (or the top level), as one
+   * hide set: other faces and lines (the outlines of selected faces stay), other groups, and text
+   * labels. Show Others brings back just those.
+   */
+  hideOthers(): void {
     const model = this.doc.model;
-    return [...this.selection.edges].filter((e) => model.halfEdges.has(e) && model.he(e).hidden);
+    const keepFaces = new Set([...this.selection.faces].filter((f) => model.faces.has(f)));
+    const keepEdges = new Set<HalfEdgeId>([...this.selection.edges].filter((e) => model.halfEdges.has(e)).map((e) => edgeId(model, e)));
+    for (const f of keepFaces) for (const h of model.faceHalfEdges(f)) keepEdges.add(edgeId(model, h));
+    const keepGroups = this.selection.groups;
+    const keepLabels = this.selection.labels;
+    if (!keepFaces.size && !keepEdges.size && !keepGroups.size && !keepLabels.size) {
+      this.error = 'Select what to keep showing: Hide Others hides the rest';
+      this.onUpdate();
+      return;
+    }
+    const faces = [...model.faces.values()].filter((f) => !f.hidden && !keepFaces.has(f.id)).map((f) => f.id);
+    const edges = [...model.edges()].filter((e) => !model.he(e).hidden && !keepEdges.has(edgeId(model, e)));
+    const groups = this.doc.groups.children(this.doc.editing).filter((g) => !g.hidden && !keepGroups.has(g.id));
+    const labels = [...this.doc.labels.items.values()].filter((l) => !l.hidden && !keepLabels.has(l.id));
+    if (!faces.length && !edges.length && !groups.length && !labels.length) {
+      this.notify('Nothing else to hide');
+      return;
+    }
+    const set = this.newHideSet();
+    this.editDocument('Hide others', () => {
+      for (const e of edges) model.setEdgeHidden(model.he(e).origin, model.dest(e), set);
+      for (const f of faces) model.setFaceHidden(f, set);
+      for (const g of groups) Object.assign(g, { hidden: true, hideSet: set });
+      for (const l of labels) this.doc.labels.setHidden(l.id, set);
+    });
+    if (this.error === null) {
+      this.isolated = set;
+      this.notify(`Showing only the selection (${hiddenSummary({ faces: faces.length, lines: edges.length, groups: groups.length, labels: labels.length })} hidden): Show Others brings them back`);
+    }
   }
 
-  /** Whether Unhide has selected hidden lines to show again. */
+  /** Show again what Hide Others hid. */
+  showOthers(): void {
+    const id = this.isolatedSet;
+    if (id === null) {
+      this.notify('Nothing is hidden by Hide Others');
+      return;
+    }
+    this.isolated = null;
+    this.unhideSet(id);
+  }
+
+  /** Selected things that are hidden (picked while hidden things are shown). */
+  private hiddenSelected(): { edges: HalfEdgeId[]; faces: FaceId[]; labels: LabelId[] } {
+    const model = this.doc.model;
+    return {
+      edges: [...this.selection.edges].filter((e) => model.halfEdges.has(e) && model.he(e).hidden),
+      faces: [...this.selection.faces].filter((f) => model.faces.has(f) && model.face(f).hidden),
+      labels: [...this.selection.labels].filter((l) => this.doc.labels.items.get(l)?.hidden),
+    };
+  }
+
+  /** Whether Unhide has selected hidden things to show again. */
   canUnhide(): boolean {
-    return this.hiddenSelectedEdges().length > 0;
+    const s = this.hiddenSelected();
+    return s.edges.length + s.faces.length + s.labels.length > 0;
   }
 
-  /** Show the selected hidden lines again (one undo step). */
+  /** Show the selected hidden faces, lines and labels again (one undo step); they stay selected. */
   unhideSelection(): void {
-    const edges = this.hiddenSelectedEdges();
-    if (!edges.length) {
-      this.error = 'Select hidden lines to unhide (Show Hidden Lines draws them dashed)';
+    const { edges, faces, labels } = this.hiddenSelected();
+    if (!edges.length && !faces.length && !labels.length) {
+      this.error = 'Select hidden things to unhide (Show in the status bar draws them, faded)';
       this.onUpdate();
       return;
     }
     const model = this.doc.model;
     this.editDocument('Unhide', () => {
       for (const e of edges) model.setEdgeHidden(model.he(e).origin, model.dest(e), false);
+      for (const f of faces) model.setFaceHidden(f, false);
+      for (const l of labels) this.doc.labels.setHidden(l, false);
     });
   }
 
-  /** Show every hidden group, line and tag again, in the whole design. */
+  /**
+   * Show every hidden group, line, face, label and tag again, as one undo step. While a group is
+   * open, only what is hidden inside it (and the groups in it) comes back; the rest of the design
+   * stays as it is.
+   */
   unhideAll(): void {
-    const { groups, lines, tags } = this.hiddenCount();
-    if (!groups && !lines && !tags) {
-      this.notify('Nothing is hidden');
+    const editing = this.doc.editing;
+    const inside = editing === null ? null : this.doc.groups.subtree(editing).filter((g) => g.id !== editing);
+    const models = inside === null ? this.doc.allModels() : [this.doc.model, ...inside.map((g) => g.model)];
+    const groups = inside ?? [...this.doc.groups.items.values()];
+    const here = {
+      lines: models.reduce((n, m) => n + [...m.edges()].filter((e) => m.he(e).hidden).length, 0),
+      faces: models.reduce((n, m) => n + [...m.faces.values()].filter((f) => f.hidden).length, 0),
+      groups: groups.filter((g) => g.hidden).length,
+      labels: inside === null ? [...this.doc.labels.items.values()].filter((l) => l.hidden).length : 0,
+      tags: inside === null ? this.doc.groups.tags.items.filter((t) => t.hidden).length : 0,
+    };
+    if (hiddenTotal({ ...here }) === 0) {
+      this.notify(inside === null || hiddenTotal(this.hiddenCount()) === 0 ? 'Nothing is hidden' : 'Nothing is hidden in this group (close it to unhide the rest)');
       return;
     }
     this.editDocument('Unhide all', () => {
-      for (const g of this.doc.groups.items.values()) delete g.hidden;
-      for (const t of this.doc.groups.tags.items) this.doc.groups.tags.setHidden(t.id, false);
-      for (const m of this.doc.allModels()) {
-        for (const e of [...m.edges()]) if (m.he(e).hidden) m.setEdgeHidden(m.he(e).origin, m.dest(e), false);
+      for (const g of groups) {
+        delete g.hidden;
+        delete g.hideSet;
       }
+      if (inside === null) for (const t of this.doc.groups.tags.items) this.doc.groups.tags.setHidden(t.id, false);
+      for (const m of models) {
+        for (const e of [...m.edges()]) if (m.he(e).hidden) m.setEdgeHidden(m.he(e).origin, m.dest(e), false);
+        for (const f of m.faces.values()) if (f.hidden) m.setFaceHidden(f.id, false);
+      }
+      if (inside === null) for (const l of this.doc.labels.items.values()) if (l.hidden) this.doc.labels.setHidden(l.id, false);
     });
+    if (this.error === null && inside !== null) {
+      const left = hiddenTotal(this.hiddenCount());
+      this.notify(`Shown again in this group: ${hiddenSummary(here)}${left ? '. Things hidden outside it stay hidden.' : ''}`);
+    }
   }
 
   /**
@@ -888,7 +1119,14 @@ export class ToolController {
   restoreVersion(id: number, limitBytes?: number): void {
     const v = this.doc.versions.get(id);
     if (!v) return;
-    const then = openVersion(this.doc.versions, id).snapshot();
+    let then: DocumentSnapshot;
+    try {
+      then = openVersion(this.doc.versions, id).snapshot();
+    } catch (err) {
+      this.error = `That version could not be read (${err instanceof Error ? err.message : String(err)}). The design is as it was.`;
+      this.onUpdate();
+      return;
+    }
     this.endPreview();
     this.recordVersion('auto', limitBytes);
     const when = new Date(v.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -1049,7 +1287,14 @@ export class ToolController {
         () => {
           const work = new Model();
           if (shapeFaces.length) mergeGeometry(work, extractGeometry(model, shapeFaces, []));
-          const name = groups.length ? this.doc.groups.get(groups[0])?.name : undefined;
+          // Groups only: the result is a group like the first one (its name and tag; a component
+          // stays one, with a name of its own unless every copy of it was merged, as Subtract does).
+          const first = groups.length ? this.doc.groups.get(groups[0]) : undefined;
+          const name = first?.name;
+          const tag = first?.tag;
+          const def = first?.component ? this.doc.groups.components.get(first.component.id) : undefined;
+          const othersLeft = def ? this.doc.groups.instances(def.id).filter((g) => !groups.includes(g.id)).length : 0;
+          const component = def ? (othersLeft > 0 ? this.doc.groups.uniqueComponentName(def.name) : def.name) : null;
           const children: Group[] = [];
           for (const id of groups) {
             const g = this.doc.groups.get(id);
@@ -1062,8 +1307,9 @@ export class ToolController {
           turned = orientSolidsOutward(work);
           unifySolids(work, shapesOf(work, work.faces.keys()).solids);
           if (shapeFaces.length === 0) {
-            made = this.doc.groups.add(work, this.doc.editing, { name });
+            made = this.doc.groups.add(work, this.doc.editing, { name, ...(tag !== undefined ? { tag } : {}) });
             for (const c of children) c.parent = made;
+            if (component !== null) this.doc.groups.makeComponent(made, { name: component });
           } else {
             for (const c of children) c.parent = this.doc.editing;
             const before = new Set(model.faces.keys());
@@ -1104,6 +1350,46 @@ export class ToolController {
   selectedShapes(): SolidShape[] {
     const { solids } = shapesOf(this.doc.model, this.selection.faces);
     return [...solids.map((s) => ({ faces: [...s] })), ...[...this.selection.groups].map((group) => ({ group }))];
+  }
+
+  /**
+   * Make Separate Solid: a part of a solid (a box pulled up from another's top, say) becomes a
+   * solid of its own, in a group, both closed where they met, so Subtract, Intersect and Merge
+   * Shapes can use it. One selected face: the part it belongs to (`partOfSolid`); more: those
+   * faces. One undo step; the new group is selected.
+   */
+  separateSelection(): void {
+    const faces = [...this.selection.faces];
+    const model = this.doc.model;
+    this.error = null;
+    if (!faces.length) {
+      this.error = 'Click a face of the part to make separate (or select its faces), then choose Make Separate Solid';
+      this.onUpdate();
+      return;
+    }
+    const part = faces.length === 1 ? partOfSolid(model, faces[0]) : new Set(faces);
+    if (part === null) {
+      this.error = 'Could not find where this part meets the rest of the solid. Select all of its faces (Shift+click), then choose Make Separate Solid again';
+      this.onUpdate();
+      return;
+    }
+    let id: GroupId | null = null;
+    // A SeparateError (said as it is) leaves everything as it was: apply restores the document.
+    this.run(() =>
+      this.apply(
+        () => {
+          id = this.doc.groups.add(separateSolid(model, part), this.doc.editing, { name: 'Separate solid' });
+        },
+        undefined,
+        null,
+        'Make Separate Solid',
+      ),
+    );
+    if (id !== null) {
+      this.selection.set([], [], [], [id]);
+      this.notice = 'Made a separate solid (a group). Subtract, Intersect and Merge Shapes can now use it on its own.';
+    }
+    this.onUpdate();
   }
 
   /** Intersect the selected solids: only the space they all fill is kept, as one solid. */
@@ -1260,7 +1546,13 @@ export class ToolController {
     this.run(() =>
       this.apply(
         () => {
-          for (const p of parts) if (p.model.faces.size || p.model.halfEdges.size) ids.push(this.doc.groups.add(p.model, this.doc.editing, { name: p.name }));
+          for (const p of parts) {
+            if (!p.model.faces.size && !p.model.halfEdges.size) continue;
+            // Solids that come in inside out (faces wound the wrong way in the file) are turned round:
+            // tools take an inside-out solid for a hole.
+            orientSolidsOutward(p.model);
+            ids.push(this.doc.groups.add(p.model, this.doc.editing, { name: p.name }));
+          }
         },
         undefined,
         null,
@@ -1297,6 +1589,7 @@ export class ToolController {
               if (id === undefined) delete f.material;
               else f.material = id;
             }
+            orientSolidsOutward(part.model); // as importGroups
             const g = this.doc.groups.add(part.model, parent, { name: part.name, material: part.material === undefined ? undefined : ids.get(part.material), tag: part.tag === undefined ? undefined : tagIds.get(part.tag) });
             if (part.hidden) this.doc.groups.get(g)!.hidden = true;
             for (const c of part.children) place(c, g);

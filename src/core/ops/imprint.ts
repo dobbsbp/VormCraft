@@ -27,8 +27,10 @@ interface Seg {
  * and clipped to the face; pieces that do not help enclose a region (dangling lines) are dropped.
  * Boundary edges are split where new segments meet them, which also updates the neighbouring face.
  * Returns the faces that now cover the original face's area (just `[faceId]` if nothing changed).
+ * A new corner reuses a vertex already at its point (the end of a loose line drawn on the face),
+ * unless `ownVertices` is false: then the face stays apart from other geometry at the same place.
  */
-export function imprintSegments(model: Model, faceId: FaceId, segments: readonly ImprintSegment[]): FaceId[] {
+export function imprintSegments(model: Model, faceId: FaceId, segments: readonly ImprintSegment[], ownVertices = true): FaceId[] {
   const face = model.face(faceId);
   const plane = model.facePlane(faceId);
   const to2 = (p: Vec3) => toPlane2D(plane, p);
@@ -148,7 +150,7 @@ export function imprintSegments(model: Model, faceId: FaceId, segments: readonly
     // Reuse a vertex already at this point (e.g. the end of a loose line drawn on the face).
     if (nodes[n].v === undefined) {
       const p = fromPlane2D(plane, nodes[n].p);
-      nodes[n].v = model.findVertex(p) ?? model.addVertex(p);
+      nodes[n].v = (ownVertices ? model.findVertex(p) : undefined) ?? model.addVertex(p);
     }
   }
 
@@ -173,9 +175,9 @@ export function imprintSegments(model: Model, faceId: FaceId, segments: readonly
   const faces = assembled.filter((f) => inFace(interiorPoint(f.outer.map(pos2), f.holes.map((h) => h.map(pos2)))) === 'inside');
   faces.sort((x, y) => signedArea(y.outer.map(pos2)) - signedArea(x.outer.map(pos2)));
 
-  const { normal, material } = face;
+  const { normal, material, hidden } = face;
   model.removeFace(faceId);
-  const result = faces.map((f, i) => model.addFace(f.outer, f.holes, { normal, id: i === 0 ? faceId : undefined, material }));
+  const result = faces.map((f, i) => model.addFace(f.outer, f.holes, { normal, id: i === 0 ? faceId : undefined, material, hidden }));
   const newEdges: HalfEdgeId[] = [];
   for (const s of kept.values()) {
     const a = nodes[s.a].v!;

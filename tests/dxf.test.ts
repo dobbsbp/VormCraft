@@ -297,6 +297,41 @@ describe('DXF files', () => {
     for (const x of sweeps.slice(4)) expect(x > 0 && x <= 2 * Math.PI + 1e-9).toBe(true);
   });
 
+  it('blocks that would expand to too many items are refused quickly, nested or in a big grid', () => {
+    const withBlocks = (blocks: string[][], entities: string[]) =>
+      ['0', 'SECTION', '2', 'BLOCKS', ...blocks.flat(), '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', ...entities, '0', 'ENDSEC', '0', 'EOF'].join('\n');
+    const line = ['0', 'LINE', '8', '0', '10', '0', '20', '0', '30', '0', '11', '1', '21', '0', '31', '0'];
+    const block = (name: string, body: string[]) => ['0', 'BLOCK', '2', name, '10', '0', '20', '0', '30', '0', ...body, '0', 'ENDBLK'];
+    const insert = (name: string, extra: string[] = []) => ['0', 'INSERT', '8', '0', '2', name, '10', '0', '20', '0', '30', '0', ...extra];
+    // Ten of ten of ten… nine levels: a billion lines from a few hundred bytes.
+    const nested = [block('B0', line)];
+    for (let k = 1; k <= 9; k++) nested.push(block(`B${k}`, Array.from({ length: 10 }, () => insert(`B${k - 1}`)).flat()));
+    // One INSERT as a 100,000 × 100,000 grid.
+    const grid = [block('B0', line)];
+    for (const text of [withBlocks(nested, insert('B9')), withBlocks(grid, insert('B0', ['70', '100000', '71', '100000']))]) {
+      const started = performance.now();
+      let error: unknown = null;
+      try {
+        parseDxf(text);
+      } catch (err) {
+        error = err;
+      }
+      expect(performance.now() - started).toBeLessThan(4000);
+      expect(error).toBeInstanceOf(DxfError);
+      expect((error as Error).message).toMatch(/more than 1,000,000 lines, texts and faces, too many to import/);
+    }
+    // A sensible one still comes in.
+    expect(parseDxf(withBlocks(grid, insert('B0', ['70', '10', '71', '10']))).curves).toHaveLength(100);
+  });
+
+  it('a spline with a damaged number is left out and counted; a good one beside it comes in', () => {
+    const spline = (y: string) => [[0, 'SPLINE'], [8, 'S'], [71, 3], [10, 0], [20, 0], [30, 0], [10, 1], [20, y], [30, 0], [10, 3], [20, 2], [30, 0], [10, 4], [20, 0], [30, 0]];
+    const d = parseDxf(dxf([spline('nan'), spline('2')]));
+    expect(d.skipped.get('curves with damaged numbers')).toBe(1);
+    expect(d.curves).toHaveLength(1);
+    expect((d.curves[0].curve as Extract<DrawingCurve, { kind: 'spline' }>).points.flat().every(Number.isFinite)).toBe(true);
+  });
+
   it('small DXFs: lines in 3D, arcs with bulges, and things left out counted', () => {
     // A closed polyline with a half-circle end (bulge 1) and a hatch.
     const text = dxf([

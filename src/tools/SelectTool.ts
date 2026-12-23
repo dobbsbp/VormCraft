@@ -71,9 +71,10 @@ export class SelectTool implements Tool {
     const { selection, doc } = this.ctx;
     if (this.box) {
       const crossing = this.box.to[0] < this.box.from[0];
-      const hit = boxSelect(doc.model, this.ctx.projector(), this.box, crossing, doc.guides);
+      const withHidden = this.ctx.showingHidden();
+      const hit = boxSelect(doc.model, this.ctx.projector(), this.box, crossing, doc.guides, withHidden);
       const groups = polygonSelectGroups(contextGroups(doc), this.ctx.projector(), rectPolygon(this.box), crossing);
-      const labels = labelsInBox(doc, this.ctx.projector(), this.box);
+      const labels = labelsInBox(doc, this.ctx.projector(), this.box, withHidden);
       if (e.shift) selection.toggle(hit.faces, hit.edges, hit.guides, groups, [], labels);
       else selection.set(hit.faces, hit.edges, hit.guides, groups, [], labels);
     } else if (this.press) {
@@ -148,8 +149,9 @@ export class SelectTool implements Tool {
     if (start === null) return;
     const { faces, edges } = model.connectedGeometry(start);
     const shown = [...edges].filter((h) => !model.he(h).hidden);
-    if (e.shift) this.ctx.selection.add(faces, shown);
-    else this.ctx.selection.set(faces, shown);
+    const shownFaces = [...faces].filter((f) => !model.face(f).hidden);
+    if (e.shift) this.ctx.selection.add(shownFaces, shown);
+    else this.ctx.selection.set(shownFaces, shown);
     this.lastDouble = null;
   }
 
@@ -162,9 +164,15 @@ export class SelectTool implements Tool {
     this.box = null;
   }
 
+  // After a change, forget what was under the cursor: it may be hidden (Ctrl+H) or gone (undo,
+  // erase), and the next mouse move finds it again.
   reset(): void {
     this.cancel();
     this.lastDouble = null;
+    this.hoverFace = this.hoverEdge = this.hoverPoint = null;
+    this.hoverGuide = null;
+    this.hoverSection = null;
+    this.hoverGroup = null;
   }
 
   preview(): Preview {
@@ -219,12 +227,12 @@ export function pointUnder(ctx: ToolContext, e: ToolEvent): VertexId | null {
 const performanceNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const near = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 6;
 
-/** Labels whose text sits inside a screen box (they are not geometry, so window and crossing agree). */
-export function labelsInBox(doc: Document, projector: Projector, box: { from: [number, number]; to: [number, number] }): LabelId[] {
+/** Labels whose text sits inside a screen box (they are not geometry, so window and crossing agree); hidden ones only `withHidden`. */
+export function labelsInBox(doc: Document, projector: Projector, box: { from: [number, number]; to: [number, number] }, withHidden = false): LabelId[] {
   const [x0, x1] = [Math.min(box.from[0], box.to[0]), Math.max(box.from[0], box.to[0])];
   const [y0, y1] = [Math.min(box.from[1], box.to[1]), Math.max(box.from[1], box.to[1])];
   const out: LabelId[] = [];
-  for (const l of doc.labels.items.values()) {
+  for (const l of withHidden ? doc.labels.items.values() : doc.labels.shown()) {
     const p = projector.toScreen(l.position);
     if (p && p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1) out.push(l.id);
   }

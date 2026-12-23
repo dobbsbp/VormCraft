@@ -3,6 +3,7 @@ import { checkWatertight, volume } from '../src/core';
 import { signedArea } from '../src/core/math/polygon2d';
 import { isSoftEdge } from '../src/core/model/surfaces';
 import { nestOutlines, simplifyRing, textModel, traceOutlines, type CoverageGrid } from '../src/core/ops/text3d';
+import { fontInstalled } from '../src/app/text3dDialog';
 
 /** A bitmap drawn by a coverage function (0..1 per pixel, sampled 4 × 4 for smooth edges). */
 function grid(w: number, h: number, ink: (x: number, y: number) => boolean): CoverageGrid {
@@ -55,5 +56,25 @@ describe('3D text outlines', () => {
     expect([...m.edges()].some((e) => isSoftEdge(m, e))).toBe(true);
     // Depth 0: flat faces only.
     expect(textModel(regions, 0.5, 0).faces.size).toBe(1);
+  });
+});
+
+describe('3D Text: a font missing from the computer', () => {
+  // A stand-in for canvas measuring: each installed font has its own width; a missing one is
+  // drawn with the fallback named after it, as the browser does.
+  const widths: Record<string, number> = { monospace: 600, serif: 520, Arial: 480 };
+  const measure = (font: string) => {
+    const named = /"([^"]+)"/.exec(font)?.[1];
+    const fallback = /(monospace|serif)$/.exec(font)![1];
+    return named && named in widths ? widths[named] : widths[fallback];
+  };
+
+  it('is told apart from an installed one', () => {
+    expect(fontInstalled('Arial', measure)).toBe(true);
+    expect(fontInstalled('Comic Sans MS', measure)).toBe(false);
+  });
+
+  it('says nothing when it cannot measure', () => {
+    expect(fontInstalled('Comic Sans MS', null)).toBe(true);
   });
 });

@@ -11,7 +11,7 @@ export { initBooleanKernel, booleanKernelReady, booleanInPlace, type BooleanOp }
 export { checkWatertight, type WatertightReport } from './check/watertight';
 export { volume, faceArea, faceCentre } from './check/measure';
 export { describeSolid, facesPressed, solidReport, solidsMadeWorse, volumeLines, type SolidReport } from './check/solid';
-export { triangulateFace, triangulateFaces, type TriangleMesh } from './triangulate';
+export { faceFilled, triangulateFace, triangulateFaces, type TriangleMesh } from './triangulate';
 export { findFaceAt } from './model/query';
 export { cachedModelKey, KEYED_FIELDS, modelKey } from './model/modelKey';
 export { offsetFace, offsetFaceRings, offsetRing2D, offsetRingValid, type OffsetRing } from './ops/offset';
@@ -27,7 +27,8 @@ export { planeFrame, sectionCut, type SectionCut } from './ops/section';
 export { buildWalls, wallFootprint, type WallAlign, type WallFootprint } from './ops/wall';
 export { cutOpening, openingCorners, wallThickness, type Opening } from './ops/opening';
 export { inheritMaterials, paintFaces, unpaintMaterial } from './ops/materials';
-export { orientSolidsOutward, reverseFaces } from './ops/orient';
+export { insideOutSolids, orientSolidOutward, orientSolidsOutward, reverseFaces } from './ops/orient';
+export { partOfSolid, SeparateError, separateSolid } from './ops/separate';
 export { extractGeometry, mergeGeometry, modelBounds, scaleModel, transformModel } from './ops/group';
 export { cutSolids, mergeFlatFaces, MergeError, shapesOf, unifySolids } from './ops/mergeShapes';
 export { importMesh, meshBounds, type MeshImportOptions, type MeshImportResult, type MeshPolygon } from './ops/importMesh';

@@ -113,6 +113,8 @@ describe('tessellation for export', () => {
   it('the demo part (hole, pocket, boss) refines to a closed mesh', () => {
     const m = buildDemoModel();
     expect(openMeshEdges(tessellate(m, m.faces.keys(), { maxDeviation: 0.01 }))).toBe(0);
+    // So STL export uses the finer curves, holding none back.
+    expect(exportStl(m, { maxDeviation: 0.01 }).keptDetail).toBe(0);
   });
 });
 

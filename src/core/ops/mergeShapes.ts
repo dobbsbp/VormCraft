@@ -169,6 +169,7 @@ export function mergeFlatFaces(model: Model, faces: readonly FaceId[]): FaceId[]
   if (faces.length < 2) throw new MergeError('Select at least two flat faces to merge');
   const plane = model.facePlane(faces[0]);
   const { normal, material } = model.face(faces[0]);
+  const hidden = faces.every((f) => model.face(f).hidden) ? model.face(faces[0]).hidden : undefined;
   for (const f of faces) {
     if (!planesCoincide(plane, model.facePlane(f))) throw new MergeError('Flat faces can only be merged when they lie in one plane');
   }
@@ -217,7 +218,7 @@ export function mergeFlatFaces(model: Model, faces: readonly FaceId[]): FaceId[]
   const edges = [...boundary.values()].map(([p, q]) => [vertex(p), vertex(q)] as const).filter(([a, b]) => a !== b);
   const pos2 = (v: VertexId) => toPlane2D(plane, model.pos(v));
   const { faces: rings } = assembleFaces(traceLoops(edges, pos2), pos2);
-  const merged = rings.map((r, i) => model.addFace(r.outer, r.holes, { normal, id: i === 0 ? faces[0] : undefined, material }));
+  const merged = rings.map((r, i) => model.addFace(r.outer, r.holes, { normal, id: i === 0 ? faces[0] : undefined, material, hidden }));
   model.purgeFree(released);
   const touched = new Set<VertexId>(merged.flatMap((f) => model.faceVertexLoops(f).flat()));
   removeCollinearVertices(model, touched);

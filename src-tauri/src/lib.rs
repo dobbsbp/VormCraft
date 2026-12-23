@@ -5,6 +5,7 @@
 
 mod google;
 mod gpu;
+mod window_state;
 
 #[cfg(windows)]
 use tauri::Manager;
@@ -113,6 +114,17 @@ fn webkit_workarounds() {
   }
 }
 
+/// The main window's size the first time, and after Settings → Reset window size and position.
+pub(crate) const DEFAULT_SIZE: (f64, f64) = (1400.0, 900.0);
+
+/// Settings → Reset window size and position.
+#[tauri::command]
+fn reset_window(app: tauri::AppHandle, window: tauri::WebviewWindow) {
+  if let Some(t) = app.try_state::<std::sync::Arc<window_state::Tracker>>() {
+    t.reset(&app, &window);
+  }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   #[cfg(target_os = "linux")]
@@ -125,6 +137,7 @@ pub fn run() {
     .plugin(tauri_plugin_updater::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
       launch_file,
+      reset_window,
       graphics_preference,
       set_graphics_preference,
       gpu::linux_graphics,
@@ -137,15 +150,28 @@ pub fn run() {
     .setup(|app| {
       // The main window is made here (not in tauri.conf.json) so the graphics card choice can be
       // passed to WebView2 when it starts.
+      // It opens hidden and is shown once put back as it was last left (window_state.rs), so it
+      // does not appear at the default size first and then jump.
+      let saved = window_state::load(app.handle());
       let window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
         .title("VormCraft")
-        .inner_size(1400.0, 900.0)
+        .inner_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1)
         .min_inner_size(800.0, 500.0)
         .resizable(true)
-        .center();
+        .visible(false);
+      let window = if saved.is_none() { window.center() } else { window };
       #[cfg(windows)]
       let window = window.additional_browser_args(&browser_args(&read_graphics(app.handle())));
-      window.build()?;
+      let window = window.build()?;
+      let tracker = window_state::Tracker::start(&window, saved);
+      window_state::restore(&window, saved);
+      // The first time, the default size is the ordinary size to come back to after maximising.
+      if saved.is_none() {
+        tracker.changed(&window);
+      }
+      app.manage(tracker);
+      let follow = window.clone();
+      window.on_window_event(move |e| window_state::on_event(&follow, e));
       Ok(())
     })
     .run(tauri::generate_context!())

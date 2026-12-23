@@ -4,22 +4,21 @@ Unfinished work and known bugs. Newest notes at the top of each section. Move an
 CHANGELOG.md when it ships.
 
 ## Known bugs
-- **Follow Me's path face over a frame or plate:** the outline face of a picture frame (or a
-  plate under a bowl) stays where it is, partly under the new solid. It is outside the solid, so
-  it is kept, but where it lies under the frame the two faces overlap.
-- **Labels are missed by some selections.** Ctrl+A (Select All) and the Lasso do not select text
-  labels; box selection, click, right-click and the Eraser do.
 - **Triangulation fallback is not guaranteed.** `triangulate2D` nudges points and retries earcut
   (up to 3 times) when a face's triangles do not use every point. A face where all attempts fail
-  would still be left open. No case is known, but nothing reports it.
-- **3D Text silently swaps fonts.** If the chosen font is not installed, the browser uses its
-  default sans-serif without saying so.
+  is drawn with a gap; Entity Info now reports it ("cannot be filled") and every tool test checks
+  for it. No case from real drawing is known.
 
-- **Inside-out solids already in files** (from older versions, imports or Reverse Faces) are
-  reported (Entity Info), not fixed automatically. Merge Shapes, Subtract and Intersect turn them
-  the right way first (`orientSolidsOutward`); Push/Pull still does not join them.
+- **A solid turned inside out on purpose** (Reverse Faces on a whole solid): drawing on one of its
+  faces leaves the drawing apart from the solid. Opening, importing, Push/Pull, Merge Shapes,
+  Subtract and Intersect turn such solids round; other tools do not yet.
 
 ## Rough edges (UX)
+- Hidden groups are not drawn under Show (faces, lines and labels are): bring one back from the
+  status bar's list of hides, or Unhide All. Drawing them faded and pickable would need the
+  per-group layers to take part in Show.
+- Hide Others is remembered only while the app is open: after reopening, its hide is an ordinary
+  one in the list (Show Others is gone). Save which hide it was if people miss it.
 - AI designs: a design file cannot be dropped on the window yet (paste or Open file…); a JSON
   Schema of the build format could be offered for AIs with structured output; the template has
   not yet been tried on many different AIs.
@@ -28,15 +27,11 @@ CHANGELOG.md when it ships.
   chosen are kept only while the app is open.
 - Dimensions keep their own ends: moving the geometry on its own leaves them behind (move them
   together, or redraw). Zoom Extents does not count dimensions and labels.
-- After Ctrl+H the line under the cursor stays highlighted until the mouse moves.
-- A box drawn on a face becomes part of that face (a bump), not a solid of its own. Merge Shapes,
-  Subtract and Intersect explain this (draw it apart, or make each a group), but it still
-  surprises people. A command to make a bump a solid of its own (closing it where it meets the
-  face) would remove the extra steps.
+- Make Separate Solid finds a bump by the hole it leaves in the face it stands on. A bump drawn
+  from edge to edge of a face (its walls join the sides) needs its faces selected by hand, and
+  one whose base is not flat (pulled out across a corner) cannot be separated.
 - The top bar keeps to one row on narrower windows by dropping button words, then narrowing gaps
   (`fitToolbar`); it has not been checked by eye at many widths, nor in Viewer mode.
-- Merge Shapes (Unify) on a component makes a plain group; Subtract and Intersect keep it a
-  component of its own. Make Merge do the same.
 - When the top bar is hidden, its tab is small (14 px tall) and may be hard to find.
 - The floating Materials window has not been checked on small screens (below 900 px), nor beside
   Viewer mode.
@@ -55,8 +50,9 @@ CHANGELOG.md when it ships.
   - Speed against 0.9.8 (3.5.4), same machine, 3 runs each: building every Library item about
     515 → 470 ms; 225 holes drilled one by one in a 2 m plate about 23.7 → 22.1 s at the origin
     and 33.1 → 21.9 s 1 km from it. `manifold.wasm` grows from 541 KB to 602 KB (+11 %).
-  - Still to do: try the web app (the desktop app was tried by hand: booleans, Follow Me with a
-    rounded profile, thin walls far from the origin, STL export).
+  - Tried by hand in the desktop app (booleans, Follow Me with a rounded profile, thin walls far
+    from the origin, STL export) and in the web app (production build, December 2026: Library
+    items built with cuts, such as the Bathtub, place with no errors). Ready to release.
 
 ## Unfinished / planned
 - **After 1.0, from the code review of 0.9.0 (November 2026):**
@@ -72,14 +68,10 @@ CHANGELOG.md when it ships.
     (`Viewer.rebuildLayers`). Cache each group's display data and buffers, rebuilt only when that
     group changes. Needs a change counter on `Model` that every change bumps (missing one would
     show stale geometry), and the inherited material and faded state in the cache key.
-  - Smaller items from the review not done yet: GPU buffers not freed when `refresh()` replaces
-    attributes; Manifold objects not freed when a boolean throws; tessellated STL export not
-    checked for open edges after refining curves; binary STL and DXF coordinates not checked for
-    NaN; `booleanInPlace` rolls back only on `NonManifoldResult`; DXF block and SKP placement
-    totals have no cap; gzipped undo and history entries have no size cap; web Save cannot tell
-    a cancelled download; a recovered Drive design forgets its Drive file; Drive autosave can
-    write into a file in the bin; old Library preview pictures are never removed; Drive
-    `pageToken` not URL-encoded; preferences writes to localStorage not wrapped in try/catch.
+  - Smaller items from the review not done yet (the rest were fixed in December 2026; these
+    need Google Drive or a browser to try): web Save cannot tell a cancelled download; a
+    recovered Drive design forgets its Drive file; Drive autosave can write into a file in the
+    bin.
 - **Linux:**
   - Follow up: let Linux users choose the graphics card (Settings → Graphics card is Windows-only
     for now). On laptops with two graphics chips this means starting WebKitGTK with `DRI_PRIME=1`
@@ -146,7 +138,6 @@ CHANGELOG.md when it ships.
     update. Remove "Save a Copy for Older VormCraft" around 1.2.
   - Autosaved copies (backup folder, IndexedDB) are still plain JSON: zip them too if they grow
     too large.
-- **Section planes:** snapping still reaches points on the cut-away side.
 - **Walls and openings:** doors and windows do not stay glued to their opening (moving one leaves
   the hole); walls drawn into each other are not joined (Merge Shapes can unify them); the wall
   thickness and height are not remembered between sessions.
