@@ -10,7 +10,7 @@ TypeScript, Three.js, Manifold, Tauri and Vitest.
 `README.md` is the public feature list; keep it current when adding features.
 Unfinished work and known bugs live in `TODO.md`.
 
-## Current state (0.9.6, November 2026)
+## Current state (1.0.0, December 2026)
 - Released for Windows (NSIS installer, auto-update) and the web (installable PWA, works offline).
   All are built by GitHub Actions from a version tag.
 - Linux (since 0.6.0): AppImages for x86_64 and ARM64 with auto-update, on WebKitGTK. About shows
@@ -28,7 +28,11 @@ Unfinished work and known bugs live in `TODO.md`.
   Subtract (`SubtractTool`, two clicks) and Intersect) in a toolbar menu, the right-click Shapes ▸
   submenu and Search.
 - **Section planes:** a cut through the view (one active), filled; saved, and remembered by scenes.
-- **Hiding:** groups and lines (Ctrl+H), Show Hidden Lines, Unhide / Unhide All.
+- **Hiding:** anything selected (Ctrl+H), each Hide kept as a hide set (status bar list, Unhide Last
+  Ctrl+Alt+H), Show (hidden faces faded, pickable), Hide Others / Show Others, Unhide All (only the
+  open group while editing one).
+- **Make Separate Solid** (`src/core/ops/separate.ts`): a bump becomes a closed solid in a group.
+- **Desktop window** opens as it was left (`src-tauri/src/window_state.rs`).
 - **Tags (0.9.6):** layers on groups only (`src/doc/Tags.ts`, kept in `Groups.tags`; `Groups.isHidden`
   counts them), a Tags panel and Entity Info's Tag list; scenes remember hidden tags; SketchUp tags
   and DXF layers come in as tags. Saved as optional data (no format bump).
@@ -46,8 +50,7 @@ Unfinished work and known bugs live in `TODO.md`.
   windows cut openings to match). Design with AI copies instructions for any AI chat; Import AI
   design checks, previews and places the `vormcraft-build` JSON it writes (tested with Claude,
   ChatGPT, Grok and Gemini). VormCraft never contacts an AI itself.
-- **Until 1.0.0 (1 January 2027):** bug fixes and adjustments only; releases are held unless the
-  maintainer asks. 0.9.4 (24 November 2026) was the bridge for file format 9 (it opened the new
+- **1.0.0 released 23 December 2026** (Manifold 4 in double precision, Mesh64). Earlier: 0.9.4 (24 November 2026) was the bridge for file format 9 (it opened the new
   zipped files but still saved format 8); 0.9.8 turned `WRITE_ZIPPED` on.
 - **Checks:** Entity Info shows volumes and whether shapes are proper solids; tests refuse changes
   that break solids.
@@ -64,7 +67,7 @@ Unfinished work and known bugs live in `TODO.md`.
     (`driveDialog.ts`). Folders made on the Drive website are invisible (`drive.file`);
   - import SKP/OBJ/STL and DXF (curve detail chosen on import, arcs in splines found, a group per
     layer, faces where outlines close; `dxfFile.ts`, `dxfImport.ts`, `importLines.ts`); export STL/OBJ.
-- About 790 Vitest tests; `npm test`, `npm run typecheck` and the build must stay clean, with no
+- About 940 Vitest tests; `npm test`, `npm run typecheck` and the build must stay clean, with no
   warnings.
 
 ## Rules

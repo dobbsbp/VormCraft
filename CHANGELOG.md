@@ -4,7 +4,9 @@ What changed in each version of VormCraft. The section for a version is also sho
 update prompt, so it is written for people using the app: plain sentences and "- " bullets, no
 bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 
-## Unreleased
+## 1.0.0
+
+VormCraft 1.0. New in this version: Subtract and Intersect, Make Separate Solid, hiding and showing a few things at a time, and a desktop window that opens as you left it.
 
 - New Shapes button on the toolbar, with Merge Shapes, Subtract and Intersect. They are also in the right-click menu under Shapes, and in Search.
 - Subtract: select the shapes, choose Subtract and click the one to keep. The others are removed and leave their form cut out of it, so a cylinder pushed through a box leaves a round hole. With nothing selected, click the shape to keep, then the shape to cut away.
@@ -24,7 +26,6 @@ bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 - A shape being drawn far beyond the rest of the model (a large rectangle, say) is no longer cut off in the distance while you draw it.
 - Solids that are inside out (faces facing in, from older versions or other programs) are now turned the right way round when a file is opened or imported, and by Push/Pull. Opening says how many were turned, and Ctrl+Z puts them back.
 - Entity Info now reports a face that cannot be filled (one that would be drawn with a gap, as a twisted outline from a damaged file would be).
-- The precision cutting library (Mesh64) was tried in the web app as well as the desktop app.
 - Hidden things can now come back a few at a time instead of all at once:
   - Click what the status bar says is hidden for a list of your hides, newest first, and bring back just one. Ctrl+Alt+H brings back the last one.
   - Show now draws hidden faces faded and hidden labels greyed, as well as hidden lines dashed. Click, box or lasso a few, then press Ctrl+H (or right-click → Unhide) to bring back only those.

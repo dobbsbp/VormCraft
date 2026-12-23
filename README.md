@@ -4,23 +4,41 @@
 
 **A free, fast, direct 3D modeler: draw a shape, grab a face, push it.**
 
+<p align="center">
+  <a href="https://github.com/dobbsbp/VormCraft/releases/latest"><b>⬇ Download the latest version</b></a> (Windows and Linux)
+  &nbsp;·&nbsp; <a href="https://vormcraft.app"><b>Open in your browser</b></a>
+  &nbsp;·&nbsp; <a href="https://github.com/dobbsbp/VormCraft/releases">All releases</a>
+  &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a>
+</p>
+
 VormCraft is a push/pull 3D modeling program for woodworking, architecture sketches, 3D printing and CAD/CAM handoff. There is no parametric timeline and no constraint solver. You draw on faces, push and pull them, and the model follows. It works much like SketchUp, but it is free and open source. It runs on Windows, on Linux and in the browser.
 
 ![VormCraft with a spring and a sphere made with Follow Me, and a box with the Scale tool's yellow grip box, under the sky and over the ground](docs/screenshot.jpg)
 
 *A spring (Follow Me round a circle, then `5, 30cm` typed for 5 turns climbing 30 cm each), a sphere (an upright circle on the centre of a flat one), and the Scale tool's grips on a box.*
 
-> **Status:** early and under active development. The modeling core is solid and well tested, and new features are added as the program gets used.
+> **Status:** version 1.0 (December 2026). The modeling core is well tested (over 900 automated tests run on every change), and new features keep being added as the program gets used.
 
 ## Download
 
-**Windows:** get the installer (`VormCraft_x.y.z_x64-setup.exe`) from the [Releases](../../releases) page. It installs for your user account (no administrator rights needed) and makes `.vorm` files open with a double-click. Windows 11 has everything it needs; on Windows 10 the installer fetches Microsoft's WebView2 if it is missing.
+Every version is on the **[Releases page](https://github.com/dobbsbp/VormCraft/releases)**; the newest is always at **[Latest release](https://github.com/dobbsbp/VormCraft/releases/latest)**. Open it and pick the file for your computer under **Assets**:
+
+| Your computer | File to download |
+| --- | --- |
+| Windows 10 or 11 | `VormCraft_x.y.z_x64-setup.exe` (the installer) |
+| Linux on an Intel or AMD PC | `VormCraft_x.y.z_amd64.AppImage` |
+| Linux on ARM (Raspberry Pi 5, ARM laptops) | `VormCraft_x.y.z_aarch64.AppImage` |
+| Mac, Chromebook, Android tablet or phone, or no install | **[vormcraft.app](https://vormcraft.app)** in Chrome or Edge |
+
+Each release lists what changed, and the full history is in [CHANGELOG.md](CHANGELOG.md). Installed copies find new versions by themselves, so you only download once. Test versions (betas, such as `0.6.0-beta.1`) are marked *Pre-release* on the Releases page and are never offered as updates.
+
+**Windows:** get the installer (`VormCraft_x.y.z_x64-setup.exe`) from the [latest release](https://github.com/dobbsbp/VormCraft/releases/latest). It installs for your user account (no administrator rights needed) and makes `.vorm` files open with a double-click. Windows 11 has everything it needs; on Windows 10 the installer fetches Microsoft's WebView2 if it is missing.
 
 The installer is not code-signed yet, so the first time Windows may say "Windows protected your PC": click **More info → Run anyway**.
 
 VormCraft checks for a new version when it starts and installs it with one click (**Install and restart**). You can also use **Check for Updates** in the Help menu (the ? button).
 
-**Linux:** get the AppImage for your computer from the [Releases](../../releases) page: `VormCraft_x.y.z_amd64.AppImage` for most PCs (Intel and AMD), or `VormCraft_x.y.z_aarch64.AppImage` for ARM computers such as a Raspberry Pi 5 (64-bit Raspberry Pi OS) or an ARM laptop. Linux builds are new since 0.6.0, so feedback in [Issues](../../issues) is very welcome. It needs a 64-bit system from 2022 or later (for example Ubuntu 22.04, Debian 12, Fedora 36 or newer).
+**Linux:** get the AppImage for your computer from the [latest release](https://github.com/dobbsbp/VormCraft/releases/latest): `VormCraft_x.y.z_amd64.AppImage` for most PCs (Intel and AMD), or `VormCraft_x.y.z_aarch64.AppImage` for ARM computers such as a Raspberry Pi 5 (64-bit Raspberry Pi OS) or an ARM laptop. Linux builds are new since 0.6.0, so feedback in [Issues](https://github.com/dobbsbp/VormCraft/issues) is very welcome. It needs a 64-bit system from 2022 or later (for example Ubuntu 22.04, Debian 12, Fedora 36 or newer).
 
 ```bash
 chmod +x VormCraft_*.AppImage
@@ -92,7 +110,7 @@ All versions have the same version number and open the same `.vorm` files.
 - A group selects, moves, rotates, scales, copies, flips and paints as one piece.
 - Double-click a group to edit what's inside it; the rest of the model fades while you work. Press Esc (or click outside it) to close it.
 - **Components** (right-click → Make Component): linked copies. Copy a component with Move or Rotate (Ctrl) and editing any copy changes them all, however each is turned, sized or mirrored. **Make Unique** unlinks a copy. A component is saved once in the file, however many copies there are.
-- **Explode** turns a group back into loose geometry; **Hide** and **Unhide All** hide and show groups.
+- **Explode** turns a group back into loose geometry.
 - **Tags** (layers): give groups a tag in the Tags panel or Entity Info, then untick the tag to hide everything carrying it. Scenes remember which tags are hidden, and SketchUp tags and DXF layers come in as tags.
 - **Hide**: select anything (faces, lines, groups, text labels; Ctrl+A for everything) and press **Ctrl+H** to stop it being drawn. Hidden things stay in the design, saved and exported. Hiding one face leaves its outline; hiding a line leaves the faces either side as they are. Bring things back a few at a time:
   - **Each Hide on its own:** click what the status bar says is hidden (for example "6 faces, 12 lines hidden ▾") for a list of your hides, newest first, and choose one to bring back just that. **Ctrl+Alt+H** brings back the last one.
@@ -103,8 +121,8 @@ All versions have the same version number and open the same `.vorm` files.
 
 ### Right-click menu
 Right-click anything to select it and get a menu for it:
-- **Entity Info**: a panel with a group's name (editable), contents, size and paint; faces' area and paint; edges' length and smoothing; the **volume** of solids and groups (listed one by one for up to five, with the total); and whether a shape is a proper **Solid** (or not closed, inside out, or pressed against another), with a button to select its open edges.
-- **Erase**, **Hide** (anything selected, Ctrl+H), **Unhide All** (Ctrl+Shift+H)
+- **Entity Info**: a panel with a group's name (editable), contents, size and paint; faces' area and paint; edges' length and smoothing; the **volume** of solids and groups (listed one by one for up to five, with the total); and whether a shape is a proper **Solid** (or not closed, inside out, pressed against another, or with a face that cannot be filled), with a button to select its open edges.
+- **Erase**, **Hide** (anything selected, Ctrl+H), **Hide Others**, **Unhide**, **Unhide Last** (Ctrl+Alt+H), **Unhide All** (Ctrl+Shift+H), **Show Hidden**
 - **Edit Group**, **Close Group**, **Explode**, **Make Group**
 - **Shapes ▸** Merge Shapes…, Subtract, Intersect, Make Separate Solid
 - **Select ▸** bounding edges, connected faces, all connected, all with the same material, all, none. Triple-click a line or face to select everything joined to it, loose lines included.
@@ -159,7 +177,7 @@ Right-click anything to select it and get a menu for it:
 
 ### Files and export
 - **Where it is saved:** the design's name next to the logo shows a computer or a cloud, and pointing at it shows the folder. After saving, the status bar says where it went, with **Show in Folder** (or **Open Folder in Google Drive**). The arrow beside Save offers Save As on this computer, Save to Google Drive and Save a Copy Without History. With Google Drive connected, the first save of a new design asks which of the two it goes to.
-- Saves to its own `.vorm` file format, including groups, materials, scenes and history, compressed (since 0.9.8, files are 3 to 5 times smaller; they open in 0.9.4 and later, and *Save a Copy for Older VormCraft* writes one for older versions). Files from every earlier version keep opening (each format version is tested), including `.benup` files from before the rename. The first save over an older-format file keeps a backup of the original.
+- Saves to its own `.vorm` file format, including groups, materials, scenes and history, compressed (since 0.9.8, files are 3 to 5 times smaller; they open in 0.9.4 and later, and *Save a Copy for Older VormCraft* writes one for older versions). Files from every earlier version keep opening (each format version is tested), including `.benup` files from before the rename. The first save over an older-format file keeps a backup of the original. Solids saved inside out (by older versions or other programs) are turned the right way round when a file is opened or imported; Ctrl+Z puts them back.
 - **Import SketchUp (.skp) files** (Ctrl+I, or the Import button). The file comes in as a group, with its groups and components inside it as groups of their own (each placement of a SketchUp component becomes its own copy; they do not come in as linked components yet), keeping faces and holes, true circles and arcs, soft edges, paint (colours, transparency and textures at their real size), tags (everything on every tag comes in; you choose which tags start hidden), and, if you choose, its scenes and guides. If a file is very large because a small part is placed thousands of times (tiles, say), the import offers to leave those parts out, and it refuses models too large to hold instead of crashing. Faces that SketchUp allows but VormCraft's solids do not are turned round or kept on edges of their own, and the import reports how many. Files are read by [OpenSKP](https://github.com/iamahsanmehmood/openskp), an independent open-source reader; SketchUp 2018 and later read well, some older files cannot be read yet.
 - **Import DXF drawings** (Ctrl+I, or the Import button), from AutoCAD, Rhino, Fusion, LibreCAD and other CAD programs. Curves come in at the detail you choose: circles and arcs (including ones written as splines, as Rhino's Make2D does) become true circles with the number of segments you pick, and other curves (splines, ellipses) are divided until they are within the gap you allow (0.05 mm to start with), with a live count of the edges it makes. The units come from the file. Each layer becomes a group, tagged with the layer's name, inside one group for the drawing; you choose the layers (hidden-line layers and layers switched off in the file start unticked). Closed outlines become faces, with holes where shapes sit inside others (even on another layer), ready to push and pull; 3D wireframes that close become solids. Blocks are placed (moved, turned, scaled, mirrored, in arrays), texts become labels and dimensions become VormCraft dimensions. Hatches, images and 3D solids are left out and counted. DWG files need saving as DXF first.
 - **Import OBJ and STL** (Ctrl+I, or the Import button). Each object comes in as a group; flat areas are joined back into single faces (a triangulated box becomes six faces you can push and pull) and curved surfaces are smoothed. You choose the file's units (with a live size preview) and whether Y or Z is up. Broken or duplicate triangles are left out and counted.
@@ -260,13 +278,27 @@ VormCraft's own geometry kernel is the source of truth. The 3D view only display
 | `src/tools` | Every tool as a plain state machine, plus the inference/snapping engine, the right-click menu, and the controller that turns each operation into one atomic, undoable step. |
 | `src/doc` | The document (top-level geometry, groups and tags, guides, labels, materials, scenes), snapshots and undo history. |
 | `src/library` | The object library: every item built by code from boxes, cylinders and turned shapes at real sizes, plus its search. |
-| `src/io` | The `.vorm` file format, STL and OBJ export, and tessellation of curved surfaces from their true radii. |
+| `src/io` | The `.vorm` file format (a zip since format 9), SketchUp, DXF, OBJ and STL import, STL and OBJ export, and tessellation of curved surfaces from their true radii. |
 | `src/app` | The app shell: toolbar, panels (Materials, Scenes, Tags, Entity Info, History), context menu, dialogs, icons, Viewer mode, and Google Drive saving (`src/app/drive`). |
-| `src-tauri` | The Tauri desktop shell: native file dialogs and file access, the updater, opening double-clicked `.vorm` files, and the graphics card choice. |
+| `src-tauri` | The Tauri desktop shell: native file dialogs and file access, the updater, opening double-clicked `.vorm` files, the graphics card choice, the Google Drive sign-in kept in the system keyring, and the window opening as it was left. |
 | `public`, `scripts/offline.ts` | The web app: its manifest and icons, the website's About, Privacy and Terms pages, and the build step that makes it work offline and update itself. |
 | `tests` | Vitest tests covering the kernel, tools, groups, scenes, history, autosave, snapping, display data, and every file format version ever saved. |
 
 Units are millimetres, and Z is up (red = X, green = Y, blue = Z). The full design spec is in [docs/SPEC.md](docs/SPEC.md).
+
+### Built with
+
+- **[TypeScript](https://www.typescriptlang.org/)** (strict), built with **[Vite](https://vite.dev/)** and tested with **[Vitest](https://vitest.dev/)**.
+- **[Three.js](https://threejs.org/)** draws the model, with **[three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh)** for fast picking in big designs.
+- **[Manifold](https://github.com/elalish/manifold)** (manifold-3d 4, in double precision) for the solid cuts: Push/Pull through solids, Merge Shapes, Subtract and Intersect.
+- **[earcut](https://github.com/mapbox/earcut)** splits faces into triangles for drawing and export.
+- **[fflate](https://github.com/101arrowz/fflate)** compresses `.vorm` files and their history.
+- **[OpenSKP](https://github.com/iamahsanmehmood/openskp)** reads SketchUp files.
+- **[Tauri 2](https://tauri.app/)** (Rust) makes the desktop app: WebView2 on Windows, WebKitGTK on Linux, with its dialog, file, process and signed-updater plugins, and **[keyring](https://crates.io/crates/keyring)** for keeping the Google Drive sign-in.
+- **Google Drive API** (only the files VormCraft makes or opens) and Google Identity Services for the optional Drive saving.
+- **GitHub Actions** builds and signs every release; **GitHub Pages** hosts the web app at vormcraft.app, which works offline as an installable app (a service worker made at build time).
+
+Third-party licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
@@ -274,18 +306,20 @@ Units are millimetres, and Z is up (red = X, green = Y, blue = Z). The full desi
 
 Features are added as real use calls for them. Ideas on the list:
 
-- Tags/layers, sun and shadows (scenes will save these too)
+- Sun and shadows (scenes will save these too), and tag colours and folders
 - Settings that keep in step across devices by themselves (today you save and load them by hand)
 - Components inside components, a list of the design's components, and locking groups
 - Doors and windows that keep their opening when moved, and walls that join where they meet
 - More Library categories (stairs and railings, office, outdoor) and saving your own items to the Library
 - A field-of-view control
+- DXF splines kept as true curves, and joining small gaps in imported outlines
+- Faster saving of very large designs, and a picture of the design inside each file
 - STEP export (true curves, through OpenCascade)
 - Exporting materials with OBJ
 - Editing with touch (Viewer mode covers looking at models on phones and tablets today)
 - A native Android app (if the web app's saving is not enough on phones and tablets)
 
-Bug reports and suggestions are welcome in [Issues](../../issues).
+Bug reports and suggestions are welcome in [Issues](https://github.com/dobbsbp/VormCraft/issues).
 
 ---
 
@@ -299,7 +333,7 @@ In Indonesia you can also scan this QRIS code with any bank or e-wallet app:
 
 ## Contact and privacy
 
-Questions, problems or ideas: open an [issue](../../issues) or email **info@vormcraft.app**. Your designs stay on your device or in your own Google Drive; see the [Privacy Policy](https://vormcraft.app/privacy/) and [Terms of Use](https://vormcraft.app/terms/).
+Questions, problems or ideas: open an [issue](https://github.com/dobbsbp/VormCraft/issues) or email **info@vormcraft.app**. Your designs stay on your device or in your own Google Drive; see the [Privacy Policy](https://vormcraft.app/privacy/) and [Terms of Use](https://vormcraft.app/terms/).
 
 ## License
 
