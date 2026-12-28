@@ -36,9 +36,26 @@ export function imprintSegments(model: Model, faceId: FaceId, segments: readonly
   const to2 = (p: Vec3) => toPlane2D(plane, p);
 
   const nodes: Node[] = [];
+  const CELL = TOL * 4;
+  const grid = new Map<number, Map<number, number[]>>();
   const nodeAt = (p: Vec2, v?: VertexId): number => {
-    const i = nodes.findIndex((n) => dist2(n.p, p) <= TOL);
-    if (i >= 0) return i;
+    // The first node within TOL, looked up in a grid of cells a few TOL wide.
+    const cx = Math.floor(p[0] / CELL);
+    const cy = Math.floor(p[1] / CELL);
+    let found = Infinity;
+    for (let x = cx - 1; x <= cx + 1; x++) {
+      const column = grid.get(x);
+      if (!column) continue;
+      for (let y = cy - 1; y <= cy + 1; y++) {
+        for (const i of column.get(y) ?? []) if (i < found && dist2(nodes[i].p, p) <= TOL) found = i;
+      }
+    }
+    if (found !== Infinity) return found;
+    let column = grid.get(cx);
+    if (!column) grid.set(cx, (column = new Map()));
+    const cell = column.get(cy);
+    if (cell) cell.push(nodes.length);
+    else column.set(cy, [nodes.length]);
     nodes.push({ p, v });
     return nodes.length - 1;
   };

@@ -1,4 +1,4 @@
-import { pointInPolygon, signedArea, type Vec2 } from '../math/polygon2d';
+import { boxInside, boxOf, pointInPolygon, signedArea, type Box2, type Vec2 } from '../math/polygon2d';
 import type { VertexId } from './Model';
 
 export interface FaceRings {
@@ -66,27 +66,31 @@ export function traceLoops(edges: readonly (readonly [VertexId, VertexId])[], po
  * loop are returned as `orphans`.
  */
 export function assembleFaces(loops: readonly VertexId[][], pos2: (v: VertexId) => Vec2): { faces: FaceRings[]; orphans: VertexId[][] } {
-  const outers: { ring: VertexId[]; poly: Vec2[]; area: number; holes: VertexId[][] }[] = [];
+  const outers: { ring: VertexId[]; poly: Vec2[]; box: Box2; area: number; holes: VertexId[][] }[] = [];
   const holes: VertexId[][] = [];
   for (const ring of loops) {
     if (ring.length < 3) continue;
     const poly = ring.map(pos2);
     const area = signedArea(poly);
-    if (area > 0) outers.push({ ring, poly, area, holes: [] });
+    if (area > 0) outers.push({ ring, poly, box: boxOf(poly), area, holes: [] });
     else if (area < 0) holes.push(ring);
   }
   const orphans: VertexId[][] = [];
   for (const hole of holes) {
     const pts = hole.map(pos2);
+    const box = boxOf(pts);
     let best: (typeof outers)[number] | undefined;
     for (const o of outers) {
-      if (best && o.area >= best.area) continue;
+      if ((best && o.area >= best.area) || !boxInside(box, o.box)) continue;
       let inside = false;
       let outside = false;
       for (const p of pts) {
         const c = pointInPolygon(p, o.poly);
         if (c === 'inside') inside = true;
-        else if (c === 'outside') outside = true;
+        else if (c === 'outside') {
+          outside = true;
+          break;
+        }
       }
       if (inside && !outside) best = o;
     }

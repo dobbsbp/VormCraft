@@ -27,14 +27,42 @@ export function closestOnSegment(p: Vec2, a: Vec2, b: Vec2): { t: number; dist: 
   return { t, dist: dist2(p, [a[0] + d[0] * t, a[1] + d[1] * t]) };
 }
 
+export interface Box2 {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+export function boxOf(poly: readonly Vec2[]): Box2 {
+  const b: Box2 = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const [x, y] of poly) {
+    if (x < b.minX) b.minX = x;
+    if (y < b.minY) b.minY = y;
+    if (x > b.maxX) b.maxX = x;
+    if (y > b.maxY) b.maxY = y;
+  }
+  return b;
+}
+
+/** Whether `inner` lies in `outer` (within a little more than tol). */
+export const boxInside = (inner: Box2, outer: Box2, tol = TOL): boolean =>
+  inner.minX >= outer.minX - tol * 2 && inner.minY >= outer.minY - tol * 2 && inner.maxX <= outer.maxX + tol * 2 && inner.maxY <= outer.maxY + tol * 2;
+
 export type Containment = 'inside' | 'outside' | 'boundary';
 
 export function pointInPolygon(p: Vec2, poly: readonly Vec2[], tol = TOL): Containment {
   let inside = false;
+  const [px, py] = p;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const a = poly[i];
     const b = poly[j];
-    if (closestOnSegment(p, a, b).dist <= tol) return 'boundary';
+    // Only a side whose box (widened by tol) holds p can be within tol of it.
+    if (
+      px >= Math.min(a[0], b[0]) - tol * 2 && px <= Math.max(a[0], b[0]) + tol * 2 &&
+      py >= Math.min(a[1], b[1]) - tol * 2 && py <= Math.max(a[1], b[1]) + tol * 2 &&
+      closestOnSegment(p, a, b).dist <= tol
+    ) return 'boundary';
     if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) {
       inside = !inside;
     }
@@ -59,6 +87,10 @@ export function pointInRegion(p: Vec2, outer: readonly Vec2[], holes: readonly (
  * their end points. Duplicates are removed.
  */
 export function intersectSegments(a0: Vec2, a1: Vec2, b0: Vec2, b1: Vec2, tol = TOL): Vec2[] {
+  // Segments whose boxes are further apart than tol cannot touch.
+  for (const k of [0, 1] as const) {
+    if (Math.max(a0[k], a1[k]) < Math.min(b0[k], b1[k]) - tol * 2 || Math.max(b0[k], b1[k]) < Math.min(a0[k], a1[k]) - tol * 2) return [];
+  }
   const out: Vec2[] = [];
   const push = (p: Vec2) => {
     if (!out.some((q) => dist2(p, q) <= tol)) out.push(p);
