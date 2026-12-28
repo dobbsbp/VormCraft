@@ -30,13 +30,15 @@ export class RectangleTool implements Tool {
   /** Arrow keys: the normal of the plane to draw on. */
   private axisLock: Vec3 | null = null;
   private size: [number, number] = [0, 0];
-  private last: { base: DocumentSnapshot; at: Placement; size: [number, number] } | null = null;
+  private last: { base: DocumentSnapshot; at: Placement; size: [number, number]; keep: boolean } | null = null;
+  /** Shift held at the last mouse event: keep the rectangle on the face it starts on (see `drawPolygon`). */
+  private keep = false;
 
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
     return this.start
-      ? 'Click the opposite corner, or type width,length and press Enter.'
+      ? 'Click the opposite corner, or type width,length and press Enter. Hold Shift to keep it on the face it starts on instead of drawing through other shapes.'
       : 'Click the first corner on a face or on the ground.';
   }
 
@@ -86,6 +88,7 @@ export class RectangleTool implements Tool {
   }
 
   pointerMove(e: ToolEvent): void {
+    this.keep = e.shift;
     if (!this.start || !this.origin) return;
     const s = e.snap;
     if (!this.axisLock && s && GEOMETRY.has(s.kind) && Math.abs(signedDistance(this.start.plane, s.point)) > TOL) {
@@ -106,6 +109,7 @@ export class RectangleTool implements Tool {
   }
 
   pointerDown(e: ToolEvent): void {
+    this.keep = e.shift;
     if (!this.start) {
       this.origin = placementAt(this.ctx.doc.model, e);
       this.start = this.origin && this.axisLock ? this.placementOn(drawingPlane(this.origin.point, this.axisLock)) : this.origin;
@@ -132,13 +136,13 @@ export class RectangleTool implements Tool {
     const size: [number, number] = [dim(0), dim(1)];
     if (Math.abs(size[0]) <= TOL || Math.abs(size[1]) <= TOL) throw new Error('Width and length must be more than zero');
     if (this.start) this.commit(this.start, size);
-    else this.commit(this.last!.at, size, this.last!.base);
+    else this.commit(this.last!.at, size, this.last!.base, this.last!.keep);
   }
 
-  private commit(at: Placement, size: [number, number], base?: DocumentSnapshot): void {
+  private commit(at: Placement, size: [number, number], base?: DocumentSnapshot, keep = this.keep): void {
     this.start = this.origin = null;
-    const before = this.ctx.apply(() => drawRectangle(this.ctx.doc.model, at.plane, at.point, size[0], size[1], at.host), base);
-    this.last = { base: before, at, size };
+    const before = this.ctx.apply(() => drawRectangle(this.ctx.doc.model, at.plane, at.point, size[0], size[1], at.host, !keep), base);
+    this.last = { base: before, at, size, keep };
   }
 
   cancel(): void {

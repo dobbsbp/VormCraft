@@ -17,7 +17,7 @@ VormCraft is a push/pull 3D modeling program for woodworking, architecture sketc
 
 *A spring (Follow Me round a circle, then `5, 30cm` typed for 5 turns climbing 30 cm each), a sphere (an upright circle on the centre of a flat one), and the Scale tool's grips on a box.*
 
-> **Status:** version 1.0 (December 2026). The modeling core is well tested (over 900 automated tests run on every change), and new features keep being added as the program gets used.
+> **Status:** version 1.0.1 (December 2026). The modeling core is well tested (over 950 automated tests run on every change), and new features keep being added as the program gets used.
 
 ## Download
 
@@ -62,6 +62,7 @@ All versions have the same version number and open the same `.vorm` files.
 ### Drawing
 - **Line**, **Rectangle**, **Rotated Rectangle**, **Circle**, **Polygon**, **2-Point Arc**, **3-Point Arc**, **Arc**, **Pie**
 - Draw on any face, or on the ground. New edges split the face they are drawn on automatically.
+- Shapes are drawn through each other: a rectangle, circle or polygon that crosses another shape in the same plane splits it where they cross, so two overlapping rectangles make three faces. Hold **Shift** as you click to keep the new shape on the face it starts on instead (or, started beside a shape, apart from it). A shape running off the top of a solid stays on that top, so the solid is not given a flap.
 - **Rectangle** stands upright when you snap its second corner to a point above or beside the first; the arrow keys fix its plane (→ faces red, ← faces green, ↑ flat).
 - Deleted a face? Draw a line over one of the opening's edges and it closes again.
 - The mouse pointer shows the active tool's icon, with a small triangle at its top-left tip marking the exact click point.
@@ -226,7 +227,7 @@ Standard views (top, front, iso, …), Zoom Window, Previous View, display style
 | K | Back Edges | Shift+S | Search commands |
 | Ctrl+G | Make Group | Esc | Cancel / clear selection / close group |
 | Ctrl+I | Import SketchUp, OBJ, STL or DXF | Ctrl+A | Select everything in the model |
-| Ctrl | Copy (Move, Rotate); new starting face (Push/Pull); keep the cut-away shapes (Subtract) | Ctrl+H / Ctrl+Shift+H / Ctrl+Alt+H | Hide selection (unhide, if only hidden things are selected) / Unhide all / Unhide the last hide |
+| Ctrl | Copy (Move, Rotate); new starting face (Push/Pull); keep the cut-away shapes (Subtract). Shift: keep a Rectangle, Circle or Polygon on the face it starts on | Ctrl+H / Ctrl+Shift+H / Ctrl+Alt+H | Hide selection (unhide, if only hidden things are selected) / Unhide all / Unhide the last hide |
 | Delete | Erase selection | Page Down / Page Up | Next / previous scene |
 | Ctrl+Z / Ctrl+Y | Undo / Redo | Ctrl+N / O / S | New / Open / Save |
 | Ctrl+Shift+S | Save As | Esc | Leave an earlier version (History) |

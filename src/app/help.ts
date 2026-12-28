@@ -55,6 +55,7 @@ const OTHER_KEYS: [string, string][] = [
   ['Ctrl+G', 'Make Group'],
   ['Ctrl+H / Ctrl+Shift+H', 'Hide the selection (or unhide it, if only hidden things are selected) / Unhide all (in the open group, only there)'],
   ['Ctrl+Alt+H', 'Unhide the last hide'],
+  ['Shift (Rectangle, Circle, Polygon)', 'Keep the shape on the face it starts on, instead of drawing it through other shapes'],
   ['Delete', 'Erase the selection'],
   ['Esc', 'Cancel; clear the selection; close a group; leave an earlier version'],
   ['Page Down / Page Up', 'Next / previous scene'],

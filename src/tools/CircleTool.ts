@@ -32,7 +32,9 @@ export class CircleTool implements Tool {
   private radius = 0;
   /** Polygon: angle of the first corner from the plane's u axis (toward the cursor). */
   private angle = 0;
-  private last: { base: DocumentSnapshot; at: Placement; radius: number; segments: number; angle: number } | null = null;
+  private last: { base: DocumentSnapshot; at: Placement; radius: number; segments: number; angle: number; keep: boolean } | null = null;
+  /** Shift held at the last mouse event: keep the shape on the face it starts on (see `drawPolygon`). */
+  private keep = false;
   /** The direction an arrow key made it face (null: it lies on the face clicked, or the ground). */
   private axisLock: Vec3 | null = null;
   /** ↓ set it facing along a line (rather than an axis). */
@@ -53,7 +55,7 @@ export class CircleTool implements Tool {
   hint(): string {
     const example = this.shape === 'circle' ? '32s' : '8s';
     if (this.askingSides) return `Type the number of sides and press Enter (Enter keeps ${this.segments}), or click to set the radius.`;
-    if (this.center) return `Click to set the radius, or type it and press Enter. Type ${example} to change the sides.`;
+    if (this.center) return `Click to set the radius, or type it and press Enter. Type ${example} to change the sides. Hold Shift to keep it on the face it starts on instead of drawing through other shapes.`;
     // A lock stays on for the next shape too, so say so before the centre is clicked.
     const i = AXES.findIndex((a) => a === this.axisLock);
     const locked = this.lineLock
@@ -82,6 +84,7 @@ export class CircleTool implements Tool {
   }
 
   pointerMove(e: ToolEvent): void {
+    this.keep = e.shift;
     if (!this.center) return;
     const p = pointOnPlane(e.snap?.point, e.ray, this.center.plane);
     if (!p) return;
@@ -112,13 +115,13 @@ export class CircleTool implements Tool {
       if (segs < 3 || segs > 999) throw new Error('Sides must be between 3 and 999');
       this.segments = segs;
       this.askingSides = false;
-      if (!this.center && this.last) this.commit(this.last.at, this.last.radius, segs, this.last.angle, this.last.base);
+      if (!this.center && this.last) this.commit(this.last.at, this.last.radius, segs, this.last.angle, this.last.base, this.last.keep);
       return;
     }
     const r = parseLength(text);
     if (r === undefined || r <= TOL) throw new Error(`Type a radius (e.g. 25) or a number of sides (e.g. ${this.shape === 'circle' ? '32s' : '8s'})`);
     if (this.center) this.commit(this.center, r, this.segments, this.angle);
-    else if (this.last) this.commit(this.last.at, r, this.last.segments, this.last.angle, this.last.base);
+    else if (this.last) this.commit(this.last.at, r, this.last.segments, this.last.angle, this.last.base, this.last.keep);
     else throw new Error('Click the centre first, then type the radius');
   }
 
@@ -158,15 +161,15 @@ export class CircleTool implements Tool {
     return { point: at.point, plane: drawingPlane(at.point, this.axisLock), host: onHost ? at.host : undefined };
   }
 
-  private commit(at: Placement, radius: number, segments: number, angle: number, base?: DocumentSnapshot): void {
+  private commit(at: Placement, radius: number, segments: number, angle: number, base?: DocumentSnapshot, keep = this.keep): void {
     this.center = null;
     this.askingSides = false;
     const model = this.ctx.doc.model;
     const before = this.ctx.apply(
-      () => (this.shape === 'circle' ? drawCircle(model, at.plane, at.point, radius, segments, at.host) : drawRegularPolygon(model, at.plane, at.point, radius, segments, angle, at.host)),
+      () => (this.shape === 'circle' ? drawCircle(model, at.plane, at.point, radius, segments, at.host, !keep) : drawRegularPolygon(model, at.plane, at.point, radius, segments, angle, at.host, !keep)),
       base,
     );
-    this.last = { base: before, at, radius, segments, angle };
+    this.last = { base: before, at, radius, segments, angle, keep };
   }
 
   cancel(): void {

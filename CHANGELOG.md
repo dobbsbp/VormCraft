@@ -4,8 +4,11 @@ What changed in each version of VormCraft. The section for a version is also sho
 update prompt, so it is written for people using the app: plain sentences and "- " bullets, no
 bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 
-## Unreleased
+## 1.0.1
 
+Shapes are now drawn through each other, and drawing and importing are faster.
+
+- Rectangles, circles and polygons are now drawn through other shapes in the same plane: where they cross, both are split, so two overlapping rectangles make three faces. Before, a shape started on another one was cut off at its edge, and one started beside it lay over it without crossing it. Hold Shift as you click to keep the old behaviour. A shape running off the top of a solid still stays on the top.
 - Drawing on large faces, importing big meshes and building Library items are faster: drawing many shapes onto one face is about 7 times faster, and importing a 45,000-triangle mesh about 5 times faster.
 
 ## 1.0.0

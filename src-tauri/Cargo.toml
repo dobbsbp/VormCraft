@@ -1,6 +1,6 @@
 [package]
 name = "vormcraft"
-version = "1.0.0"
+version = "1.0.1"
 description = "VormCraft: a free push/pull 3D modeler"
 authors = ["Ben Dobbs"]
 edition = "2024"
