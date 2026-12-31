@@ -6,12 +6,12 @@ import type { InferenceHints, Preview, PreviewColor, Snap, Tool, ToolContext, To
 import { formatLength, parseLength } from './units';
 
 /**
- * Colour of the rubber-band line: the axis it is inferred along, if any. A locked line stays in the
- * lock's colour when it ends on an edge or a guide.
+ * Colour of the rubber-band line: the axis it is inferred along, if any, also when it ends where
+ * that axis crosses an edge or a guide. A locked line stays in the lock's colour.
  */
 export function lineColor(snap: Snap | null): PreviewColor {
   const locked = snap?.locked && snap.kind !== 'perpendicular';
-  if (snap?.kind === 'axis' || (locked && snap.axis !== undefined)) return (['axisX', 'axisY', 'axisZ'] as const)[snap!.axis ?? 0];
+  if (snap?.kind === 'axis' || snap?.axis !== undefined) return (['axisX', 'axisY', 'axisZ'] as const)[snap.axis ?? 0];
   if (snap?.kind === 'parallel' || locked) return 'parallel';
   return 'preview';
 }

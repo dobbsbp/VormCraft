@@ -344,12 +344,77 @@ describe('inference snapping', () => {
   it('a line in the model nearer the cursor than the axis wins over the axis, and the other way round', () => {
     const m = box();
     const hints: InferenceHints = { reference: [-50, 30, 20] }; // the red axis runs across the top at y = 30
-    const onLine = inferAt(m, cam(), [100, 28, 20], { hints });
+    const onLine = inferAt(m, cam(), [100, 24, 20], { hints });
     expect(onLine?.kind).toBe('onEdge');
     expect(onLine!.point[0]).toBeCloseTo(100, 6);
-    const onAxis = inferAt(m, cam(), [98, 30, 20], { hints });
+    const onAxis = inferAt(m, cam(), [92, 30, 20], { hints });
     expect(onAxis?.kind).toBe('axis');
     expect(onAxis!.point[1]).toBeCloseTo(30, 6);
+  });
+
+  it('no lock: near where the axis crosses an edge, the point is on both (issue 7)', () => {
+    const m = box();
+    const hints: InferenceHints = { reference: [30, 0, 20] };
+    for (const nudge of [[0, 0], [5, 3], [-4, -5], [0, 8], [0, -8]] as [number, number][]) {
+      const s = inferAt(m, cam(), [30, 100, 20], { hints, nudge });
+      expect(s).toMatchObject({ kind: 'onEdge', axis: 1, from: [30, 0, 20] });
+      expect(s!.locked).toBeUndefined();
+      expect(s!.edge).toBeDefined();
+      s!.point.forEach((x, i) => expect(x).toBeCloseTo([30, 100, 20][i], 6));
+      expect(lineColor(s)).toBe('axisY');
+    }
+    // Further along the edge it is only on the edge; further back it is only on the axis.
+    const edge = inferAt(m, cam(), [20, 100, 20], { hints });
+    expect(edge?.kind).toBe('onEdge');
+    expect(edge!.axis).toBeUndefined();
+    expect(edge!.point[0]).toBeCloseTo(20, 3);
+    expect(lineColor(edge)).toBe('preview');
+    expect(inferAt(m, cam(), [30, 85, 20], { hints })).toMatchObject({ kind: 'axis', axis: 1 });
+    // Before a line is started there is no axis to cross.
+    expect(inferAt(m, cam(), [30, 100, 20])!.axis).toBeUndefined();
+  });
+
+  it('no lock: corners and midpoints near the crossing win', () => {
+    const m = box();
+    expect(inferAt(m, cam(), [98, 100, 20], { hints: { reference: [98, 0, 20] } })).toMatchObject({ kind: 'endpoint', point: [100, 100, 20] });
+    expect(inferAt(m, cam(), [49, 100, 20], { hints: { reference: [49, 0, 20] } })).toMatchObject({ kind: 'midpoint', point: [50, 100, 20] });
+  });
+
+  it('no lock: crosses guides and edges of other groups too', () => {
+    const guides = new Guides();
+    guides.addLine([0, 0, 20], [1, 1, 0]);
+    const s = inferAt(box(), cam(), [60, 60, 20], { hints: { reference: [60, 0, 20] }, guides, nudge: [3, -2] });
+    expect(s).toMatchObject({ kind: 'onGuide', axis: 1, from: [60, 0, 20] });
+    s!.point.forEach((x, i) => expect(x).toBeCloseTo([60, 60, 20][i], 6));
+
+    const proj = cameraProjector(cam(), VIEWPORT);
+    const cursor = proj.toScreen([30, 100, 20])!;
+    const other = infer({ model: new Model(), others: [box()], guides: new Guides(), projector: proj, cursor, ray: screenRay(cam(), cursor, VIEWPORT), faceHit: null, hints: { reference: [30, 0, 20] } });
+    expect(other).toMatchObject({ kind: 'onEdge', axis: 1 });
+    expect(other!.edge).toBeUndefined();
+  });
+
+  it('no lock: a crossing hidden behind a face, or off the plane being drawn on, is not offered', () => {
+    const m = box();
+    // The far bottom edge is behind the box from this camera.
+    expect(inferAt(m, cam(), [30, 100, 0], { hints: { reference: [30, -50, 0] } })!.point[2]).toBeGreaterThan(1);
+    // The green axis at z = 20 meets the top's back edge, but the drawing plane is the ground.
+    const s = inferAt(m, cam(), [30, 100, 20], { hints: { reference: [30, 0, 20], plane: GROUND_PLANE } });
+    expect(s!.axis === undefined || s!.kind === 'axis').toBe(true);
+    expect(s!.point[2]).toBeCloseTo(0, 6);
+  });
+
+  it('Line, no lock, ends exactly on the edge the axis reaches and splits the face there', () => {
+    const h = harness();
+    pushPull(h.doc.model, drawRectangle(h.doc.model, GROUND_PLANE, [0, 0, 0], 100, 100).inner!, 20);
+    const faces = h.doc.model.faces.size;
+    use(h.controller, 'line');
+    h.controller.tool.pointerDown(ev(h.doc, [30, 0, 20], { kind: 'onEdge' }));
+    const s = inferAt(h.doc.model, cam(), [30, 100, 20], { hints: h.controller.tool.inference?.(), nudge: [4, 5] });
+    h.controller.tool.pointerMove(ev(h.doc, s!.point, { snap: s }));
+    h.controller.tool.pointerDown(ev(h.doc, s!.point, { snap: s }));
+    expect(h.doc.model.faces.size).toBe(faces + 1);
+    expect(h.doc.model.findVertex([30, 100, 20])).toBeDefined();
   });
 });
 

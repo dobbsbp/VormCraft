@@ -83,7 +83,8 @@ interface Candidate {
 /**
  * Inference snapping: find the most meaningful point under the cursor. Point-like snaps
  * (endpoints, midpoints, face centres for Move/Rotate/Scale, guide intersections and points) beat
- * lines (the axis, an edge or a guide, whichever is nearest the cursor), which beat lying on a face; the ground plane is the fallback. Geometry
+ * where the axis through the start crosses an edge or a guide, which beats lines (the axis, an edge
+ * or a guide, whichever is nearest the cursor), which beat lying on a face; the ground plane is the fallback. Geometry
  * hidden behind the face under the cursor is ignored. With a plane hint, the result is kept on
  * that plane (point snaps are projected onto it).
  */
@@ -121,6 +122,24 @@ export function infer(input: InferenceInput): Snap | null {
     if (d <= lockTol && (!crossing || d < crossing.px)) crossing = { snap: { ...snap, axis: lock.axis, from: ref, locked: true }, px: d };
   };
 
+  // With no lock, where the red, green or blue axis through the start crosses an edge or a guide: a
+  // point like any other, so a line drawn along an axis can end exactly on the edge it reaches.
+  // With a plane hint, only crossings on that plane (projected onto it, others would be on neither).
+  const free = ref && !lock && !input.hints?.lockPlane ? ref : null;
+  const hintPlane = input.hints?.plane;
+  let axisCrossing: Candidate | null = null;
+  const offerAxisCrossings = (kind: SnapKind, p: Vec3, dir: Vec3, holds: (x: Vec3) => boolean, ids: Partial<Snap>) => {
+    if (!free) return;
+    for (const axis of [0, 1, 2] as const) {
+      const x = intersectLines(free, AXES[axis], p, dir);
+      if (!x || !holds(x) || distance(x, free) <= TOL) continue;
+      if (hintPlane && Math.abs(signedDistance(hintPlane, x)) > TOL) continue;
+      const d = px(x);
+      if (d > pointTol || (axisCrossing && d >= axisCrossing.px) || !visible(x)) continue;
+      axisCrossing = { snap: { ...ids, kind, point: x, axis, from: free }, px: d };
+    }
+  };
+
   const reach = Math.max(pointTol, lineTol);
   for (const m of [model, ...(input.others ?? [])]) {
     const own = m === model;
@@ -152,6 +171,7 @@ export function infer(input: InferenceInput): Snap | null {
           offerCrossing({ kind, point: x, ...(own ? { edge: e } : {}) });
         }
       }
+      offerAxisCrossings('onEdge', a, sub(b, a), (x) => onSegment(x, a, b), own ? { edge: e } : {});
     }
   }
 
@@ -165,6 +185,7 @@ export function infer(input: InferenceInput): Snap | null {
         const x = intersectLines(ref, lock.dir, g.point, g.dir);
         if (x) offerCrossing({ kind: 'onGuide', point: x, guide: g.id });
       }
+      offerAxisCrossings('onGuide', g.point, g.dir, () => true, { guide: g.id });
       for (let j = i + 1; j < lines.length; j++) {
         const x = intersectLines(g.point, g.dir, lines[j].point, lines[j].dir);
         if (x) offer({ kind: 'guideIntersection', point: x, guide: g.id }, pointTol);
@@ -209,6 +230,10 @@ export function infer(input: InferenceInput): Snap | null {
   if (lock && ref) return lockedSnap(found, ray, ref, lock, crossing);
   const lockPlane = input.hints?.lockPlane;
   if (lockPlane && ref) return perpendicularSnap(found, ray, ref, lockPlane.normal);
+
+  // A crossing says more than either line it is on, but corners, midpoints and other points win.
+  const both = axisCrossing as Candidate | null;
+  if (both && !POINT_KINDS.some((k) => found.has(k))) return both.snap;
 
   // Lines compete by distance: the axis, a line in the model or a guide nearest the cursor wins (a
   // model line by a pixel), so pointing at an existing line while drawing lands on it rather than

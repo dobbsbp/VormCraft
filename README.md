@@ -17,7 +17,7 @@ VormCraft is a push/pull 3D modeling program for woodworking, architecture sketc
 
 *A spring (Follow Me round a circle, then `5, 30cm` typed for 5 turns climbing 30 cm each), a sphere (an upright circle on the centre of a flat one), and the Scale tool's grips on a box.*
 
-> **Status:** version 1.0.1 (December 2026). The modeling core is well tested (over 950 automated tests run on every change), and new features keep being added as the program gets used.
+> **Status:** version 1.0.2 (December 2026). The modeling core is well tested (over 950 automated tests run on every change), and new features keep being added as the program gets used.
 
 ## Download
 
@@ -150,6 +150,7 @@ Right-click anything to select it and get a menu for it:
 
 ### Inference snapping
 - Snaps to endpoints, midpoints, edges, faces, guide intersections and the red, green and blue axes, with a visual cue for each. Groups' corners and edges snap too.
+- Snaps to an axis and an edge (or a guide) together: a line drawn along an axis ends exactly on the edge it reaches.
 - Arrow keys lock to an axis (→ red, ← green, ↑ blue, ↓ parallel or perpendicular to the last edge). A locked line still stops on the edges and guides it crosses. With the arc tools they choose the plane the arc is drawn on instead (↑ flat, → and ← upright, facing red or green).
 
 ### Autosave and history

@@ -31,7 +31,10 @@ export interface Snap {
   face?: FaceId;
   edge?: HalfEdgeId;
   guide?: GuideId;
-  /** For axis inference: 0 = red (X), 1 = green (Y), 2 = blue (Z), and the point it runs from. */
+  /**
+   * For axis inference: 0 = red (X), 1 = green (Y), 2 = blue (Z), and the point it runs from. Also
+   * set on `onEdge` and `onGuide` where that axis crosses the edge or guide: the point is on both.
+   */
   axis?: 0 | 1 | 2;
   from?: Vec3;
   /** Set when the point is held on a line by an arrow-key lock. */

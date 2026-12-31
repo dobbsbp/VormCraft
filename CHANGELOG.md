@@ -4,6 +4,10 @@ What changed in each version of VormCraft. The section for a version is also sho
 update prompt, so it is written for people using the app: plain sentences and "- " bullets, no
 bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 
+## 1.0.2
+
+- Snapping: drawing along the red, green or blue axis now stops exactly where the axis meets an edge or a guide, without pressing an arrow key. The label names both, such as "On Edge, Red Axis". Corners and midpoints nearby still come first.
+
 ## 1.0.1
 
 Shapes are now drawn through each other, and drawing and importing are faster.

@@ -914,8 +914,8 @@ export class Viewer implements SceneView {
     }
 
     const previewLines: PreviewLines[] = [...(preview.lines ?? [])];
-    // (A locked line that ends on an edge or a guide is still drawn as the lock.)
-    if ((snap?.kind === 'axis' || snap?.kind === 'parallel' || snap?.kind === 'perpendicular' || snap?.locked) && snap.from) {
+    // (A line along an axis, or a locked one, that ends on an edge or a guide is still drawn as such.)
+    if ((snap?.axis !== undefined || snap?.kind === 'parallel' || snap?.kind === 'perpendicular' || snap?.locked) && snap.from) {
       const color = snap.axis !== undefined ? (['axisX', 'axisY', 'axisZ'] as const)[snap.axis] : 'parallel';
       // A locked direction is drawn solid and thicker than a passing inference.
       previewLines.push({ points: [snap.from, snap.point], color, dashed: !snap.locked, width: snap.locked ? 3 : 2 });
@@ -1008,8 +1008,11 @@ export class Viewer implements SceneView {
       const s = proj.toScreen(snap.point);
       if (s) {
         parts.push(marker(snap, s));
-        const label = snap.kind === 'axis' ? ['On Red Axis', 'On Green Axis', 'On Blue Axis'][snap.axis ?? 0] : SNAP_LABELS[snap.kind];
-        const text = snap.locked && label ? `${label} (locked)` : label;
+        const axis = ['Red Axis', 'Green Axis', 'Blue Axis'][snap.axis ?? 0];
+        const label = snap.kind === 'axis' ? `On ${axis}` : SNAP_LABELS[snap.kind];
+        // On an edge or a guide where the axis crosses it: both are named.
+        const both = snap.axis !== undefined && snap.kind !== 'axis' && label ? `${label}, ${axis}` : label;
+        const text = snap.locked && label ? `${label} (locked)` : both;
         if (text) parts.push(`<text x="${s[0] + 12}" y="${s[1] + 22}" class="snap-label">${text}</text>`);
       }
     }
