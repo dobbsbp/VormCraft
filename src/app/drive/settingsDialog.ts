@@ -1,6 +1,7 @@
 import type { SavedDevice } from '../preferences';
+import { locale, tr } from '../../i18n';
 
-const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const when = (t: number) => new Date(t).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 
 export type SettingsChoice = { load: string } | { delete: string } | null;
 
@@ -14,10 +15,10 @@ export function showLoadSettingsDialog(devices: Record<string, SavedDevice>, thi
   dlg.className = 'modal drive-open';
   dlg.innerHTML = `
     <form method="dialog">
-      <h2>Load settings from Google Drive</h2>
-      <p class="note">Loading uses those settings on this device: sky and ground, tools, units for new designs, autosave and the rest. Things that belong to this device (its backup folder, window positions) stay as they are.</p>
+      <h2>${tr('Load settings from Google Drive')}</h2>
+      <p class="note">${tr('Loading uses those settings on this device: sky and ground, tools, units for new designs, autosave and the rest. Things that belong to this device (its backup folder, window positions) stay as they are.')}</p>
       <ul class="drive-files"></ul>
-      <div class="buttons"><button type="button" value="cancel">Cancel</button></div>
+      <div class="buttons"><button type="button" value="cancel">${tr('Cancel')}</button></div>
     </form>`;
   const list = dlg.querySelector('ul')!;
   let resolve!: (c: SettingsChoice) => void;
@@ -31,16 +32,16 @@ export function showLoadSettingsDialog(devices: Record<string, SavedDevice>, thi
   if (!ids.length) {
     const li = document.createElement('li');
     li.className = 'empty';
-    li.textContent = 'No settings saved yet. Use “Save This Device’s Settings” on a device first.';
+    li.textContent = tr('No settings saved yet. Use “Save This Device’s Settings” on a device first.');
     list.append(li);
   }
   for (const id of ids) {
     const d = devices[id];
     const li = document.createElement('li');
-    const name = Object.assign(document.createElement('span'), { className: 'name', textContent: id === thisDevice ? `${d.name} (this device)` : d.name });
-    const meta = Object.assign(document.createElement('span'), { className: 'meta', textContent: `Saved ${when(d.saved)}${d.app ? ` · VormCraft ${d.app}` : ''}` });
-    const load = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Load', className: 'primary' });
-    const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Delete', title: 'Delete these saved settings from Google Drive' });
+    const name = Object.assign(document.createElement('span'), { className: 'name', textContent: id === thisDevice ? tr('{name} (this device)', { name: d.name }) : d.name });
+    const meta = Object.assign(document.createElement('span'), { className: 'meta', textContent: tr('Saved {saved}{extra}', { saved: when(d.saved), extra: d.app ? ` · VormCraft ${d.app}` : '' }) });
+    const load = Object.assign(document.createElement('button'), { type: 'button', textContent: tr('Load'), className: 'primary' });
+    const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: tr('Delete'), title: tr('Delete these saved settings from Google Drive') });
     load.addEventListener('click', () => finish({ load: id }));
     remove.addEventListener('click', () => finish({ delete: id }));
     const actions = Object.assign(document.createElement('span'), { className: 'actions' });

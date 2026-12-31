@@ -6,6 +6,7 @@ import type { DocumentSnapshot } from '../doc/Document';
 import { closestRayLine } from './geom';
 import type { Preview, PreviewLines, Tool, ToolContext, ToolEvent } from './types';
 import { formatLength, parseLength } from './units';
+import { tr } from '../i18n';
 
 /** Cosine of the angle (5°) within which the view counts as looking straight along the push. */
 const HEAD_ON = Math.cos((5 * Math.PI) / 180);
@@ -20,7 +21,7 @@ const HEAD_ON = Math.cos((5 * Math.PI) / 180);
  */
 export class PushPullTool implements Tool {
   readonly id = 'pushpull';
-  readonly name = 'Push/Pull';
+  readonly name = tr('Push/Pull');
   readonly dragIsClick = true;
   private hover: FaceId | null = null;
   private copy = false;
@@ -30,10 +31,10 @@ export class PushPullTool implements Tool {
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    const mode = this.copy ? 'New starting face (Ctrl to switch off). ' : '';
+    const mode = this.copy ? tr('New starting face (Ctrl to switch off). ') : '';
     return this.active
-      ? `${mode}Move to set the distance and click, or type it and press Enter (negative pushes in).`
-      : `${mode}Click a face to push or pull it. Double-click a face to repeat the last distance. Press Ctrl to keep an edge where the face was.`;
+      ? tr('{mode}Move to set the distance and click, or type it and press Enter (negative pushes in).', { mode })
+      : tr('{mode}Click a face to push or pull it. Double-click a face to repeat the last distance. Press Ctrl to keep an edge where the face was.', { mode });
   }
 
   toggleCopy(): boolean {
@@ -46,7 +47,7 @@ export class PushPullTool implements Tool {
   }
 
   vcbLabel(): string {
-    return 'Distance';
+    return tr('Distance');
   }
 
   vcbValue(): string {
@@ -106,10 +107,10 @@ export class PushPullTool implements Tool {
 
   typed(text: string): void {
     const d = parseLength(text);
-    if (d === undefined || Math.abs(d) <= TOL) throw new Error('Type a distance (e.g. 20, or -20 to push in)');
+    if (d === undefined || Math.abs(d) <= TOL) throw new Error(tr('Type a distance (e.g. 20, or -20 to push in)'));
     if (this.active) this.commit(this.active.face, d);
     else if (this.last) this.commit(this.last.face, d, this.last.base, this.last.copy);
-    else throw new Error('Click a face first, then type the distance');
+    else throw new Error(tr('Click a face first, then type the distance'));
   }
 
   private commit(face: FaceId, distance: number, base?: DocumentSnapshot, copy = this.copy): void {

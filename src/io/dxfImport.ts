@@ -5,6 +5,7 @@ import { add, dot, scale, sub, type Vec3 } from '../core/math/vec3';
 import { Model } from '../core/model/Model';
 import type { DxfDimension, DxfDrawing } from './dxfFile';
 import { UNIT_MM, type ImportUnit } from './meshFiles';
+import { tr } from '../i18n';
 
 /** How to bring a DXF drawing in (asked by the import dialog). */
 export interface DxfChoice {
@@ -152,7 +153,7 @@ export function convertDxf(d: DxfDrawing, choice: DxfChoice, name: string): DxfI
     if (polys.length) {
       const m = importMesh(polys, { smoothAngle: 20 });
       faces += m.model.faces.size;
-      if (m.model.faces.size) root.children.push({ name: `${layer} (surfaces)`, ...layerTag(layer), model: m.model, children: [] });
+      if (m.model.faces.size) root.children.push({ name: tr('{layer} (surfaces)', { layer }), ...layerTag(layer), model: m.model, children: [] });
     }
   });
   const labels: DrawingLabel[] = [];

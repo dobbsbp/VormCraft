@@ -14,6 +14,7 @@ import { edgeChain } from './offsetEdges';
 import { reverseFaces } from './orient';
 import { applyAffine, rotation } from './transform';
 import { retagCurves, type CurveCandidate } from './pushPull';
+import { tr } from '../../i18n';
 
 /** How far a cutting sweep reaches past its ends, to avoid exactly coplanar booleans. */
 const OVERSHOOT = 0.01;
@@ -62,7 +63,7 @@ interface Sweep {
 /** A point carried along direction d until it meets the plane. */
 function along(p: Vec3, d: Vec3, plane: Plane): Vec3 {
   const den = dot(d, plane.normal);
-  if (Math.abs(den) < 1e-9) throw new Error('The path turns too sharply for this profile');
+  if (Math.abs(den) < 1e-9) throw new Error(tr('The path turns too sharply for this profile'));
   return add(p, scale(d, dot(sub(plane.origin, p), plane.normal) / den));
 }
 
@@ -85,11 +86,11 @@ function computeSweep(model: Model, rings: Vec3[][], n: Vec3, path: VertexId[], 
   // Across the path, not along it: a profile turned more than about 75° from facing along the path
   // would sweep into a paper-thin shape.
   if (Math.abs(dot(n, dirs[0])) < 0.25) {
-    throw new Error('The profile lies along the path instead of across it. Draw it standing across the start of the path, facing along it (press → or ← while drawing to stand it upright), then try again.');
+    throw new Error(tr('The profile lies along the path instead of across it. Draw it standing across the start of the path, facing along it (press → or ← while drawing to stand it upright), then try again.'));
   }
   const miter = (j: number): Plane => {
     const m = add(dirs[(j - 1 + segs) % segs], dirs[j]);
-    if (length(m) < 1e-9) throw new Error('The path doubles back on itself');
+    if (length(m) < 1e-9) throw new Error(tr('The path doubles back on itself'));
     return makePlane(pts[j], normalize(m));
   };
   const carry = (stage: Vec3[][], d: Vec3, plane: Plane) => stage.map((r) => r.map((p) => along(p, d, plane)));
@@ -115,7 +116,7 @@ function computeSweep(model: Model, rings: Vec3[][], n: Vec3, path: VertexId[], 
     const d = dirs[a % segs];
     if (stages[a].some((r, i) => r.some((p, k) => dot(sub(stages[b][i][k], p), d) < -TOL))) {
       throw new Error(
-        'The profile is bigger than the bend of the path, so the sweep would fold over itself. Did you pick them the wrong way round? Select the path first (e.g. the big circle), then click the profile (e.g. a small circle standing upright on its edge).',
+        tr('The profile is bigger than the bend of the path, so the sweep would fold over itself. Did you pick them the wrong way round? Select the path first (e.g. the big circle), then click the profile (e.g. a small circle standing upright on its edge).'),
       );
     }
   }
@@ -272,7 +273,7 @@ export function followMe(model: Model, profile: FaceId, pathEdges: Iterable<Half
   const chain = edgeChain(model, path);
   // A closed path may run along one of the profile's edges (a fillet at the corner of a box's top);
   // otherwise the path must not use the profile's edges.
-  if (path.some((e) => own.has(e)) && (!chain.closed || path.every((e) => own.has(e)))) throw new Error("The path can't include the profile's own edges");
+  if (path.some((e) => own.has(e)) && (!chain.closed || path.every((e) => own.has(e)))) throw new Error(tr('The path can\'t include the profile\'s own edges'));
   const rings = model.faceVertexLoops(profile);
   const n = model.face(profile).normal;
   const ringPos = rings.map((r) => r.map((v) => model.pos(v)));
@@ -308,7 +309,7 @@ export function followMe(model: Model, profile: FaceId, pathEdges: Iterable<Half
     // Part of an open surface (sharing edges with it; touching it at a point does not count): the walls take over the profile's edges (no base), as in push/pull.
     const sweep = computeSweep(model, ringPos, facing ? n : scale(n, -1), verts, chain.closed);
     if (chain.closed && sweep.stages[0].some((r, i) => r.some((p, k) => distance(p, ringPos[i][k]) > TOL))) {
-      throw new Error('To sweep a profile out of a surface along a closed path, draw the profile across a corner of the path');
+      throw new Error(tr('To sweep a profile out of a surface along a closed path, draw the profile across a corner of the path'));
     }
     const curves = ringCurves(model, rings);
     model.removeFace(profile);
@@ -420,10 +421,10 @@ export function roundPathAxis(model: Model, pathEdges: Iterable<HalfEdgeId>): { 
 export function followMeSpiral(model: Model, profile: FaceId, pathEdges: Iterable<HalfEdgeId>, opts: SpiralOptions): FollowMeResult {
   const { turns, rise } = opts;
   const grow = opts.grow ?? 0;
-  if (!(turns > 0) || turns > 200) throw new Error('Type a number of turns between 0 and 200');
+  if (!(turns > 0) || turns > 200) throw new Error(tr('Type a number of turns between 0 and 200'));
   const axis = roundPathAxis(model, pathEdges);
-  if (!axis) throw new Error('A spiral goes round a circle: select a circle as the path (or its edge)');
-  if (model.adjacentFaces(profile).size > 0) throw new Error('A spiral needs a profile standing on its own, not part of another shape');
+  if (!axis) throw new Error(tr('A spiral goes round a circle: select a circle as the path (or its edge)'));
+  if (model.adjacentFaces(profile).size > 0) throw new Error(tr('A spiral needs a profile standing on its own, not part of another shape'));
   const perTurn = Math.max(8, Math.round(axis.segments));
 
   const rings = model.faceVertexLoops(profile);
@@ -436,12 +437,12 @@ export function followMeSpiral(model: Model, profile: FaceId, pathEdges: Iterabl
   const centroid = scale(flat.reduce((a, p) => add(a, p), [0, 0, 0] as Vec3), 1 / flat.length);
   const out = radial(centroid);
   const dists = flat.map((p) => length(radial(p)));
-  if (Math.min(...dists) <= TOL || length(out) <= TOL) throw new Error('For a spiral, draw the profile beside the centre line of the circle, not on it (as for a ring)');
+  if (Math.min(...dists) <= TOL || length(out) <= TOL) throw new Error(tr('For a spiral, draw the profile beside the centre line of the circle, not on it (as for a ring)'));
   // Turn the way the profile faces; a profile lying along the circle cannot be swept round it.
   const tangent = normalize(cross(axis.dir, out));
   const facing = dot(n, tangent);
   if (Math.abs(facing) < 0.25) {
-    throw new Error('The profile lies along the path instead of across it. Draw it standing across the circle, facing along it (press → or ← while drawing to stand it upright), then try again.');
+    throw new Error(tr('The profile lies along the path instead of across it. Draw it standing across the circle, facing along it (press → or ← while drawing to stand it upright), then try again.'));
   }
   const sense = Math.sign(facing);
 
@@ -450,9 +451,9 @@ export function followMeSpiral(model: Model, profile: FaceId, pathEdges: Iterabl
   const height = Math.max(...along) - Math.min(...along);
   const width = Math.max(...dists) - Math.min(...dists);
   if (turns > 1 + 1e-9 && Math.abs(rise) < height - TOL && Math.abs(grow) < width - TOL) {
-    throw new Error(`The coils would run into each other. Make each turn climb at least ${round(height)} mm${width > TOL ? `, or widen at least ${round(width)} mm` : ''}.`);
+    throw new Error(tr('The coils would run into each other. Make each turn climb at least {height} mm{extra}.', { height: round(height), extra: width > TOL ? tr(', or widen at least {width} mm', { width: round(width) }) : '' }));
   }
-  if (Math.min(...dists) + Math.min(0, grow) * turns <= TOL) throw new Error('The spiral would reach the centre line: make it narrow less, or take fewer turns');
+  if (Math.min(...dists) + Math.min(0, grow) * turns <= TOL) throw new Error(tr('The spiral would reach the centre line: make it narrow less, or take fewer turns'));
 
   const steps = Math.max(1, Math.ceil(turns * perTurn - 1e-9));
   const outward = normalize(out);
@@ -566,7 +567,7 @@ function halfOnSide(rings: Vec3[][], curves: (CircleSpec | null)[][], n: Vec3, a
         out.push(ring);
         outCurves.push(curves[r]);
       } else if (kept.some(Boolean)) {
-        throw new Error('The hole in the profile crosses the centre line of the path. Draw the profile on one side of it, then try again.');
+        throw new Error(tr('The hole in the profile crosses the centre line of the path. Draw the profile on one side of it, then try again.'));
       }
       return;
     }

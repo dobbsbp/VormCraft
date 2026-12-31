@@ -6,6 +6,7 @@ import { transformModel } from '../core/ops/group';
 import { applyToTargets } from './targets';
 import type { InferenceHints, Preview, SnapKind, Tool, ToolContext, ToolEvent } from './types';
 import { formatLength, parseLength } from './units';
+import { tr } from '../i18n';
 
 type Measure =
   /** From an edge or guide line: makes a parallel guide line through the cursor. */
@@ -33,7 +34,7 @@ type Last =
  */
 export class TapeMeasureTool implements Tool {
   readonly id = 'tape';
-  readonly name = 'Tape Measure';
+  readonly name = tr('Tape Measure');
   readonly dragIsClick = true;
   private m: Measure | null = null;
   private last: Last | null = null;
@@ -42,16 +43,16 @@ export class TapeMeasureTool implements Tool {
 
   hint(): string {
     if (!this.m && this.last && this.last.kind !== 'guide') {
-      return `Length ${formatLength(this.last.kind === 'measured' ? this.last.length : this.last.length * this.last.factor)}. Type the length it should be to resize the whole model, or click to measure again.`;
+      return tr('Length {formatLength}. Type the length it should be to resize the whole model, or click to measure again.', { formatLength: formatLength(this.last.kind === 'measured' ? this.last.length : this.last.length * this.last.factor) });
     }
-    if (!this.m) return 'Click an edge to start a parallel guide, or a point to start a guide point (or measure to another point).';
+    if (!this.m) return tr('Click an edge to start a parallel guide, or a point to start a guide point (or measure to another point).');
     return this.m.mode === 'line'
-      ? 'Move to the side and click to place the guide line, or type the distance and press Enter.'
-      : 'Move and click to place a guide point, or type the distance and press Enter.';
+      ? tr('Move to the side and click to place the guide line, or type the distance and press Enter.')
+      : tr('Move and click to place a guide point, or type the distance and press Enter.');
   }
 
   vcbLabel(): string {
-    return 'Length';
+    return tr('Length');
   }
 
   vcbValue(): string {
@@ -99,21 +100,21 @@ export class TapeMeasureTool implements Tool {
 
   typed(text: string): void {
     const d = parseLength(text);
-    if (d === undefined || Math.abs(d) <= TOL) throw new Error('Type a distance (e.g. 50)');
+    if (d === undefined || Math.abs(d) <= TOL) throw new Error(tr('Type a distance (e.g. 50)'));
     const last = this.last;
     if (!this.m && last && last.kind !== 'guide') {
-      if (d <= TOL) throw new Error('Type the length it should be (more than zero)');
+      if (d <= TOL) throw new Error(tr('Type the length it should be (more than zero)'));
       const measuredLength = last.length;
       const factor = d / measuredLength;
       const { from, to } = last;
-      this.ctx.confirm(`Resize the whole model by ${formatFactor(factor)} so this length becomes ${formatLength(d)}?`, () => {
-        const before = this.ctx.apply(() => rescaleDocument(this.ctx.doc, factor), last.kind === 'resized' ? last.base : undefined, 'Resize model');
+      this.ctx.confirm(tr('Resize the whole model by {formatFactor} so this length becomes {formatLength}?', { formatFactor: formatFactor(factor), formatLength: formatLength(d) }), () => {
+        const before = this.ctx.apply(() => rescaleDocument(this.ctx.doc, factor), last.kind === 'resized' ? last.base : undefined, tr('Resize model'));
         this.last = { kind: 'resized', base: before, length: measuredLength, from, to, factor };
       });
       return;
     }
     const m = this.m ?? (last?.kind === 'guide' ? last.m : null);
-    if (!m?.to || measured(m) <= TOL) throw new Error('Move the mouse to show the direction first');
+    if (!m?.to || measured(m) <= TOL) throw new Error(tr('Move the mouse to show the direction first'));
     const resized = withLength(m, d);
     if (this.m) this.commit(resized);
     else this.commit(resized, (last as Extract<Last, { kind: 'guide' }>).base);
@@ -177,7 +178,7 @@ function withLength(m: Measure, d: number): Measure {
 
 /** Scale everything (geometry, guides, labels, section planes) about the origin by `factor`. */
 export function rescaleDocument(doc: Document, factor: number): void {
-  if (!(factor > 0)) throw new Error('The new length must be more than zero');
+  if (!(factor > 0)) throw new Error(tr('The new length must be more than zero'));
   const a = scaling([0, 0, 0], [factor, factor, factor]);
   // Every group too, wherever editing is: the whole model changes size.
   for (const m of doc.allModels()) if (m !== doc.model) transformModel(m, a);

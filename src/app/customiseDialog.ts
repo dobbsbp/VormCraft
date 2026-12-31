@@ -2,6 +2,7 @@ import { modelBounds } from '../core/ops/group';
 import type { LibraryItem, LibraryParam, LibraryPart } from '../library';
 import { activeUnits, formatLength, formatLengths, parseLength } from '../tools/units';
 import { renderThumbnail } from '../view/thumbnails';
+import { tr, trName } from '../i18n';
 
 type LibraryModule = typeof import('../library');
 
@@ -39,10 +40,10 @@ function readField(p: LibraryParam, input: HTMLInputElement | HTMLSelectElement)
   const text = input.value.trim();
   const v = p.kind === 'length' ? parseLength(text) : Number(text.replace(/°|deg/gi, '').trim());
   const show = (x: number) => (p.kind === 'length' ? formatLength(x) : p.kind === 'angle' ? `${x}°` : String(x));
-  const range = p.min !== undefined && p.max !== undefined ? ` between ${show(p.min)} and ${show(p.max)}` : '';
-  if (v === undefined || !Number.isFinite(v) || text === '') return `${p.name}: type a ${p.kind === 'length' ? 'length' : 'number'}${range}`;
-  if (p.kind === 'count' && !Number.isInteger(v)) return `${p.name}: type a whole number${range}`;
-  if ((p.min !== undefined && v < p.min - 1e-9) || (p.max !== undefined && v > p.max + 1e-9)) return `${p.name} must be${range}`;
+  const range = p.min !== undefined && p.max !== undefined ? tr(' between {min} and {max}', { min: show(p.min), max: show(p.max) }) : '';
+  if (v === undefined || !Number.isFinite(v) || text === '') return p.kind === 'length' ? tr('{name}: type a length{range}', { name: trName(p.name), range }) : tr('{name}: type a number{range}', { name: trName(p.name), range });
+  if (p.kind === 'count' && !Number.isInteger(v)) return tr('{name}: type a whole number{range}', { name: trName(p.name), range });
+  if ((p.min !== undefined && v < p.min - 1e-9) || (p.max !== undefined && v > p.max + 1e-9)) return tr('{name} must be{range}', { name: trName(p.name), range });
   return v;
 }
 
@@ -60,9 +61,9 @@ export function showCustomiseDialog(lib: LibraryModule, item: LibraryItem, varia
   const sizeLine = el('p', { className: 'note customise-size' });
   const error = el('p', { className: 'note error' });
   error.hidden = true;
-  const place = el('button', { type: 'submit', className: 'primary' }, 'Place');
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const reset = el('button', { type: 'button', title: 'Put every setting back to how this size starts' }, 'Reset');
+  const place = el('button', { type: 'submit', className: 'primary' }, tr('Place'));
+  const cancel = el('button', { type: 'button' }, tr('Cancel'));
+  const reset = el('button', { type: 'button', title: tr('Put every setting back to how this size starts') }, tr('Reset'));
 
   const inputs = new Map<string, HTMLInputElement | HTMLSelectElement>();
   const rows = new Map<string, HTMLElement>();
@@ -81,31 +82,31 @@ export function showCustomiseDialog(lib: LibraryModule, item: LibraryItem, varia
   const fields = el('div', { className: 'customise-fields' });
   for (const p of params) {
     let input: HTMLInputElement | HTMLSelectElement;
-    if (p.kind === 'choice') input = el('select', {}, ...(p.choices ?? []).map((c, i) => el('option', { value: String(i) }, c)));
+    if (p.kind === 'choice') input = el('select', {}, ...(p.choices ?? []).map((c, i) => el('option', { value: String(i) }, trName(c))));
     else if (p.kind === 'toggle') input = el('input', { type: 'checkbox' });
     else input = el('input', { type: 'text', size: 9, spellcheck: false });
     input.name = p.id;
     inputs.set(p.id, input);
     const row =
       p.kind === 'toggle'
-        ? el('label', { className: 'customise-row toggle' }, input, el('span', {}, p.name))
-        : el('label', { className: 'customise-row' }, el('span', {}, p.name), input);
+        ? el('label', { className: 'customise-row toggle' }, input, el('span', {}, trName(p.name)))
+        : el('label', { className: 'customise-row' }, el('span', {}, trName(p.name)), input);
     const wrap = el('div', { className: 'customise-field' }, row);
-    if (p.note) wrap.append(el('span', { className: 'note' }, p.note));
+    if (p.note) wrap.append(el('span', { className: 'note' }, trName(p.note)));
     rows.set(p.id, wrap);
     fields.append(wrap);
   }
 
-  const head: Node[] = [el('h2', {}, `Customise: ${item.name}`)];
+  const head: Node[] = [el('h2', {}, tr('Customise: {name}', { name: trName(item.name) }))];
   if (item.variants?.length) {
-    const sizes = el('select', { ariaLabel: 'Start from a size' }, ...item.variants.map((v) => el('option', { value: v.id }, v.name)));
+    const sizes = el('select', { ariaLabel: tr('Start from a size') }, ...item.variants.map((v) => el('option', { value: v.id }, trName(v.name))));
     sizes.value = current ?? item.variants[0].id;
     sizes.addEventListener('change', () => {
       current = sizes.value;
       fill(lib.presetValues(item, current));
       update();
     });
-    head.push(el('label', { className: 'customise-row' }, el('span', {}, 'Start from'), sizes));
+    head.push(el('label', { className: 'customise-row' }, el('span', {}, tr('Start from')), sizes));
   }
   form.append(
     ...head,
@@ -142,7 +143,7 @@ export function showCustomiseDialog(lib: LibraryModule, item: LibraryItem, varia
     place.disabled = !built;
     if (!built) return;
     const b = modelBounds(built.parts.map((p) => p.model));
-    sizeLine.textContent = b ? `${formatLengths([0, 1, 2].map((i) => Math.round((b.max[i] - b.min[i]) * 10) / 10), ' × ')} (width × depth × height)` : '';
+    sizeLine.textContent = b ? tr('{formatLengths} (width × depth × height)', { formatLengths: formatLengths([0, 1, 2].map((i) => Math.round((b.max[i] - b.min[i]) * 10) / 10), ' × ') }) : '';
     const url = renderThumbnail(
       built.parts.map((p) => {
         const f = lib.paintFields(p);

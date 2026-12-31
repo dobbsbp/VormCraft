@@ -58,6 +58,8 @@ import type { AxisLock, InferenceHints, Preview, Projector, Ray, SolidShape, Sna
 import { ONE_SOLID, SubtractTool } from './SubtractTool';
 import { formatLength, setActiveUnits } from './units';
 import { DimensionTool } from './DimensionTool';
+import { counted } from '../i18n/counts';
+import { locale, tr } from '../i18n';
 
 /** A pointer sample from the viewport after picking (the viewer's part of the job). */
 export interface PointerSample {
@@ -78,7 +80,7 @@ export interface PointerSample {
 }
 
 /** Undo labels of changes that erase on purpose (and so may open a solid). */
-const ERASING = new Set(['Erase', 'Eraser']);
+const ERASING = new Set([tr('Erase'), tr('Eraser')]);
 
 /**
  * Runs the active tool: turns pointer samples into tool events (with inference), routes typed
@@ -112,8 +114,7 @@ export interface HideSet {
 
 /** What is hidden, in words: "6 faces, 12 lines, 1 group". */
 export function hiddenSummary(c: Partial<HiddenCount>): string {
-  const count = (n: number | undefined, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : '');
-  return [count(c.faces, 'face'), count(c.lines, 'line'), count(c.groups, 'group'), count(c.labels, 'label'), count(c.tags, 'tag')].filter(Boolean).join(', ');
+  return [counted(c.faces, 'face'), counted(c.lines, 'line'), counted(c.groups, 'group'), counted(c.labels, 'label'), counted(c.tags, 'tag')].filter(Boolean).join(', ');
 }
 
 export class ToolController {
@@ -235,8 +236,8 @@ export class ToolController {
    * Apply a change as one undoable step; on failure restore the document exactly and rethrow.
    * With `base` the last step is redone with new values (re-dimensioning) and stays one step.
    */
-  private apply(change: () => void, base: DocumentSnapshot | undefined, by: Tool | null, label = by?.name ?? 'Edit', inherit = true): DocumentSnapshot {
-    if (this.previewing) throw new Error('You are looking at an earlier version: Restore it, or go Back to now, to make changes');
+  private apply(change: () => void, base: DocumentSnapshot | undefined, by: Tool | null, label = by?.name ?? tr('Edit'), inherit = true): DocumentSnapshot {
+    if (this.previewing) throw new Error(tr('You are looking at an earlier version: Restore it, or go Back to now, to make changes'));
     const before = this.doc.snapshot();
     const marks = this.onUnmarkedChange ? this.modelMarks(before) : null;
     try {
@@ -320,13 +321,13 @@ export class ToolController {
       label = this.history.undo(this.doc);
     } catch (err) {
       // A step saved in a damaged file (History drops it and the steps before it).
-      this.error = `That undo step could not be read, so the steps before it are gone (${err instanceof Error ? err.message : String(err)}). The design is as it was.`;
+      this.error = tr('That undo step could not be read, so the steps before it are gone ({reason}). The design is as it was.', { reason: err instanceof Error ? err.message : String(err) });
       this.notice = null;
       this.onUpdate();
       return;
     }
-    this.error = label ? null : 'Nothing to undo';
-    this.notice = label ? `Undo ${label}` : null;
+    this.error = label ? null : tr('Nothing to undo');
+    this.notice = label ? tr('Undo {label}', { label }) : null;
     if (label) this.afterHistoryJump();
     this.onUpdate();
   }
@@ -335,15 +336,15 @@ export class ToolController {
     if (this.blockedByPreview()) return;
     this.tool.cancel();
     const label = this.history.redo(this.doc);
-    this.error = label ? null : 'Nothing to redo';
-    this.notice = label ? `Redo ${label}` : null;
+    this.error = label ? null : tr('Nothing to redo');
+    this.notice = label ? tr('Redo {label}', { label }) : null;
     if (label) this.afterHistoryJump();
     this.onUpdate();
   }
 
   private blockedByPreview(): boolean {
     if (!this.previewing) return false;
-    this.error = 'You are looking at an earlier version: Restore it, or go Back to now';
+    this.error = tr('You are looking at an earlier version: Restore it, or go Back to now');
     this.onUpdate();
     return true;
   }
@@ -370,7 +371,7 @@ export class ToolController {
 
   /** Delete a material: faces painted with it go back to the default material. */
   deleteMaterial(id: MaterialId): void {
-    this.editDocument('Delete material', () => {
+    this.editDocument(tr('Delete material'), () => {
       for (const m of this.doc.allModels()) unpaintMaterial(m, id);
       for (const g of this.doc.groups.items.values()) if (g.material === id) delete g.material;
       for (const c of this.doc.groups.components.values())
@@ -409,7 +410,7 @@ export class ToolController {
     const wrong = models.filter((m) => insideOutSolids(m).length > 0);
     if (!wrong.length) return 0;
     let turned = 0;
-    this.editDocument('Turn solids the right way round', () => {
+    this.editDocument(tr('Turn solids the right way round'), () => {
       for (const m of wrong) turned += orientSolidsOutward(m);
     });
     return this.error === null ? turned : 0;
@@ -418,7 +419,7 @@ export class ToolController {
   /** Show and take lengths in other units (one undo step); nothing in the model changes size. */
   setUnits(units: DisplayUnits): void {
     if (units.unit === this.doc.units.unit && units.precision === this.doc.units.precision) return;
-    this.editDocument('Units', () => {
+    this.editDocument(tr('Units'), () => {
       this.doc.units = { ...units };
     });
   }
@@ -446,10 +447,10 @@ export class ToolController {
   toggleCopy(quiet = false): boolean {
     if (!this.tool.toggleCopy) return false;
     const on = this.tool.toggleCopy();
-    const what = this.tool.id === 'pushpull' ? 'new starting face' : this.tool.id === 'subtract' ? 'keep the cut-away shapes' : 'copy mode';
+    const what = this.tool.id === 'pushpull' ? tr('new starting face') : this.tool.id === 'subtract' ? tr('keep the cut-away shapes') : tr('copy mode');
     // A tool using Ctrl for something else (Wall: which side of the line) says what it did.
     const own = this.tool.copying ? null : (this.tool.notice?.() ?? null);
-    this.notice = quiet ? null : (own ?? (on ? `${this.tool.name}: ${what} on (press Ctrl again to switch off)` : `${this.tool.name}: ${what} off`));
+    this.notice = quiet ? null : (own ?? (on ? tr('{name}: {what} on (press Ctrl again to switch off)', { name: this.tool.name, what }) : tr('{name}: {what} off', { name: this.tool.name, what })));
     this.onUpdate();
     return true;
   }
@@ -465,7 +466,7 @@ export class ToolController {
     // ↓ cycles: parallel → perpendicular → off (the edge direction is kept from the first press).
     if (lock === 'parallel' && this.lock === 'parallel') {
       this.lock = 'perpendicular';
-      this.notice = 'Locked perpendicular to the edge (press ↓ again to unlock)';
+      this.notice = tr('Locked perpendicular to the edge (press ↓ again to unlock)');
     } else if (lock === 'parallel' && this.lock === 'perpendicular') {
       this.lock = null;
       this.notice = null;
@@ -473,16 +474,16 @@ export class ToolController {
       this.lock = null;
       this.notice = null;
     } else if (lock === 'parallel' && !this.lastEdgeDir) {
-      this.notice = 'Hover an edge first, then press ↓ to stay parallel to it';
+      this.notice = tr('Hover an edge first, then press ↓ to stay parallel to it');
     } else if (!this.tool.inference().reference) {
-      this.notice = `Axis lock applies once ${this.tool.name} has a start point`;
+      this.notice = tr('Axis lock applies once {name} has a start point', { name: this.tool.name });
     } else {
       this.lock = lock;
       if (lock === 'parallel') this.lockDir = this.lastEdgeDir;
       this.notice =
         lock === 'parallel'
-          ? 'Locked parallel to the edge (press ↓ again for perpendicular)'
-          : { x: 'Locked to the red axis', y: 'Locked to the green axis', z: 'Locked to the blue axis', perpendicular: 'Locked perpendicular to the edge' }[lock] + ' (press the arrow again to unlock)';
+          ? tr('Locked parallel to the edge (press ↓ again for perpendicular)')
+          : { x: tr('Locked to the red axis'), y: tr('Locked to the green axis'), z: tr('Locked to the blue axis'), perpendicular: tr('Locked perpendicular to the edge') }[lock] + tr(' (press the arrow again to unlock)');
     }
     this.onUpdate();
   }
@@ -613,9 +614,9 @@ export class ToolController {
       // Selected too, so Delete erases it.
       this.tool.editLabel(id);
       this.selection.toggleLabel(id, false);
-      this.notice = 'Type the new text and press Enter, or press Delete to erase the label';
+      this.notice = tr('Type the new text and press Enter, or press Delete to erase the label');
     } else if (this.tool.id === 'eraser') {
-      this.run(() => this.apply(() => this.doc.labels.delete(id), undefined, this.tool, 'Erase'));
+      this.run(() => this.apply(() => this.doc.labels.delete(id), undefined, this.tool, tr('Erase')));
     } else this.selection.toggleLabel(id, shift);
     this.onUpdate();
   }
@@ -642,7 +643,7 @@ export class ToolController {
     this.labelDrag = null;
     l.position = from;
     if (distance(from, to) < 1e-9) return;
-    this.editDocument(l.end ? 'Move dimension' : 'Move label', () => this.doc.labels.setPosition(id, to));
+    this.editDocument(l.end ? tr('Move dimension') : tr('Move label'), () => this.doc.labels.setPosition(id, to));
   }
 
   /**
@@ -655,12 +656,12 @@ export class ToolController {
     const measured = l.end ? formatLength(distance(l.anchor, l.end)) : null;
     const next = l.end && (text.trim() === '' || text.trim() === measured) ? '' : text;
     if (!l.end && next.trim() === '') {
-      this.error = 'A label needs some text (Delete erases it)';
+      this.error = tr('A label needs some text (Delete erases it)');
       this.onUpdate();
       return;
     }
     if (next === l.text) return;
-    this.editDocument(l.end ? 'Edit dimension' : 'Edit label', () => this.doc.labels.setText(id, next));
+    this.editDocument(l.end ? tr('Edit dimension') : tr('Edit label'), () => this.doc.labels.setText(id, next));
   }
 
   /** A label was right-clicked: it becomes the selection (unless already selected) for the menu. */
@@ -710,7 +711,7 @@ export class ToolController {
         },
         undefined,
         null,
-        'Erase',
+        tr('Erase'),
       ),
     );
     this.selection.clear();
@@ -724,7 +725,7 @@ export class ToolController {
 
   deleteGuides(): void {
     if (this.doc.guides.items.size === 0) return;
-    this.run(() => this.apply(() => this.doc.guides.clear(), undefined, null, 'Delete guides'));
+    this.run(() => this.apply(() => this.doc.guides.clear(), undefined, null, tr('Delete guides')));
   }
 
   /** The live view scenes capture and restore (the app's viewport). */
@@ -733,14 +734,14 @@ export class ToolController {
   currentScene: SceneId | null = null;
 
   private view(): SceneView {
-    if (!this.sceneView) throw new Error('Scenes need the viewport');
+    if (!this.sceneView) throw new Error(tr('Scenes need the viewport'));
     return this.sceneView;
   }
 
   /** Save the current view as a new scene (at the end of the list). */
   addScene(): SceneId | null {
     let id: SceneId | null = null;
-    this.editDocument('Add scene', () => {
+    this.editDocument(tr('Add scene'), () => {
       const scenes = this.doc.scenes;
       id = scenes.add({ name: scenes.nextName(), parts: { ...ALL_PARTS }, ...captureScene(this.view(), this.doc.groups, this.doc.guides, this.doc.sections) });
     });
@@ -751,39 +752,39 @@ export class ToolController {
 
   /** Overwrite a scene with the current view (its name, place and saved parts stay). */
   updateScene(id: SceneId): void {
-    this.editDocument('Update scene', () => this.doc.scenes.update(id, captureScene(this.view(), this.doc.groups, this.doc.guides, this.doc.sections)));
+    this.editDocument(tr('Update scene'), () => this.doc.scenes.update(id, captureScene(this.view(), this.doc.groups, this.doc.guides, this.doc.sections)));
     this.currentScene = id;
     this.onUpdate();
   }
 
   deleteScene(id: SceneId): void {
-    this.editDocument('Delete scene', () => this.doc.scenes.delete(id));
+    this.editDocument(tr('Delete scene'), () => this.doc.scenes.delete(id));
     if (this.currentScene === id) this.currentScene = null;
     this.onUpdate();
   }
 
   renameScene(id: SceneId, name: string): void {
-    this.editDocument('Rename scene', () => this.doc.scenes.update(id, { name: name.trim() }));
+    this.editDocument(tr('Rename scene'), () => this.doc.scenes.update(id, { name: name.trim() }));
   }
 
   moveScene(id: SceneId, index: number): void {
-    this.editDocument('Reorder scenes', () => this.doc.scenes.move(id, index));
+    this.editDocument(tr('Reorder scenes'), () => this.doc.scenes.move(id, index));
   }
 
   /** Choose which parts of the view a scene restores. */
   setSceneParts(id: SceneId, parts: Partial<SceneParts>): void {
     const s = this.doc.scenes.get(id);
-    if (s) this.editDocument('Scene settings', () => this.doc.scenes.update(id, { parts: { ...s.parts, ...parts } }));
+    if (s) this.editDocument(tr('Scene settings'), () => this.doc.scenes.update(id, { parts: { ...s.parts, ...parts } }));
   }
 
   /** How long the camera glides between scenes, and how long the slideshow stays on each (seconds). */
   setSceneTimings(transition: number, delay: number): void {
     if (!(transition >= 0 && transition <= 60) || !(delay >= 0 && delay <= 600)) {
-      this.error = 'Use 0–60 seconds for the transition and 0–600 for the delay';
+      this.error = tr('Use 0–60 seconds for the transition and 0–600 for the delay');
       this.onUpdate();
       return;
     }
-    this.editDocument('Scene timings', () => {
+    this.editDocument(tr('Scene timings'), () => {
       this.doc.scenes.transition = transition;
       this.doc.scenes.delay = delay;
     });
@@ -801,7 +802,7 @@ export class ToolController {
     applyScene(s, this.view(), this.doc.groups, this.doc.guides, seconds, this.doc.sections);
     if (hiddenNow() !== hiddenBefore) this.dirty = true;
     this.currentScene = id;
-    this.notice = `Scene: ${s.name}`;
+    this.notice = tr('Scene: {name}', { name: s.name });
     this.afterDocumentChange();
   }
 
@@ -809,7 +810,7 @@ export class ToolController {
   stepScene(step: 1 | -1): void {
     const items = this.doc.scenes.items;
     if (!items.length) {
-      this.notify('No scenes yet: add one in the Scenes panel');
+      this.notify(tr('No scenes yet: add one in the Scenes panel'));
       return;
     }
     const at = this.currentScene === null ? -1 : this.doc.scenes.indexOf(this.currentScene);
@@ -846,12 +847,12 @@ export class ToolController {
     const edges = this.softenTargets().filter((e) => !model.he(e).hidden);
     if (!groups.length && !edges.length && !faces.length && !labels.length) {
       if (this.canUnhide()) return this.unhideSelection();
-      this.error = 'Select what to hide';
+      this.error = tr('Select what to hide');
       this.onUpdate();
       return;
     }
     const set = this.newHideSet();
-    this.editDocument('Hide', () => {
+    this.editDocument(tr('Hide'), () => {
       for (const id of groups) {
         const g = this.doc.groups.get(id);
         if (g) Object.assign(g, { hidden: true, hideSet: set });
@@ -910,10 +911,10 @@ export class ToolController {
   unhideSet(id: HideSetId): void {
     const set = this.hideSets().find((s) => s.id === id);
     if (!set) {
-      this.notify('That is no longer hidden');
+      this.notify(tr('That is no longer hidden'));
       return;
     }
-    this.editDocument('Unhide', () => {
+    this.editDocument(tr('Unhide'), () => {
       for (const m of this.doc.allModels()) {
         for (const e of [...m.edges()]) if (m.he(e).hidden === id) m.setEdgeHidden(m.he(e).origin, m.dest(e), false);
         for (const f of m.faces.values()) if (f.hidden === id) m.setFaceHidden(f.id, false);
@@ -926,14 +927,14 @@ export class ToolController {
       }
       for (const l of this.doc.labels.items.values()) if (l.hidden === id) this.doc.labels.setHidden(l.id, false);
     });
-    if (this.error === null) this.notify(`Shown again: ${hiddenSummary(set)}`);
+    if (this.error === null) this.notify(tr('Shown again: {hiddenSummary}', { hiddenSummary: hiddenSummary(set) }));
   }
 
   /** Show again what the most recent Hide hid (Ctrl+Alt+H). */
   unhideLast(): void {
     const last = this.hideSets()[0];
     if (!last) {
-      this.notify('Nothing is hidden');
+      this.notify(tr('Nothing is hidden'));
       return;
     }
     this.unhideSet(last.id);
@@ -960,7 +961,7 @@ export class ToolController {
     const keepGroups = this.selection.groups;
     const keepLabels = this.selection.labels;
     if (!keepFaces.size && !keepEdges.size && !keepGroups.size && !keepLabels.size) {
-      this.error = 'Select what to keep showing: Hide Others hides the rest';
+      this.error = tr('Select what to keep showing: Hide Others hides the rest');
       this.onUpdate();
       return;
     }
@@ -969,11 +970,11 @@ export class ToolController {
     const groups = this.doc.groups.children(this.doc.editing).filter((g) => !g.hidden && !keepGroups.has(g.id));
     const labels = [...this.doc.labels.items.values()].filter((l) => !l.hidden && !keepLabels.has(l.id));
     if (!faces.length && !edges.length && !groups.length && !labels.length) {
-      this.notify('Nothing else to hide');
+      this.notify(tr('Nothing else to hide'));
       return;
     }
     const set = this.newHideSet();
-    this.editDocument('Hide others', () => {
+    this.editDocument(tr('Hide others'), () => {
       for (const e of edges) model.setEdgeHidden(model.he(e).origin, model.dest(e), set);
       for (const f of faces) model.setFaceHidden(f, set);
       for (const g of groups) Object.assign(g, { hidden: true, hideSet: set });
@@ -981,7 +982,7 @@ export class ToolController {
     });
     if (this.error === null) {
       this.isolated = set;
-      this.notify(`Showing only the selection (${hiddenSummary({ faces: faces.length, lines: edges.length, groups: groups.length, labels: labels.length })} hidden): Show Others brings them back`);
+      this.notify(tr('Showing only the selection ({hiddenSummary} hidden): Show Others brings them back', { hiddenSummary: hiddenSummary({ faces: faces.length, lines: edges.length, groups: groups.length, labels: labels.length }) }));
     }
   }
 
@@ -989,7 +990,7 @@ export class ToolController {
   showOthers(): void {
     const id = this.isolatedSet;
     if (id === null) {
-      this.notify('Nothing is hidden by Hide Others');
+      this.notify(tr('Nothing is hidden by Hide Others'));
       return;
     }
     this.isolated = null;
@@ -1016,12 +1017,12 @@ export class ToolController {
   unhideSelection(): void {
     const { edges, faces, labels } = this.hiddenSelected();
     if (!edges.length && !faces.length && !labels.length) {
-      this.error = 'Select hidden things to unhide (Show in the status bar draws them, faded)';
+      this.error = tr('Select hidden things to unhide (Show in the status bar draws them, faded)');
       this.onUpdate();
       return;
     }
     const model = this.doc.model;
-    this.editDocument('Unhide', () => {
+    this.editDocument(tr('Unhide'), () => {
       for (const e of edges) model.setEdgeHidden(model.he(e).origin, model.dest(e), false);
       for (const f of faces) model.setFaceHidden(f, false);
       for (const l of labels) this.doc.labels.setHidden(l, false);
@@ -1046,10 +1047,10 @@ export class ToolController {
       tags: inside === null ? this.doc.groups.tags.items.filter((t) => t.hidden).length : 0,
     };
     if (hiddenTotal({ ...here }) === 0) {
-      this.notify(inside === null || hiddenTotal(this.hiddenCount()) === 0 ? 'Nothing is hidden' : 'Nothing is hidden in this group (close it to unhide the rest)');
+      this.notify(inside === null || hiddenTotal(this.hiddenCount()) === 0 ? tr('Nothing is hidden') : tr('Nothing is hidden in this group (close it to unhide the rest)'));
       return;
     }
-    this.editDocument('Unhide all', () => {
+    this.editDocument(tr('Unhide all'), () => {
       for (const g of groups) {
         delete g.hidden;
         delete g.hideSet;
@@ -1063,7 +1064,7 @@ export class ToolController {
     });
     if (this.error === null && inside !== null) {
       const left = hiddenTotal(this.hiddenCount());
-      this.notify(`Shown again in this group: ${hiddenSummary(here)}${left ? '. Things hidden outside it stay hidden.' : ''}`);
+      this.notify(tr('Shown again in this group: {hiddenSummary}{extra}', { hiddenSummary: hiddenSummary(here), extra: left ? '. Things hidden outside it stay hidden.' : '' }));
     }
   }
 
@@ -1076,7 +1077,7 @@ export class ToolController {
   /** Record a version of the design now (autosave, save, open). Returns false if nothing changed. */
   recordVersion(kind: VersionKind, limitBytes?: number): boolean {
     if (this.previewing) return false;
-    const label = kind === 'opened' ? 'Opened' : (this.history.undoLabel ?? 'Edit');
+    const label = kind === 'opened' ? tr('Opened') : (this.history.undoLabel ?? tr('Edit'));
     return recordVersion(this.doc, label, kind, { limitBytes }) !== null;
   }
 
@@ -1123,13 +1124,13 @@ export class ToolController {
     try {
       then = openVersion(this.doc.versions, id).snapshot();
     } catch (err) {
-      this.error = `That version could not be read (${err instanceof Error ? err.message : String(err)}). The design is as it was.`;
+      this.error = tr('That version could not be read ({reason}). The design is as it was.', { reason: err instanceof Error ? err.message : String(err) });
       this.onUpdate();
       return;
     }
     this.endPreview();
     this.recordVersion('auto', limitBytes);
-    const when = new Date(v.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const when = new Date(v.time).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
     this.run(() =>
       this.apply(
         () => {
@@ -1138,12 +1139,12 @@ export class ToolController {
         },
         undefined,
         null,
-        `Restore version from ${when}`,
+        tr('Restore version from {when}', { when }),
         false,
       ),
     );
     this.recordVersion('restore', limitBytes);
-    this.notice = `Restored the version from ${when}. Undo (Ctrl+Z) or History takes you back.`;
+    this.notice = tr('Restored the version from {when}. Undo (Ctrl+Z) or History takes you back.', { when });
     this.onUpdate();
   }
 
@@ -1160,8 +1161,10 @@ export class ToolController {
     const copies = g.component ? this.doc.groups.instances(g.component.id).length : 0;
     this.notice =
       copies > 1
-        ? `Editing ${g.name}: changes reach all ${copies} copies. Esc (with nothing selected) or a click outside it closes the component.`
-        : `Editing ${g.name}. Esc (with nothing selected) or a click outside it closes the ${g.component ? 'component' : 'group'}.`;
+        ? tr('Editing {name}: changes reach all {copies} copies. Esc (with nothing selected) or a click outside it closes the component.', { name: g.name, copies })
+        : g.component
+          ? tr('Editing {name}. Esc (with nothing selected) or a click outside it closes the component.', { name: g.name })
+          : tr('Editing {name}. Esc (with nothing selected) or a click outside it closes the group.', { name: g.name });
     this.onUpdate();
   }
 
@@ -1178,7 +1181,7 @@ export class ToolController {
     }
     const { openEdges } = solidReport(this.doc.model, faces);
     this.selection.set([], openEdges);
-    this.notice = openEdges.length ? `${openEdges.length} open edge${openEdges.length === 1 ? '' : 's'} selected: each has a face on one side only` : 'No open edges';
+    this.notice = openEdges.length ? tr('{openEdges} open edge{openEdges||s} selected: each has a face on one side only', { openEdges: openEdges.length }) : tr('No open edges');
     this.onUpdate();
   }
 
@@ -1209,7 +1212,7 @@ export class ToolController {
   makeGroup(): void {
     const { faces, edges, groups } = this.selection;
     if (faces.size === 0 && edges.size === 0 && groups.size === 0) {
-      this.error = 'Select what to group first (faces, edges or groups), then press Ctrl+G';
+      this.error = tr('Select what to group first (faces, edges or groups), then press Ctrl+G');
       this.onUpdate();
       return;
     }
@@ -1226,7 +1229,7 @@ export class ToolController {
         },
         undefined,
         null,
-        'Make group',
+        tr('Make group'),
       ),
     );
     if (id !== null) this.selection.set([], [], [], [id]);
@@ -1245,10 +1248,10 @@ export class ToolController {
     if (count === 1 && flat.length)
       return {
         error:
-          'Only one of the selected shapes is a closed solid; the others are flat faces or open surfaces. A box drawn on a face is part of that face, not a solid of its own: draw it apart from other faces, or make each solid a group (Ctrl+G), to merge it',
+          tr('Only one of the selected shapes is a closed solid; the others are flat faces or open surfaces. A box drawn on a face is part of that face, not a solid of its own: draw it apart from other faces, or make each solid a group (Ctrl+G), to merge it'),
       };
     if (flat.length >= 2) return { kind: 'flat', count: flat.length, flatLeft: 0 };
-    return { error: 'Select two or more shapes to merge (Shift adds to the selection)' };
+    return { error: tr('Select two or more shapes to merge (Shift adds to the selection)') };
   }
 
   /**
@@ -1268,7 +1271,7 @@ export class ToolController {
     const { solids, flat } = shapesOf(model, this.selection.faces);
     if (plan.kind === 'flat') {
       let merged: FaceId[] = [];
-      this.run(() => this.apply(() => void (merged = mergeFlatFaces(model, flat)), undefined, null, 'Merge shapes'));
+      this.run(() => this.apply(() => void (merged = mergeFlatFaces(model, flat)), undefined, null, tr('Merge shapes')));
       if (merged.length) this.selection.set(merged, []);
       return;
     }
@@ -1319,15 +1322,15 @@ export class ToolController {
         },
         undefined,
         null,
-        'Merge shapes',
+        tr('Merge shapes'),
       ),
     );
     if (made !== null) this.selection.set([], [], [], [made]);
     else if (added.length) this.selection.set(added, []);
     if (this.error === null && (plan.flatLeft || turned)) {
-      const flat = plan.flatLeft ? ` ${plan.flatLeft === 1 ? 'A flat face' : `${plan.flatLeft} flat faces`} in the selection ${plan.flatLeft === 1 ? 'was' : 'were'} left as ${plan.flatLeft === 1 ? 'it was' : 'they were'} (only closed solids are unified).` : '';
-      const out = turned ? ` ${turned === 1 ? 'A solid was' : `${turned} solids were`} inside out and ${turned === 1 ? 'was' : 'were'} turned the right way first.` : '';
-      this.notice = `Unified the solids.${flat}${out}`;
+      const flat = plan.flatLeft ? tr(' {flatLeft|A flat face|# flat faces} in the selection {flatLeft|was|were} left as {flatLeft|it was|they were} (only closed solids are unified).', { flatLeft: plan.flatLeft }) : '';
+      const out = turned ? tr(' {turned|A solid was|# solids were} inside out and {turned|was|were} turned the right way first.', { turned }) : '';
+      this.notice = tr('Unified the solids.{flat}{out}', { flat, out });
       this.onUpdate();
     }
   }
@@ -1340,9 +1343,9 @@ export class ToolController {
     const shapes = this.selectedShapes();
     const { flat } = shapesOf(this.doc.model, this.selection.faces);
     if (flat.length && shapes.length >= 1)
-      return { error: 'Intersect works on closed solids only, and some of the selected shapes are flat faces or open surfaces. Select only solids (or groups of them).' };
-    if (shapes.length === 1) return { error: `Only one solid is selected: select two or more solids to intersect. ${ONE_SOLID}` };
-    if (shapes.length < 2) return { error: 'Select two or more solids to intersect (Shift adds to the selection). Only the space they all fill is kept.' };
+      return { error: tr('Intersect works on closed solids only, and some of the selected shapes are flat faces or open surfaces. Select only solids (or groups of them).') };
+    if (shapes.length === 1) return { error: tr('Only one solid is selected: select two or more solids to intersect. {ONE_SOLID}', { ONE_SOLID }) };
+    if (shapes.length < 2) return { error: tr('Select two or more solids to intersect (Shift adds to the selection). Only the space they all fill is kept.') };
     return { shapes };
   }
 
@@ -1363,13 +1366,13 @@ export class ToolController {
     const model = this.doc.model;
     this.error = null;
     if (!faces.length) {
-      this.error = 'Click a face of the part to make separate (or select its faces), then choose Make Separate Solid';
+      this.error = tr('Click a face of the part to make separate (or select its faces), then choose Make Separate Solid');
       this.onUpdate();
       return;
     }
     const part = faces.length === 1 ? partOfSolid(model, faces[0]) : new Set(faces);
     if (part === null) {
-      this.error = 'Could not find where this part meets the rest of the solid. Select all of its faces (Shift+click), then choose Make Separate Solid again';
+      this.error = tr('Could not find where this part meets the rest of the solid. Select all of its faces (Shift+click), then choose Make Separate Solid again');
       this.onUpdate();
       return;
     }
@@ -1378,16 +1381,16 @@ export class ToolController {
     this.run(() =>
       this.apply(
         () => {
-          id = this.doc.groups.add(separateSolid(model, part), this.doc.editing, { name: 'Separate solid' });
+          id = this.doc.groups.add(separateSolid(model, part), this.doc.editing, { name: tr('Separate solid') });
         },
         undefined,
         null,
-        'Make Separate Solid',
+        tr('Make Separate Solid'),
       ),
     );
     if (id !== null) {
       this.selection.set([], [], [], [id]);
-      this.notice = 'Made a separate solid (a group). Subtract, Intersect and Merge Shapes can now use it on its own.';
+      this.notice = tr('Made a separate solid (a group). Subtract, Intersect and Merge Shapes can now use it on its own.');
     }
     this.onUpdate();
   }
@@ -1454,7 +1457,7 @@ export class ToolController {
               }
             } else {
               const g = this.doc.groups.get(s.group);
-              if (!g) throw new Error('That group no longer exists');
+              if (!g) throw new Error(tr('That group no longer exists'));
               work = new Model();
               mergeGeometry(work, g.model);
               if (!keep) {
@@ -1492,15 +1495,15 @@ export class ToolController {
         },
         undefined,
         null,
-        op === 'subtract' ? 'Subtract' : 'Intersect',
+        op === 'subtract' ? tr('Subtract') : tr('Intersect'),
       ),
     );
     if (!done) return;
     if (made !== null) this.selection.set([], [], [], [made]);
     else if (added.length) this.selection.set(added, []);
     const notes = [
-      ...(turned ? [`${turned === 1 ? 'A solid was' : `${turned} solids were`} inside out and ${turned === 1 ? 'was' : 'were'} turned the right way first.`] : []),
-      ...(keptAsGroups ? [`The cut-away ${keptAsGroups === 1 ? 'shape was' : 'shapes were'} kept as ${keptAsGroups === 1 ? 'a group' : 'groups'}, so ${keptAsGroups === 1 ? 'it does' : 'they do'} not stick to the cut.`] : []),
+      ...(turned ? [tr('{turned|A solid was|# solids were} inside out and {turned|was|were} turned the right way first.', { turned })] : []),
+      ...(keptAsGroups ? [tr('The cut-away {keptAsGroups|shape was|shapes were} kept as {keptAsGroups|a group|groups}, so {keptAsGroups|it does|they do} not stick to the cut.', { keptAsGroups })] : []),
     ];
     if (notes.length) this.notify(notes.join(' '));
   }
@@ -1512,7 +1515,7 @@ export class ToolController {
   explodeSelection(): void {
     const groups = [...this.selection.groups];
     if (!groups.length) {
-      this.error = 'Select a group to explode';
+      this.error = tr('Select a group to explode');
       this.onUpdate();
       return;
     }
@@ -1532,7 +1535,7 @@ export class ToolController {
         },
         undefined,
         null,
-        'Explode',
+        tr('Explode'),
       ),
     );
   }
@@ -1541,7 +1544,7 @@ export class ToolController {
    * Add imported models, each as a group of its own inside the group being edited (one undo
    * step), select them and zoom to them. Returns the new groups.
    */
-  importGroups(parts: readonly { name: string; model: Model }[], label = 'Import'): GroupId[] {
+  importGroups(parts: readonly { name: string; model: Model }[], label = tr('Import')): GroupId[] {
     const ids: GroupId[] = [];
     this.run(() =>
       this.apply(
@@ -1708,12 +1711,12 @@ export class ToolController {
   softenSelection(soft: boolean): void {
     const edges = this.softenTargets();
     if (!edges.length) {
-      this.error = 'Select edges, or faces next to each other, to soften';
+      this.error = tr('Select edges, or faces next to each other, to soften');
       this.onUpdate();
       return;
     }
     const model = this.doc.model;
-    this.editDocument(soft ? 'Soften edges' : 'Unsoften edges', () => {
+    this.editDocument(soft ? tr('Soften edges') : tr('Unsoften edges'), () => {
       for (const e of edges) model.setEdgeSoft(model.he(e).origin, model.dest(e), soft);
     });
   }
@@ -1722,7 +1725,7 @@ export class ToolController {
   reverseSelectedFaces(): void {
     const faces = [...this.selection.faces];
     if (!faces.length) {
-      this.error = 'Select the faces to reverse';
+      this.error = tr('Select the faces to reverse');
       this.onUpdate();
       return;
     }
@@ -1737,12 +1740,12 @@ export class ToolController {
       const part = model.connectedFaces(f, false);
       for (const g of part) seen.add(g);
       if (model.isClosed(part) && [...part].every((g) => selected.has(g)) && volume(model, part) > 0) {
-        this.error = 'That solid already faces outward: reversing all of it would turn it inside out';
+        this.error = tr('That solid already faces outward: reversing all of it would turn it inside out');
         this.onUpdate();
         return;
       }
     }
-    this.editDocument('Reverse faces', () => reverseFaces(model, faces));
+    this.editDocument(tr('Reverse faces'), () => reverseFaces(model, faces));
   }
 
   /** Vertices of the selected geometry (exactly the selection). */
@@ -1778,7 +1781,7 @@ export class ToolController {
 
   zoomSelection(): void {
     const b = this.selectionBounds();
-    if (!b) this.notify('Select something to zoom to');
+    if (!b) this.notify(tr('Select something to zoom to'));
     else this.onZoomTo(b.min, b.max);
   }
 
@@ -1786,7 +1789,7 @@ export class ToolController {
   flipSelection(axis: 0 | 1 | 2): void {
     const b = this.selectionBounds();
     if (!b || (this.selection.faces.size === 0 && this.selection.edges.size === 0 && this.selection.groups.size === 0)) {
-      this.error = 'Select what to flip first';
+      this.error = tr('Select what to flip first');
       this.onUpdate();
       return;
     }
@@ -1794,7 +1797,7 @@ export class ToolController {
     const factors: Vec3 = [axis === 0 ? -1 : 1, axis === 1 ? -1 : 1, axis === 2 ? -1 : 1];
     const vertices = this.selectedVertices();
     const groups = [...this.selection.groups];
-    this.editDocument(`Flip along ${['red', 'green', 'blue'][axis]}`, () => {
+    this.editDocument([tr('Flip along red'), tr('Flip along green'), tr('Flip along blue')][axis], () => {
       if (vertices.size) transformVertices(this.doc.model, vertices, scaling(centre, factors));
       for (const id of groups) this.doc.groups.transform(id, scaling(centre, factors));
     });
@@ -1845,7 +1848,7 @@ export class ToolController {
     const model = this.doc.model;
     const paints = new Set([...this.selection.faces].filter((f) => model.faces.has(f)).map((f) => model.face(f).material));
     if (!paints.size) {
-      this.notify('Select a face first');
+      this.notify(tr('Select a face first'));
       return;
     }
     this.selection.set([...model.faces.values()].filter((f) => paints.has(f.material)).map((f) => f.id), []);
@@ -1853,11 +1856,11 @@ export class ToolController {
 
   renameGroup(id: GroupId, name: string): void {
     if (!name.trim()) {
-      this.error = 'A group needs a name';
+      this.error = tr('A group needs a name');
       this.onUpdate();
       return;
     }
-    this.editDocument('Rename group', () => {
+    this.editDocument(tr('Rename group'), () => {
       const g = this.doc.groups.get(id);
       if (g?.component) this.doc.groups.renameComponent(g.component.id, name.trim());
       else if (g) g.name = name.trim();
@@ -1871,22 +1874,22 @@ export class ToolController {
     const taken = tags.byName(wanted);
     if (taken) return taken.id;
     let id: TagId | null = null;
-    this.editDocument('Add tag', () => (id = tags.add(wanted)));
+    this.editDocument(tr('Add tag'), () => (id = tags.add(wanted)));
     return id;
   }
 
   renameTag(id: TagId, name: string): void {
-    this.editDocument('Rename tag', () => this.doc.groups.tags.rename(id, name));
+    this.editDocument(tr('Rename tag'), () => this.doc.groups.tags.rename(id, name));
   }
 
   /** Delete a tag; the groups carrying it stay, untagged (and shown, unless hidden themselves). */
   deleteTag(id: TagId): void {
-    this.editDocument('Delete tag', () => this.doc.groups.deleteTag(id));
+    this.editDocument(tr('Delete tag'), () => this.doc.groups.deleteTag(id));
   }
 
   /** Show or hide everything carrying a tag (an undo step, as hiding groups is). */
   setTagHidden(id: TagId, hidden: boolean): void {
-    this.editDocument(hidden ? 'Hide tag' : 'Show tag', () => this.doc.groups.tags.setHidden(id, hidden));
+    this.editDocument(hidden ? tr('Hide tag') : tr('Show tag'), () => this.doc.groups.tags.setHidden(id, hidden));
     // What was hidden cannot stay selected.
     if (hidden && this.error === null) this.selection.prune(this.doc.model, this.doc.labels, this.doc.guides, (g) => !this.doc.groups.isHidden(g), this.doc.sections);
     this.onUpdate();
@@ -1903,12 +1906,12 @@ export class ToolController {
   tagSelection(tag: TagId | undefined): void {
     const groups = [...this.selection.groups].filter((id) => this.doc.groups.has(id));
     if (!groups.length) {
-      this.error = 'Select the groups to tag (geometry outside groups cannot have a tag)';
+      this.error = tr('Select the groups to tag (geometry outside groups cannot have a tag)');
       this.onUpdate();
       return;
     }
     if (tag !== undefined && !this.doc.groups.tags.get(tag)) return;
-    this.editDocument(tag === undefined ? 'Untag' : 'Tag', () => {
+    this.editDocument(tag === undefined ? tr('Untag') : tr('Tag'), () => {
       for (const id of groups) {
         const g = this.doc.groups.get(id)!;
         if (tag === undefined) delete g.tag;
@@ -1918,7 +1921,7 @@ export class ToolController {
     // Tagged with a hidden tag: the groups disappear, so they cannot stay selected.
     if (tag !== undefined && this.doc.groups.tags.isHidden(tag)) {
       this.selection.clear();
-      this.notify('Tagged; that tag is hidden, so the groups are hidden too');
+      this.notify(tr('Tagged; that tag is hidden, so the groups are hidden too'));
     }
     this.onUpdate();
   }
@@ -1930,18 +1933,18 @@ export class ToolController {
   makeComponent(): void {
     const { faces, edges, groups } = this.selection;
     if (this.doc.editing !== null && this.doc.groups.instanceOf(this.doc.editing)) {
-      this.error = 'A component cannot be made inside another component; close the component first';
+      this.error = tr('A component cannot be made inside another component; close the component first');
       this.onUpdate();
       return;
     }
     if (faces.size === 0 && edges.size === 0 && groups.size === 0) {
-      this.error = 'Select what to make into a component first (faces, edges or a group)';
+      this.error = tr('Select what to make into a component first (faces, edges or a group)');
       this.onUpdate();
       return;
     }
     const single = faces.size === 0 && edges.size === 0 && groups.size === 1 ? [...groups][0] : null;
     if (single !== null && this.doc.groups.get(single)?.component) {
-      this.notify(`${this.doc.groups.get(single)!.name} is already a component`);
+      this.notify(tr('{name} is already a component', { name: this.doc.groups.get(single)!.name }));
       return;
     }
     let id: GroupId | null = single;
@@ -1960,12 +1963,12 @@ export class ToolController {
         },
         undefined,
         null,
-        'Make component',
+        tr('Make component'),
       ),
     );
     if (id !== null && this.doc.groups.has(id)) {
       this.selection.set([], [], [], [id]);
-      if (this.error === null) this.notify(`Made ${this.doc.groups.get(id)!.name}. Copies of it stay linked: editing one changes them all.`);
+      if (this.error === null) this.notify(tr('Made {name}. Copies of it stay linked: editing one changes them all.', { name: this.doc.groups.get(id)!.name }));
     }
   }
 
@@ -1981,11 +1984,11 @@ export class ToolController {
   makeUnique(): void {
     const ids = [...this.selection.groups].filter((id) => this.doc.groups.get(id)?.component);
     if (!ids.length) {
-      this.error = 'Select a component to make unique';
+      this.error = tr('Select a component to make unique');
       this.onUpdate();
       return;
     }
-    this.editDocument('Make unique', () => {
+    this.editDocument(tr('Make unique'), () => {
       // Selected copies of one component stay linked to each other.
       const made = new Map<number, number>();
       for (const id of ids) {
@@ -2015,7 +2018,7 @@ export class ToolController {
   private withSection(label: string, change: (id: number) => void): void {
     const id = this.currentSection();
     if (id === null) {
-      this.error = 'There is no section plane yet: use the Section Plane tool to cut the model';
+      this.error = tr('There is no section plane yet: use the Section Plane tool to cut the model');
       this.onUpdate();
       return;
     }
@@ -2024,7 +2027,7 @@ export class ToolController {
 
   /** Reverse Cut: the other side of the section plane is cut away. */
   reverseSection(): void {
-    this.withSection('Reverse cut', (id) => {
+    this.withSection(tr('Reverse cut'), (id) => {
       const p = this.doc.sections.items.get(id)!;
       p.normal = [-p.normal[0], -p.normal[1], -p.normal[2]];
       this.doc.sections.active = id;
@@ -2034,25 +2037,25 @@ export class ToolController {
   /** Turn the cut on (the newest plane, if none is active) or off. */
   toggleSectionCut(): void {
     const on = this.doc.sections.active === null;
-    this.withSection(on ? 'Section cut on' : 'Section cut off', (id) => (this.doc.sections.active = on ? id : null));
+    this.withSection(on ? tr('Section cut on') : tr('Section cut off'), (id) => (this.doc.sections.active = on ? id : null));
   }
 
   /** Make the next section plane (in the order made) the one that cuts. */
   nextSection(): void {
     const ids = [...this.doc.sections.items.keys()];
     const at = ids.indexOf(this.currentSection() ?? -1);
-    this.withSection('Next section', () => (this.doc.sections.active = ids[(at + 1) % ids.length]));
+    this.withSection(tr('Next section'), () => (this.doc.sections.active = ids[(at + 1) % ids.length]));
   }
 
   /** Show or hide the section planes themselves (the cut stays). */
   toggleSectionPlanes(): void {
     const show = !this.doc.sections.visible;
-    this.withSection(show ? 'Show section planes' : 'Hide section planes', () => (this.doc.sections.visible = show));
+    this.withSection(show ? tr('Show section planes') : tr('Hide section planes'), () => (this.doc.sections.visible = show));
   }
 
   /** Delete the current section plane (the cut goes with it). */
   deleteSection(): void {
-    this.withSection('Delete section plane', (id) => this.doc.sections.delete(id));
+    this.withSection(tr('Delete section plane'), (id) => this.doc.sections.delete(id));
   }
 
   /** Show a message in the status bar until the next action. */
@@ -2066,7 +2069,6 @@ export class ToolController {
     if (this.notice) return this.notice;
     const { faces, edges } = this.selection;
     if ((this.tool.id === 'select' || this.tool.id === 'lasso') && this.selection.size > 0) {
-      const part = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
       // Facets of a curved surface count as one surface, as they select and highlight as one.
       const curved = facesWithCurveEdges(this.doc.model);
       const seen = new Set<FaceId>();
@@ -2079,8 +2081,8 @@ export class ToolController {
         if (group.length > 1) surfaces++;
         else flat++;
       }
-      const items = [part(this.selection.groups.size, 'group'), part(surfaces, 'curved surface'), part(flat, 'face'), part(edges.size, 'edge'), part(this.selection.points.size, 'point'), part(this.selection.guides.size, 'guide'), part(this.selection.labels.size, 'label'), part(this.selection.sections.size, 'section plane')];
-      return `Selected: ${items.filter(Boolean).join(', ')}. Delete erases, Esc clears.${this.selection.sections.size && this.selection.size === this.selection.sections.size ? ' Move or the Section Plane tool moves it.' : ''}`;
+      const items = [counted(this.selection.groups.size, 'group'), counted(surfaces, 'surface'), counted(flat, 'face'), counted(edges.size, 'edge'), counted(this.selection.points.size, 'point'), counted(this.selection.guides.size, 'guide'), counted(this.selection.labels.size, 'label'), counted(this.selection.sections.size, 'section')];
+      return tr('Selected: {items}. Delete erases, Esc clears.{extra}', { items: items.filter(Boolean).join(', '), extra: this.selection.sections.size && this.selection.size === this.selection.sections.size ? tr(' Move or the Section Plane tool moves it.') : '' });
     }
     return this.tool.hint();
   }

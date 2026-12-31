@@ -1,9 +1,10 @@
 import { DriveApi, DriveError, type DriveFile, type TokenSource } from './driveApi';
 import { emptySettingsFile, parseSettingsFile, SETTINGS_FILE_NAME, type SettingsFile } from '../preferences';
+import { tr } from '../../i18n';
 
 /** The folder VormCraft makes at the top of My Drive, and the one for autosaved copies inside it. */
 export const FOLDER_NAME = 'VormCraft';
-export const AUTOSAVE_FOLDER = 'Autosave';
+export const AUTOSAVE_FOLDER = tr('Autosave');
 const STORE_KEY = 'vormcraft.drive';
 
 /** What is remembered between sessions (on this device). Never the token. */
@@ -44,7 +45,7 @@ const DESIGN = /\.(vorm|benup)$/i;
 /** The Drive file changed since it was opened here (saved from another device, say). */
 export class DriveClash extends Error {
   constructor(readonly current: DriveFile) {
-    super('The file in Google Drive was changed somewhere else since you opened it.');
+    super(tr('The file in Google Drive was changed somewhere else since you opened it.'));
   }
 }
 
@@ -121,7 +122,7 @@ export class DriveSession {
   }
 
   private need(): Stored {
-    if (!this.stored) throw new Error('Connect Google Drive first.');
+    if (!this.stored) throw new Error(tr('Connect Google Drive first.'));
     return this.stored;
   }
 
@@ -168,7 +169,7 @@ export class DriveSession {
   /** A new folder (a name already there gets " (2)" and so on). */
   async makeFolder(name: string, parent: string): Promise<DriveFile> {
     const clean = name.trim().replace(/[\\/]/g, '-');
-    if (!clean) throw new Error('Type a name for the folder.');
+    if (!clean) throw new Error(tr('Type a name for the folder.'));
     const taken = new Set((await this.api.folders(parent)).map((f) => f.name.toLowerCase()));
     return this.api.makeFolder(uniqueName(clean, taken), parent);
   }
@@ -179,14 +180,14 @@ export class DriveSession {
    */
   async rename(item: DriveFile, name: string, folder: boolean): Promise<DriveFile> {
     let clean = name.trim().replace(/[\\/]/g, '-');
-    if (!clean) throw new Error('Type a name.');
+    if (!clean) throw new Error(tr('Type a name.'));
     if (!folder) clean = `${clean.replace(DESIGN, '')}.${DESIGN.exec(item.name)?.[1] ?? 'vorm'}`;
     if (clean === item.name) return item;
     const parent = item.parents?.[0];
     if (parent) {
       const siblings = folder ? await this.api.folders(parent) : await this.api.list(parent);
       if (siblings.some((f) => f.id !== item.id && f.name.toLowerCase() === clean.toLowerCase())) {
-        throw new Error(`There is already ${folder ? 'a folder' : 'a design'} called “${clean.replace(DESIGN, '')}” there.`);
+        throw new Error(folder ? tr('There is already a folder called “{name}” there.', { name: clean }) : tr('There is already a design called “{name}” there.', { name: clean.replace(DESIGN, '') }));
       }
     }
     return this.api.rename(item.id, clean);
@@ -198,9 +199,9 @@ export class DriveSession {
    */
   async move(item: DriveFile, to: string, folder: boolean): Promise<DriveFile> {
     const from = item.parents?.[0];
-    if (!from) throw new Error('VormCraft cannot tell which folder that is in.');
+    if (!from) throw new Error(tr('VormCraft cannot tell which folder that is in.'));
     if (from === to) return item;
-    if (folder && (await this.inside(to, item.id))) throw new Error('A folder cannot go inside itself.');
+    if (folder && (await this.inside(to, item.id))) throw new Error(tr('A folder cannot go inside itself.'));
     const there = folder ? await this.api.folders(to) : await this.api.list(to);
     const free = uniqueName(item.name, new Set(there.map((f) => f.name.toLowerCase())));
     const moved = await this.api.move(item.id, from, to);
@@ -233,7 +234,7 @@ export class DriveSession {
   /** Put a design or folder (with all it holds) in Drive's bin. VormCraft's own folders stay. */
   async trash(item: DriveFile): Promise<void> {
     const s = this.need();
-    if (item.id === s.folderId || item.id === s.autosaveFolderId) throw new Error('VormCraft needs this folder.');
+    if (item.id === s.folderId || item.id === s.autosaveFolderId) throw new Error(tr('VormCraft needs this folder.'));
     await this.api.trash(item.id);
     if (s.lastFolderId === item.id) {
       s.lastFolderId = undefined;

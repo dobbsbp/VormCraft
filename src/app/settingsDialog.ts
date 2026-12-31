@@ -3,6 +3,9 @@ import { GRAPHICS_LABELS, type GraphicsChoice } from './graphics';
 import { DRIVE_IN_TESTING, driveShown, setDriveShown } from './drive/preview';
 import { classifyGpu, onWindows, switchHelp } from './graphicsTip';
 import { cleanSettings, DEFAULT_SETTINGS, type Settings } from './settings';
+import { language, tr, trAttr } from '../i18n';
+import type { LanguageCode } from '../i18n/languages';
+import { languageChoices } from './language';
 
 export interface SettingsContext {
   /** Where backups go now (shown when the folder is the default). */
@@ -22,6 +25,7 @@ export interface SettingsContext {
 export interface SettingsResult {
   settings: Settings;
   graphics: GraphicsChoice | null;
+  language: LanguageCode;
 }
 
 /** The Settings dialog. Resolves to the new settings (and graphics choice), or null if cancelled. */
@@ -31,45 +35,50 @@ export function showSettingsDialog(current: Settings, ctx: SettingsContext): Pro
   dlg.className = 'modal settings';
   dlg.innerHTML = `
     <form method="dialog">
-      <h2>Settings</h2>
+      <h2>${tr('Settings')}</h2>
       <fieldset>
-        <legend>Autosave</legend>
-        <label class="row"><input type="checkbox" name="autosave"> Autosave every <input type="number" name="minutes" min="0.5" max="60" step="0.5"> minutes when something changed</label>
-        <label class="row stack">Backup folder
-          <span class="folder"><input type="text" name="folder" readonly><button type="button" value="browse">Browse…</button><button type="button" value="default">Default</button></span>
+        <legend>${tr('Language')}</legend>
+        <label class="row"><select name="language" aria-label="${trAttr('Language')}">${languageChoices().map((l) => `<option value="${l.code}" lang="${l.code}"${l.code === language() ? ' selected' : ''}>${l.label}</option>`).join('')}</select></label>
+        <p class="note">${tr('Beta: no one who speaks the language has checked it yet. Names you have given and designs already saved are not changed.')}</p>
+      </fieldset>
+      <fieldset>
+        <legend>${tr('Autosave')}</legend>
+        <label class="row"><input type="checkbox" name="autosave"> ${tr('Autosave every {field2} minutes when something changed', { field2: `<input type="number" name="minutes" min="0.5" max="60" step="0.5">` })}</label>
+        <label class="row stack">${tr('Backup folder')}
+          <span class="folder"><input type="text" name="folder" readonly><button type="button" value="browse">${tr('Browse…')}</button><button type="button" value="default">${tr('Default')}</button></span>
         </label>
-        <label class="row">Delete backups that were never recovered after <input type="number" name="days" min="1" max="365" step="1"> days</label>
-        <p class="note">Autosave never changes your own file: it keeps a recovery copy in the backup folder, offered back if VormCraft closes without saving.</p>
+        <label class="row">${tr('Delete backups that were never recovered after {field} days', { field: `<input type="number" name="days" min="1" max="365" step="1">` })}</label>
+        <p class="note">${tr('Autosave never changes your own file: it keeps a recovery copy in the backup folder, offered back if VormCraft closes without saving.')}</p>
       </fieldset>
       <fieldset>
-        <legend>History</legend>
-        <label class="row"><input type="checkbox" name="history"> Keep a version history in each design, up to <input type="number" name="limit" min="1" max="1000" step="1"> MB</label>
-        <p class="note">Versions are kept each time the design is autosaved or saved, compressed, in the .vorm file. Older ones are thinned out (all of the last day, then one an hour, then one a day). The last 100 undo steps are kept in the file too, so Undo works after reopening. Use History to go back to a version; use “Save a Copy Without History” to share a design without either.</p>
+        <legend>${tr('History')}</legend>
+        <label class="row"><input type="checkbox" name="history"> ${tr('Keep a version history in each design, up to {field2} MB', { field2: `<input type="number" name="limit" min="1" max="1000" step="1">` })}</label>
+        <p class="note">${tr('Versions are kept each time the design is autosaved or saved, compressed, in the .vorm file. Older ones are thinned out (all of the last day, then one an hour, then one a day). The last 100 undo steps are kept in the file too, so Undo works after reopening. Use History to go back to a version; use “Save a Copy Without History” to share a design without either.')}</p>
       </fieldset>
       <fieldset>
-        <legend>Google Drive</legend>
-        <label class="row"><input type="checkbox" name="drive"> Show Google Drive saving</label>
-        <p class="note">${DRIVE_IN_TESTING ? 'While Google is still verifying VormCraft, only accounts on its test list can sign in. It will work for everyone once Google has verified VormCraft.' : 'Save and open designs in your own Google Drive. VormCraft can only see the files it saved or that you opened with it.'}</p>
+        <legend>${tr('Google Drive')}</legend>
+        <label class="row"><input type="checkbox" name="drive"> ${tr('Show Google Drive saving')}</label>
+        <p class="note">${DRIVE_IN_TESTING ? tr('While Google is still verifying VormCraft, only accounts on its test list can sign in. It will work for everyone once Google has verified VormCraft.') : tr('Save and open designs in your own Google Drive. VormCraft can only see the files it saved or that you opened with it.')}</p>
       </fieldset>
       <fieldset class="graphics">
-        <legend>Graphics card</legend>
+        <legend>${tr('Graphics card')}</legend>
         ${(Object.keys(GRAPHICS_LABELS) as GraphicsChoice[]).map((g) => `<label class="row"><input type="radio" name="graphics" value="${g}"> ${GRAPHICS_LABELS[g]}</label>`).join('')}
-        <p class="note">In use now: <span class="gpu"></span>. A change takes effect when VormCraft restarts.</p>
+        <p class="note">${tr('In use now: {span}. A change takes effect when VormCraft restarts.', { span: `<span class="gpu"></span>` })}</p>
       </fieldset>
       ${desktop && ctx.resetWindow ? `<fieldset>
-        <legend>Window</legend>
-        <p class="row note">VormCraft opens as you left it: maximised, full screen, or at the size and place it had. <button type="button" value="window">Reset window size and position</button></p>
+        <legend>${tr('Window')}</legend>
+        <p class="row note">${tr('VormCraft opens as you left it: maximised, full screen, or at the size and place it had.')} <button type="button" value="window">${tr('Reset window size and position')}</button></p>
       </fieldset>` : ''}
       <fieldset>
-        <legend>Updates</legend>
-        <label class="row"><input type="checkbox" name="updates"> Check for a newer version when VormCraft starts</label>
-        <p class="row note">This is VormCraft <span class="version"></span>. <button type="button" value="check">Check now</button></p>
+        <legend>${tr('Updates')}</legend>
+        <label class="row"><input type="checkbox" name="updates"> ${tr('Check for a newer version when VormCraft starts')}</label>
+        <p class="row note">${tr('This is VormCraft')} <span class="version"></span>. <button type="button" value="check">${tr('Check now')}</button></p>
       </fieldset>
       <div class="buttons">
-        <button type="button" value="reset">Defaults</button>
+        <button type="button" value="reset">${tr('Defaults')}</button>
         <span class="spacer"></span>
-        <button type="button" value="cancel">Cancel</button>
-        <button type="submit" value="ok" class="primary">Save</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
+        <button type="submit" value="ok" class="primary">${tr('Save')}</button>
       </div>
     </form>`;
   const form = dlg.querySelector('form')!;
@@ -83,7 +92,7 @@ export function showSettingsDialog(current: Settings, ctx: SettingsContext): Pro
     input('limit').value = String(s.historyLimitMB);
     input('updates').checked = s.checkUpdates;
     folder = s.backupFolder;
-    input('folder').value = folder ?? `${ctx.defaultFolder} (default)`;
+    input('folder').value = folder ?? tr('{defaultFolder} (default)', { defaultFolder: ctx.defaultFolder });
   };
   fill(current);
   input('drive').checked = driveShown();
@@ -95,11 +104,11 @@ export function showSettingsDialog(current: Settings, ctx: SettingsContext): Pro
     graphicsBox.querySelectorAll('label').forEach((l) => l.remove());
     const note = graphicsBox.querySelector<HTMLElement>('.note')!;
     const kind = classifyGpu(ctx.graphicsInUse);
-    note.textContent = `In use now: ${ctx.graphicsInUse}${desktop ? '' : kind === 'integrated' ? ' (built-in graphics)' : kind === 'dedicated' ? ' (graphics card)' : ''}. ${desktop ? 'The system chooses the graphics card for VormCraft.' : `In the web version the browser chooses the graphics card${onWindows() ? '; Windows decides which one the browser gets.' : '.'}`}`;
+    note.textContent = tr('In use now: {graphicsInUse}{extra}. {extra2}', { graphicsInUse: ctx.graphicsInUse, extra: desktop ? '' : kind === 'integrated' ? tr(' (built-in graphics)') : kind === 'dedicated' ? tr(' (graphics card)') : '', extra2: desktop ? tr('The system chooses the graphics card for VormCraft.') : tr('In the web version the browser chooses the graphics card{extra}', { extra: onWindows() ? tr('; Windows decides which one the browser gets.') : '.' }) });
     if (onWindows() && !desktop) {
       const intro = document.createElement('p');
       intro.className = 'note';
-      intro.textContent = 'To use a faster graphics card:';
+      intro.textContent = tr('To use a faster graphics card:');
       const help = switchHelp();
       help.classList.add('note');
       graphicsBox.append(intro, help);
@@ -114,7 +123,7 @@ export function showSettingsDialog(current: Settings, ctx: SettingsContext): Pro
   browse.disabled = useDefault.disabled = !desktop;
   browse.addEventListener('click', async () => {
     const dialog = await import('@tauri-apps/plugin-dialog');
-    const picked = await dialog.open({ directory: true, multiple: false, defaultPath: folder ?? undefined, title: 'Folder for autosaved backups' });
+    const picked = await dialog.open({ directory: true, multiple: false, defaultPath: folder ?? undefined, title: tr('Folder for autosaved backups') });
     if (typeof picked === 'string') {
       folder = picked;
       input('folder').value = picked;
@@ -145,6 +154,7 @@ export function showSettingsDialog(current: Settings, ctx: SettingsContext): Pro
       setDriveShown(input('drive').checked);
       const picked = graphicsBox.querySelector<HTMLInputElement>('input[name="graphics"]:checked');
       finish({
+        language: form.querySelector<HTMLSelectElement>('select[name="language"]')!.value as LanguageCode,
         graphics: ctx.graphics === null ? null : ((picked?.value as GraphicsChoice | undefined) ?? ctx.graphics),
         settings: cleanSettings({
           autosave: input('autosave').checked,

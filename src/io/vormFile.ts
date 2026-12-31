@@ -3,6 +3,7 @@ import type { Document } from '../doc/Document';
 import type { Version } from '../doc/Versions';
 import { documentToFile, FileFormatError, FORMAT_VERSION, NewerFormatError, OLDER_VERSION, parseFile, serializeDocument, WRITE_ZIPPED, type FileV3, type SerializeOptions } from './fileFormat';
 import { hashText } from './hash';
+import { tr } from '../i18n';
 
 /**
  * The `.vorm` file on disk (format 9 on): a zip holding the design as JSON (`design.json`, the
@@ -104,7 +105,7 @@ export function readVorm(bytes: Uint8Array): ReadVorm {
     try {
       raw = JSON.parse(text);
     } catch {
-      throw new FileFormatError('This is not a VormCraft file (it is not valid JSON).');
+      throw new FileFormatError(tr('This is not a VormCraft file (it is not valid JSON).'));
     }
   }
   const doc = parseFile(raw);
@@ -122,12 +123,12 @@ function unzipDesign(bytes: Uint8Array): unknown {
       filter: (f) => {
         if (f.name !== DESIGN && !/^(textures|history|undo)\//.test(f.name)) return false;
         total += f.originalSize;
-        if ((f.name === DESIGN && f.originalSize > MAX_DESIGN_BYTES) || total > MAX_TOTAL_BYTES) throw new Error('it is too large to open');
+        if ((f.name === DESIGN && f.originalSize > MAX_DESIGN_BYTES) || total > MAX_TOTAL_BYTES) throw new Error(tr('it is too large to open'));
         return true;
       },
     });
   } catch (err) {
-    throw new FileFormatError(`The file is damaged: ${err instanceof Error ? err.message : String(err)}.`);
+    throw new FileFormatError(tr('The file is damaged: {reason}.', { reason: err instanceof Error ? err.message : String(err) }));
   }
   const design = files[DESIGN];
   if (!design) throw new NewerFormatError(MAYBE_NEWER);
@@ -135,9 +136,9 @@ function unzipDesign(bytes: Uint8Array): unknown {
   try {
     f = JSON.parse(strFromU8(design)) as FileV3;
   } catch {
-    throw new FileFormatError('The file is damaged: its design cannot be read.');
+    throw new FileFormatError(tr('The file is damaged: its design cannot be read.'));
   }
-  if (!f || typeof f !== 'object') throw new FileFormatError('This is not a VormCraft file.');
+  if (!f || typeof f !== 'object') throw new FileFormatError(tr('This is not a VormCraft file.'));
   /** The value an entry holds, or null if it is missing. */
   const entry = (value: unknown): string | null => {
     if (typeof value !== 'string' || !value.startsWith(ENTRY)) return typeof value === 'string' ? value : null;
@@ -173,7 +174,7 @@ function unzipDesign(bytes: Uint8Array): unknown {
 }
 
 /** For a file that is not one this version knows how to read, but could be one from a later version. */
-const MAYBE_NEWER = 'This file cannot be read. If it was saved by a newer version of VormCraft, updating VormCraft will open it.';
+const MAYBE_NEWER = tr('This file cannot be read. If it was saved by a newer version of VormCraft, updating VormCraft will open it.');
 
 /** Starts like JSON (an object, after any spaces). */
 function looksLikeJson(text: string): boolean {

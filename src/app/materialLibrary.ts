@@ -1,4 +1,5 @@
 import type { MaterialFields } from '../doc/Materials';
+import { tr } from '../i18n';
 
 /**
  * Ready-made materials: plain colours, and textures drawn here on a canvas (our own artwork, made
@@ -14,31 +15,31 @@ export interface LibraryEntry {
 const colour = (group: string, name: string, color: string, opacity = 1): LibraryEntry => ({ key: `colour:${name}`, group, fields: () => ({ name, color, opacity }) });
 
 const COLOURS: LibraryEntry[] = [
-  colour('Neutrals', 'White', '#f4f3ef'),
-  colour('Neutrals', 'Cream', '#ece3cf'),
-  colour('Neutrals', 'Light Grey', '#c4c5c7'),
-  colour('Neutrals', 'Grey', '#86888c'),
-  colour('Neutrals', 'Charcoal', '#3b3d41'),
-  colour('Neutrals', 'Black', '#151515'),
-  colour('Neutrals', 'Sand', '#d8c39a'),
-  colour('Neutrals', 'Brown', '#7b4a2a'),
-  colour('Warm', 'Red', '#c0392b'),
-  colour('Warm', 'Maroon', '#7a2430'),
-  colour('Warm', 'Orange', '#e07b25'),
-  colour('Warm', 'Terracotta', '#b8653f'),
-  colour('Warm', 'Yellow', '#efc23a'),
-  colour('Warm', 'Pink', '#e591b2'),
-  colour('Cool', 'Olive', '#7a7d3a'),
-  colour('Cool', 'Green', '#3f8f4a'),
-  colour('Cool', 'Mint', '#9fd8b8'),
-  colour('Cool', 'Teal', '#1f8a8a'),
-  colour('Cool', 'Sky Blue', '#8cc4ea'),
-  colour('Cool', 'Blue', '#2d6cc0'),
-  colour('Cool', 'Navy', '#1f2f5a'),
-  colour('Cool', 'Purple', '#7d4fa0'),
-  colour('See-through', 'Glass', '#9fd0e6', 0.35),
-  colour('See-through', 'Frosted Glass', '#e4eef2', 0.6),
-  colour('See-through', 'Tinted Glass', '#4d5a62', 0.45),
+  colour(tr('Neutrals'), tr('White'), '#f4f3ef'),
+  colour(tr('Neutrals'), tr('Cream'), '#ece3cf'),
+  colour(tr('Neutrals'), tr('Light Grey'), '#c4c5c7'),
+  colour(tr('Neutrals'), tr('Grey'), '#86888c'),
+  colour(tr('Neutrals'), tr('Charcoal'), '#3b3d41'),
+  colour(tr('Neutrals'), tr('Black'), '#151515'),
+  colour(tr('Neutrals'), tr('Sand'), '#d8c39a'),
+  colour(tr('Neutrals'), tr('Brown'), '#7b4a2a'),
+  colour(tr('Warm'), tr('Red'), '#c0392b'),
+  colour(tr('Warm'), tr('Maroon'), '#7a2430'),
+  colour(tr('Warm'), tr('Orange'), '#e07b25'),
+  colour(tr('Warm'), tr('Terracotta'), '#b8653f'),
+  colour(tr('Warm'), tr('Yellow'), '#efc23a'),
+  colour(tr('Warm'), tr('Pink'), '#e591b2'),
+  colour(tr('Cool'), tr('Olive'), '#7a7d3a'),
+  colour(tr('Cool'), tr('Green'), '#3f8f4a'),
+  colour(tr('Cool'), tr('Mint'), '#9fd8b8'),
+  colour(tr('Cool'), tr('Teal'), '#1f8a8a'),
+  colour(tr('Cool'), tr('Sky Blue'), '#8cc4ea'),
+  colour(tr('Cool'), tr('Blue'), '#2d6cc0'),
+  colour(tr('Cool'), tr('Navy'), '#1f2f5a'),
+  colour(tr('Cool'), tr('Purple'), '#7d4fa0'),
+  colour(tr('See-through'), tr('Glass'), '#9fd0e6', 0.35),
+  colour(tr('See-through'), tr('Frosted Glass'), '#e4eef2', 0.6),
+  colour(tr('See-through'), tr('Tinted Glass'), '#4d5a62', 0.45),
 ];
 
 /** A small seeded random generator, so the textures are the same every time. */
@@ -292,17 +293,17 @@ const texture = (group: string, name: string, color: string, draw: () => string,
 };
 
 const TEXTURES: LibraryEntry[] = [
-  texture('Wood', 'Wood Planks', '#b0805a', wood, 1200, 600),
-  texture('Wood', 'Dark Wood', '#684632', darkWood, 1200, 480),
-  texture('Stone and brick', 'Brick', '#96483a', brick, 440, 150),
-  texture('Stone and brick', 'Concrete', '#a7a6a2', concrete, 1000, 1000),
-  texture('Stone and brick', 'Tiles', '#e6e3dc', tiles, 300, 300),
-  texture('Stone and brick', 'Marble', '#eeece8', marble, 600, 600),
-  texture('Stone and brick', 'Paving', '#a8a398', paving, 1200, 1200),
-  texture('Ground', 'Grass', '#4f7d33', grass, 1000, 1000),
-  texture('Ground', 'Gravel', '#8c857a', gravel, 500, 500),
-  texture('Metal and fabric', 'Brushed Metal', '#b4b8bc', brushedMetal, 500, 500),
-  texture('Metal and fabric', 'Fabric', '#8d8f95', fabric, 100, 100),
+  texture(tr('Wood'), tr('Wood Planks'), '#b0805a', wood, 1200, 600),
+  texture(tr('Wood'), tr('Dark Wood'), '#684632', darkWood, 1200, 480),
+  texture(tr('Stone and brick'), tr('Brick'), '#96483a', brick, 440, 150),
+  texture(tr('Stone and brick'), tr('Concrete'), '#a7a6a2', concrete, 1000, 1000),
+  texture(tr('Stone and brick'), tr('Tiles'), '#e6e3dc', tiles, 300, 300),
+  texture(tr('Stone and brick'), tr('Marble'), '#eeece8', marble, 600, 600),
+  texture(tr('Stone and brick'), tr('Paving'), '#a8a398', paving, 1200, 1200),
+  texture(tr('Ground'), tr('Grass'), '#4f7d33', grass, 1000, 1000),
+  texture(tr('Ground'), tr('Gravel'), '#8c857a', gravel, 500, 500),
+  texture(tr('Metal and fabric'), tr('Brushed Metal'), '#b4b8bc', brushedMetal, 500, 500),
+  texture(tr('Metal and fabric'), tr('Fabric'), '#8d8f95', fabric, 100, 100),
 ];
 
 export const LIBRARY = { colours: COLOURS, textures: TEXTURES };
@@ -339,9 +340,9 @@ export async function textureFromFile(file: File): Promise<{ name: string; image
     const [c, ctx] = canvas(w, h);
     ctx.drawImage(img, 0, 0, w, h);
     const image = file.type === 'image/png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9);
-    return { name: file.name.replace(/\.[^.]+$/, '') || 'Texture', image, width: 1000, height: (1000 * h) / w };
+    return { name: file.name.replace(/\.[^.]+$/, '') || tr('Texture'), image, width: 1000, height: (1000 * h) / w };
   } catch {
-    throw new Error(`Could not read "${file.name}" as an image`);
+    throw new Error(tr('Could not read "{name}" as an image', { name: file.name }));
   } finally {
     URL.revokeObjectURL(url);
   }

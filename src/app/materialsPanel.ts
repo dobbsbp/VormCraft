@@ -3,8 +3,9 @@ import type { Material, MaterialFields, Materials } from '../doc/Materials';
 import type { ToolController } from '../tools/ToolController';
 import { formatLength, parseLength } from '../tools/units';
 import { LIBRARY, textureFromFile, type LibraryEntry } from './materialLibrary';
+import { tr } from '../i18n';
 
-const DEFAULT_LABEL = 'Default';
+const DEFAULT_LABEL = tr('Default');
 
 /** CSS background for a swatch: the texture, or the colour (over a checkerboard when see-through). */
 function swatchBackground(m: Pick<Material, 'color' | 'opacity' | 'texture'> | null): string {
@@ -137,15 +138,15 @@ export class MaterialsPanel {
     this.shown = { current, list, tab: this.tab };
     const def = current === undefined ? null : (this.controller.doc.materials.get(current) ?? null);
 
-    const close = el('button', { type: 'button', className: 'panel-close', title: 'Close', ariaLabel: 'Close materials' }, '×');
+    const close = el('button', { type: 'button', className: 'panel-close', title: tr('Close'), ariaLabel: tr('Close materials') }, '×');
     close.addEventListener('click', () => this.toggle(false));
 
     const inModel = el('div', { className: 'swatches' }, this.swatch(DEFAULT_LABEL, null, current === undefined, () => this.pick(undefined)));
     for (const m of list) inModel.append(this.swatch(m.name, m, m.id === current, () => this.pick(m.id)));
 
-    const newColour = el('button', { type: 'button', className: 'panel-button' }, 'New colour');
-    newColour.addEventListener('click', () => this.addMaterial({ name: this.controller.doc.materials.uniqueName('Colour'), color: '#8a9bb0', opacity: 1 }));
-    const newTexture = el('button', { type: 'button', className: 'panel-button' }, 'New from image…');
+    const newColour = el('button', { type: 'button', className: 'panel-button' }, tr('New colour'));
+    newColour.addEventListener('click', () => this.addMaterial({ name: this.controller.doc.materials.uniqueName(tr('Colour')), color: '#8a9bb0', opacity: 1 }));
+    const newTexture = el('button', { type: 'button', className: 'panel-button' }, tr('New from image…'));
     newTexture.addEventListener('click', () =>
       this.chooseImage(async (file) => {
         const t = await textureFromFile(file);
@@ -172,9 +173,9 @@ export class MaterialsPanel {
 
     const tabs = el('div', { className: 'panel-tabs', role: 'tablist' });
     for (const [id, label] of [
-      ['model', `In model (${list.length + 1})`],
-      ['colours', 'Colours'],
-      ['textures', 'Textures'],
+      ['model', tr('In model ({list})', { list: list.length + 1 })],
+      ['colours', tr('Colours')],
+      ['textures', tr('Textures')],
     ] as [Tab, string][]) {
       const b = el('button', { type: 'button', className: 'panel-tab', role: 'tab' }, label);
       b.setAttribute('aria-selected', String(this.tab === id));
@@ -191,9 +192,9 @@ export class MaterialsPanel {
     const bigChip = el('span', { className: 'chip big' });
     bigChip.style.background = swatchBackground(def);
     this.root.replaceChildren(
-      el('div', { className: 'panel-head' }, el('h2', {}, 'Materials'), close),
+      el('div', { className: 'panel-head' }, el('h2', {}, tr('Materials')), close),
       el('div', { className: 'panel-current' }, bigChip, el('strong', {}, def?.name ?? DEFAULT_LABEL)),
-      def ? this.editor(def) : el('p', { className: 'panel-note' }, 'Default removes paint from the faces you click.'),
+      def ? this.editor(def) : el('p', { className: 'panel-note' }, tr('Default removes paint from the faces you click.')),
       tabs,
       el('div', { className: 'panel-tab-body' }, ...body),
     );
@@ -215,7 +216,7 @@ export class MaterialsPanel {
 
   private addMaterial(fields: MaterialFields): void {
     let id: MaterialId | undefined;
-    this.controller.editDocument('Add material', () => (id = this.controller.doc.materials.add(fields)));
+    this.controller.editDocument(tr('Add material'), () => (id = this.controller.doc.materials.add(fields)));
     if (id !== undefined) this.pick(id);
   }
 
@@ -230,7 +231,7 @@ export class MaterialsPanel {
   }
 
   private edit(id: MaterialId, changes: Parameters<Materials['update']>[1]): void {
-    this.controller.editDocument('Edit material', () => this.controller.doc.materials.update(id, changes));
+    this.controller.editDocument(tr('Edit material'), () => this.controller.doc.materials.update(id, changes));
   }
 
   private chooseImage(use: (file: File) => Promise<void>): void {
@@ -247,21 +248,21 @@ export class MaterialsPanel {
     name.addEventListener('change', () => (name.value.trim() ? this.edit(m.id, { name: name.value.trim() }) : (name.value = m.name)));
     name.addEventListener('keydown', (e) => e.key === 'Enter' && name.blur());
 
-    const colour = el('input', { type: 'color', value: m.color, title: m.texture ? 'The texture covers the colour' : 'Colour', disabled: !!m.texture });
+    const colour = el('input', { type: 'color', value: m.color, title: m.texture ? tr('The texture covers the colour') : tr('Colour'), disabled: !!m.texture });
     colour.addEventListener('change', () => this.edit(m.id, { color: colour.value }));
 
-    const opacity = el('input', { type: 'range', min: '0', max: '100', value: String(Math.round(m.opacity * 100)), title: 'Opacity' });
+    const opacity = el('input', { type: 'range', min: '0', max: '100', value: String(Math.round(m.opacity * 100)), title: tr('Opacity') });
     const opacityText = el('span', { className: 'panel-value' }, `${Math.round(m.opacity * 100)}%`);
     opacity.addEventListener('input', () => (opacityText.textContent = `${opacity.value}%`));
     opacity.addEventListener('change', () => this.edit(m.id, { opacity: Number(opacity.value) / 100 }));
 
     const rows: HTMLElement[] = [
-      el('label', { className: 'panel-field' }, el('span', {}, 'Name'), name),
-      el('label', { className: 'panel-field' }, el('span', {}, 'Colour'), colour),
-      el('label', { className: 'panel-field' }, el('span', {}, 'Opacity'), opacity, opacityText),
+      el('label', { className: 'panel-field' }, el('span', {}, tr('Name')), name),
+      el('label', { className: 'panel-field' }, el('span', {}, tr('Colour')), colour),
+      el('label', { className: 'panel-field' }, el('span', {}, tr('Opacity')), opacity, opacityText),
     ];
 
-    const replace = el('button', { type: 'button', className: 'panel-button' }, m.texture ? 'Replace image…' : 'Add image…');
+    const replace = el('button', { type: 'button', className: 'panel-button' }, m.texture ? tr('Replace image…') : tr('Add image…'));
     replace.addEventListener('click', () =>
       this.chooseImage(async (file) => {
         const t = await textureFromFile(file);
@@ -280,19 +281,19 @@ export class MaterialsPanel {
           const v = parseLength(input.value);
           if (v === undefined || v <= 0) {
             input.value = formatLength(tex[axis]);
-            this.controller.notify('Type a size, e.g. 600 or 0.6m');
+            this.controller.notify(tr('Type a size, e.g. 600 or 0.6m'));
             return;
           }
           this.edit(m.id, { texture: { ...tex, [axis]: v } });
         });
         return input;
       };
-      rows.push(el('label', { className: 'panel-field' }, el('span', {}, 'Tile size'), size('width'), '×', size('height')));
-      const remove = el('button', { type: 'button', className: 'panel-button' }, 'Remove image');
+      rows.push(el('label', { className: 'panel-field' }, el('span', {}, tr('Tile size')), size('width'), '×', size('height')));
+      const remove = el('button', { type: 'button', className: 'panel-button' }, tr('Remove image'));
       remove.addEventListener('click', () => this.edit(m.id, { texture: null }));
       actions.append(remove);
     }
-    const del = el('button', { type: 'button', className: 'panel-button danger' }, 'Delete material');
+    const del = el('button', { type: 'button', className: 'panel-button danger' }, tr('Delete material'));
     del.addEventListener('click', () => this.controller.deleteMaterial(m.id));
     actions.append(del);
     return el('div', { className: 'panel-editor' }, ...rows, actions);

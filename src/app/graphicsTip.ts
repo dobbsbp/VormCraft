@@ -1,5 +1,6 @@
 import { messageDialog } from './dialogs';
 import { LINKS } from './help';
+import { tr } from '../i18n';
 
 /**
  * The web version on Windows: browsers ignore a page's request for the faster graphics card, and
@@ -80,19 +81,19 @@ export function switchHelp(): HTMLElement {
   const box = document.createElement('div');
   box.className = 'graphics-help';
   const open = document.createElement('p');
-  open.append(link(GRAPHICS_SETTINGS, 'Open Windows graphics settings', false), ' (or Windows Settings → System → Display → Graphics), then:');
+  open.append(link(GRAPHICS_SETTINGS, tr('Open Windows graphics settings'), false), tr(' (or Windows Settings → System → Display → Graphics), then:'));
   const steps = document.createElement('ol');
   for (const step of [
-    `Find ${browser} in the list (or add it with “Add desktop app” / “Browse”).`,
-    'Choose Options → High performance, then Save.',
-    `Close every ${browser} window and open VormCraft again.`,
+    tr('Find {browser} in the list (or add it with “Add desktop app” / “Browse”).', { browser }),
+    tr('Choose Options → High performance, then Save.'),
+    tr('Close every {browser} window and open VormCraft again.', { browser }),
   ]) {
     const li = document.createElement('li');
     li.textContent = step;
     steps.append(li);
   }
   const app = document.createElement('p');
-  app.append('Or ', link(LINKS.windowsApp, 'get the VormCraft app for Windows', true), ': it lets you choose the graphics card in Settings.');
+  app.append(tr('Or '), link(LINKS.windowsApp, tr('get the VormCraft app for Windows'), true), tr(': it lets you choose the graphics card in Settings.'));
   box.append(open, steps, app);
   return box;
 }
@@ -122,15 +123,15 @@ export async function maybeShowGraphicsTip(container: HTMLElement, renderer: str
   tip.setAttribute('role', 'status');
   const text = document.createElement('p');
   text.textContent = faster
-    ? `VormCraft is drawing with the built-in graphics, but this computer also has a faster ${faster} graphics card. You can let ${browserName()} use it.`
-    : `VormCraft is drawing with the built-in graphics. If this computer also has a faster graphics card (NVIDIA or AMD), you can let ${browserName()} use it.`;
+    ? tr('VormCraft is drawing with the built-in graphics, but this computer also has a faster {faster} graphics card. You can let {browserName} use it.', { faster, browserName: browserName() })
+    : tr('VormCraft is drawing with the built-in graphics. If this computer also has a faster graphics card (NVIDIA or AMD), you can let {browserName} use it.', { browserName: browserName() });
   const how = document.createElement('button');
   how.type = 'button';
   how.className = 'primary';
-  how.textContent = 'Show me how';
+  how.textContent = tr('Show me how');
   const close = document.createElement('button');
   close.type = 'button';
-  close.textContent = 'Dismiss';
+  close.textContent = tr('Dismiss');
   const buttons = document.createElement('div');
   buttons.className = 'buttons';
   buttons.append(close, how);
@@ -142,7 +143,7 @@ export async function maybeShowGraphicsTip(container: HTMLElement, renderer: str
   close.addEventListener('click', done);
   how.addEventListener('click', () => {
     done();
-    void messageDialog('Use the faster graphics card', 'Windows chooses the graphics card for the whole browser; a web page cannot.', [switchHelp()]);
+    void messageDialog(tr('Use the faster graphics card'), tr('Windows chooses the graphics card for the whole browser; a web page cannot.'), [switchHelp()]);
   });
   container.append(tip);
 }

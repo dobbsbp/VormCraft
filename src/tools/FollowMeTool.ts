@@ -5,6 +5,7 @@ import type { DocumentSnapshot } from '../doc/Document';
 import { edgeId } from './Selection';
 import type { Preview, Tool, ToolContext, ToolEvent, ToolTips } from './types';
 import { formatLength, parseLength } from './units';
+import { tr } from '../i18n';
 
 /**
  * Follow Me: select the path first (edges, or a face to follow its outline, e.g. a circle for a
@@ -14,16 +15,16 @@ import { formatLength, parseLength } from './units';
  */
 export class FollowMeTool implements Tool {
   readonly id = 'followMe';
-  readonly name = 'Follow Me';
+  readonly name = tr('Follow Me');
   private hover: FaceId | null = null;
 
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    if (this.spiral) return 'For a spiral, type the turns and the rise per turn (e.g. 5, 40mm), and how much wider each turn if you like (5, 40mm, 10mm). Or click another profile.';
+    if (this.spiral) return tr('For a spiral, type the turns and the rise per turn (e.g. 5, 40mm), and how much wider each turn if you like (5, 40mm, 10mm). Or click another profile.');
     return this.hasPath()
-      ? 'Click the profile face to sweep it along the selected path.'
-      : 'Select the path first (edges, or a face to follow its edge, e.g. a big circle), then click the profile (e.g. a small circle standing upright on its edge: press → or ← while drawing it).';
+      ? tr('Click the profile face to sweep it along the selected path.')
+      : tr('Select the path first (edges, or a face to follow its edge, e.g. a big circle), then click the profile (e.g. a small circle standing upright on its edge: press → or ← while drawing it).');
   }
 
   tips(): ToolTips {
@@ -31,7 +32,7 @@ export class FollowMeTool implements Tool {
   }
 
   vcbLabel(): string {
-    return this.spiral ? 'Spiral' : '';
+    return this.spiral ? tr('Spiral') : '';
   }
 
   vcbValue(): string {
@@ -101,7 +102,7 @@ export class FollowMeTool implements Tool {
   pointerDown(e: ToolEvent): void {
     if (e.face === null) return;
     let path = this.path(e.face);
-    if (!path.length) throw new Error('Select the path first: the edges to follow (or a face to follow its edge)');
+    if (!path.length) throw new Error(tr('Select the path first: the edges to follow (or a face to follow its edge)'));
     const profile = e.face;
     // One loose line selected: follow every line joined to it end to end (Shift: just that line).
     const whole = path.length === 1 && !this.ctx.selection.faces.size && !e.shift ? this.chainFrom(path[0]) : null;
@@ -113,7 +114,7 @@ export class FollowMeTool implements Tool {
     const base = this.ctx.apply(() => this.sweep(pathFaces, (m) => followMe(m, profile, path).faces));
     this.spiral = round ? { base, profile, path, pathFaces, made: null } : null;
     this.hover = null;
-    this.said = whole ? `Followed the ${whole.length} lines joined to the one selected (hold Shift when clicking the profile to follow only the selected line)` : null;
+    this.said = whole ? tr('Followed the {whole} lines joined to the one selected (hold Shift when clicking the profile to follow only the selected line)', { whole: whole.length }) : null;
   }
 
   /**
@@ -147,16 +148,16 @@ export class FollowMeTool implements Tool {
   /** "turns, rise" or "turns, rise, wider": the last sweep round a circle becomes a spiral. */
   typed(text: string): void {
     const s = this.spiral;
-    if (!s) throw new Error('To make a spiral, sweep a profile round a circle first (select the circle, click the profile), then type the turns and the rise per turn');
+    if (!s) throw new Error(tr('To make a spiral, sweep a profile round a circle first (select the circle, click the profile), then type the turns and the rise per turn'));
     const parts = text.split(',').map((p) => p.trim());
     const turns = Number(parts[0]);
     const rise = parts[1] === undefined || parts[1] === '' ? undefined : parseLength(parts[1]);
     const grow = parts[2] === undefined || parts[2] === '' ? 0 : parseLength(parts[2]);
     if (parts.length > 3 || !Number.isFinite(turns) || rise === undefined || grow === undefined) {
-      throw new Error('Type the turns and the rise per turn, e.g. 5, 40mm (and how much wider each turn: 5, 40mm, 10mm)');
+      throw new Error(tr('Type the turns and the rise per turn, e.g. 5, 40mm (and how much wider each turn: 5, 40mm, 10mm)'));
     }
     const opts: SpiralOptions = { turns, rise, grow };
-    this.ctx.apply(() => this.sweep(s.pathFaces, (m) => followMeSpiral(m, s.profile, s.path, opts).faces), s.base, 'Spiral');
+    this.ctx.apply(() => this.sweep(s.pathFaces, (m) => followMeSpiral(m, s.profile, s.path, opts).faces), s.base, tr('Spiral'));
     s.made = opts;
   }
 
@@ -173,26 +174,7 @@ export class FollowMeTool implements Tool {
 
 /** How to make a spring or coil: it starts as a ring, which is not easy to guess. */
 const SPIRAL_TIPS: ToolTips = {
-  label: 'Spiral tips',
-  title: 'Making a spiral (a spring or coil)',
-  text: `A spiral starts as a ring. Then you type how it winds.
-
-1. Draw a flat circle with the Circle tool. The coil winds round it.
-2. Draw a small circle standing upright on its edge: with the Circle tool, press → or ← to stand it upright, click on the big circle's edge (look for "Endpoint"), and type its radius.
-3. Choose Select and click the big flat circle.
-4. Choose Follow Me and click the small circle. You get a ring.
-5. Straight away, type the turns and the rise per turn, then press Enter.
-
-What to type:
-• 5, 30cm: a spring of 5 turns, each 30 cm higher than the last.
-• 3, 0, 25cm: a flat coil, each turn 25 cm further out.
-• 6, 25cm, -12cm: a cone-shaped spring, each turn 12 cm narrower.
-• 0.5, 50cm: half a turn, like a curved ramp or handrail.
-
-Type again to change it. Undo goes back to before the ring.
-
-Good to know:
-• Each turn must climb at least as much as the small circle is tall, or the coils would run into each other. If not, it tells you the least it can be.
-• Any upright shape works: a square makes a square spring.
-• A smaller small circle, or a bigger flat one, gives a finer coil.`,
+  label: tr('Spiral tips'),
+  title: tr('Making a spiral (a spring or coil)'),
+  text: tr('A spiral starts as a ring. Then you type how it winds.\n\n1. Draw a flat circle with the Circle tool. The coil winds round it.\n2. Draw a small circle standing upright on its edge: with the Circle tool, press → or ← to stand it upright, click on the big circle\'s edge (look for "Endpoint"), and type its radius.\n3. Choose Select and click the big flat circle.\n4. Choose Follow Me and click the small circle. You get a ring.\n5. Straight away, type the turns and the rise per turn, then press Enter.\n\nWhat to type:\n• 5, 30cm: a spring of 5 turns, each 30 cm higher than the last.\n• 3, 0, 25cm: a flat coil, each turn 25 cm further out.\n• 6, 25cm, -12cm: a cone-shaped spring, each turn 12 cm narrower.\n• 0.5, 50cm: half a turn, like a curved ramp or handrail.\n\nType again to change it. Undo goes back to before the ring.\n\nGood to know:\n• Each turn must climb at least as much as the small circle is tall, or the coils would run into each other. If not, it tells you the least it can be.\n• Any upright shape works: a square makes a square spring.\n• A smaller small circle, or a bigger flat one, gives a finer coil.'),
 };

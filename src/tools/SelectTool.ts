@@ -10,6 +10,7 @@ import { boxSelect, polygonSelectGroups, rectPolygon } from './boxSelect';
 import { contextGroups } from './groupModels';
 import { edgeId } from './Selection';
 import type { Preview, Projector, Tool, ToolContext, ToolEvent } from './types';
+import { tr } from '../i18n';
 
 /**
  * Select: click a face, edge or point (where two or more lines meet; Shift adds/removes), drag a box (left→right: fully inside;
@@ -20,7 +21,7 @@ import type { Preview, Projector, Tool, ToolContext, ToolEvent } from './types';
  */
 export class SelectTool implements Tool {
   readonly id = 'select';
-  readonly name = 'Select';
+  readonly name = tr('Select');
   private press: { screen: [number, number] } | null = null;
   private box: { from: [number, number]; to: [number, number] } | null = null;
   private hoverFace: FaceId | null = null;
@@ -34,7 +35,7 @@ export class SelectTool implements Tool {
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    return 'Click or drag to select (faces, edges, points, groups, guides, section planes by their outline). Shift = add/remove. Double-click a face: face and its edges; a group: edit it. Delete erases.';
+    return tr('Click or drag to select (faces, edges, points, groups, guides, section planes by their outline). Shift = add/remove. Double-click a face: face and its edges; a group: edit it. Delete erases.');
   }
 
   vcbLabel(): string {
@@ -156,7 +157,7 @@ export class SelectTool implements Tool {
   }
 
   typed(): void {
-    throw new Error('Select has no typed input');
+    throw new Error(tr('Select has no typed input'));
   }
 
   cancel(): void {

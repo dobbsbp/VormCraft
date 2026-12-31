@@ -1,13 +1,14 @@
 import type { FaceId } from '../core/model/Model';
 import type { GroupId } from '../doc/Groups';
 import type { Preview, SolidShape, Tool, ToolContext, ToolEvent } from './types';
+import { tr } from '../i18n';
 
 /**
  * Why shapes that look separate count as one solid (Subtract and Intersect): a box drawn on
  * another shape's face, and pulled out, is part of that shape.
  */
 export const ONE_SOLID =
-  'A box drawn on another shape’s face is part of that shape, not a solid of its own. Draw it apart from other faces (and Move it into place), or make each shape a group (Ctrl+G), to cut or intersect with it.';
+  tr('A box drawn on another shape’s face is part of that shape, not a solid of its own. Draw it apart from other faces (and Move it into place), or make each shape a group (Ctrl+G), to cut or intersect with it.');
 
 /** Two shapes are the same shape (the same group, or the same faces). */
 function sameShape(a: SolidShape, b: SolidShape): boolean {
@@ -23,7 +24,7 @@ function sameShape(a: SolidShape, b: SolidShape): boolean {
  */
 export class SubtractTool implements Tool {
   readonly id = 'subtract';
-  readonly name = 'Subtract';
+  readonly name = tr('Subtract');
   private keep: SolidShape | null = null;
   private hover: SolidShape | null = null;
   private message: string | null = null;
@@ -48,12 +49,12 @@ export class SubtractTool implements Tool {
   }
 
   hint(): string {
-    const ctrl = this.keepCutters ? ' The cut-away shapes are kept (Ctrl to switch off).' : ' Ctrl: keep the cut-away shapes.';
+    const ctrl = this.keepCutters ? tr(' The cut-away shapes are kept (Ctrl to switch off).') : tr(' Ctrl: keep the cut-away shapes.');
     const n = this.choices().length;
-    if (n) return `Subtract: ${n} shapes are selected. Click the one to keep; the ${n === 2 ? 'other is' : 'others are'} cut away from it.${ctrl}`;
+    if (n) return tr('Subtract: {n} shapes are selected. Click the one to keep; the {extra} cut away from it.{ctrl}', { n, extra: n === 2 ? tr('other is') : tr('others are'), ctrl });
     return this.keep === null
-      ? `Subtract: click the shape to keep (the one to cut into). Or select the shapes first, then click the one to keep.${ctrl}`
-      : `Now click the shape to cut away: it leaves its form cut out of the first shape. Esc starts again.${ctrl}`;
+      ? tr('Subtract: click the shape to keep (the one to cut into). Or select the shapes first, then click the one to keep.{ctrl}', { ctrl })
+      : tr('Now click the shape to cut away: it leaves its form cut out of the first shape. Esc starts again.{ctrl}', { ctrl });
   }
 
   toggleCopy(): boolean {
@@ -87,7 +88,7 @@ export class SubtractTool implements Tool {
     this.message = null;
     const shape = this.shapeAt(e.face, e.group);
     if (shape === null) {
-      this.message = 'Click a closed solid or a group. Flat faces and open surfaces cannot be cut.';
+      this.message = tr('Click a closed solid or a group. Flat faces and open surfaces cannot be cut.');
       return;
     }
     const choices = this.choices();
@@ -105,7 +106,7 @@ export class SubtractTool implements Tool {
     if (sameShape(this.keep, shape)) {
       // Two clicks on what looks like two shapes but is one solid (a box pulled out of a face)
       // land here too, so say why as well.
-      this.message = `That is part of the shape to keep: click the other shape, the one to cut away. ${ONE_SOLID}`;
+      this.message = tr('That is part of the shape to keep: click the other shape, the one to cut away. {ONE_SOLID}', { ONE_SOLID });
       return;
     }
     const keep = this.keep;
@@ -121,7 +122,7 @@ export class SubtractTool implements Tool {
   }
 
   typed(): void {
-    throw new Error('Subtract takes no typed value: click the shapes');
+    throw new Error(tr('Subtract takes no typed value: click the shapes'));
   }
 
   cancel(): void {

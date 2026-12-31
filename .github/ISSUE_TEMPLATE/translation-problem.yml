@@ -1,0 +1,28 @@
+name: Translation problem
+description: A text in VormCraft is wrong, unclear or still in English
+title: "Translation: "
+labels: [translation]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: "One of: Indonesian, Spanish, Italian, French, German, Russian, Filipino, Japanese, Chinese (Simplified), Korean, Thai, Malay, Vietnamese"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: VormCraft version
+      description: Help → About VormCraft
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What does it say now, and where?
+      description: Copy the text, or add a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What should it say?

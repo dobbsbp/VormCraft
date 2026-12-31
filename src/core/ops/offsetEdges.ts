@@ -5,6 +5,7 @@ import { add, cross, distance, dot, length, normalize, scale, sub, type Vec3 } f
 import type { CircleCurve, CurveId, HalfEdgeId, Model, VertexId } from '../model/Model';
 import { drawEdges, type DrawEdgesResult } from './edges';
 import { offsetRing2D, offsetRingValid } from './offset';
+import { tr } from '../../i18n';
 
 /** Edges joined end to end: the vertices in order, and whether the chain closes on itself. */
 export interface EdgeChain {
@@ -27,8 +28,8 @@ export function edgeChain(model: Model, edges: Iterable<HalfEdgeId>): EdgeChain 
     link(a, b);
     link(b, a);
   }
-  if (seen.size === 0) throw new Error('Select the edges to offset');
-  if ([...next.values()].some((n) => n.length > 2)) throw new Error('The selected edges branch: select one connected chain of edges');
+  if (seen.size === 0) throw new Error(tr('Select the edges to offset'));
+  if ([...next.values()].some((n) => n.length > 2)) throw new Error(tr('The selected edges branch: select one connected chain of edges'));
   const ends = [...next.keys()].filter((v) => next.get(v)!.length === 1);
   const closed = ends.length === 0;
   const start = closed ? next.keys().next().value! : ends[0];
@@ -42,7 +43,7 @@ export function edgeChain(model: Model, edges: Iterable<HalfEdgeId>): EdgeChain 
     prev = at;
     at = step;
   }
-  if (vertices.length - (closed ? 0 : 1) !== seen.size) throw new Error('The selected edges are not connected: select one chain of edges');
+  if (vertices.length - (closed ? 0 : 1) !== seen.size) throw new Error(tr('The selected edges are not connected: select one chain of edges'));
   return { vertices, closed };
 }
 
@@ -68,7 +69,7 @@ export function chainPlane(model: Model, chain: EdgeChain, prefer?: Vec3): Plane
   let normal = normalize(best);
   if (prefer && dot(normal, prefer) < 0) normal = scale(normal, -1);
   const plane = makePlane(pts[0], normal);
-  if (pts.some((p) => Math.abs(signedDistance(plane, p)) > TOL)) throw new Error('The selected edges do not lie in one plane');
+  if (pts.some((p) => Math.abs(signedDistance(plane, p)) > TOL)) throw new Error(tr('The selected edges do not lie in one plane'));
   return plane;
 }
 
@@ -80,7 +81,7 @@ export function chainPlane(model: Model, chain: EdgeChain, prefer?: Vec3): Plane
 export function offsetPolyline2D(points: readonly Vec2[], closed: boolean, d: number): Vec2[] {
   if (closed) {
     const off = offsetRing2D(points, d);
-    if (!offsetRingValid(points, off)) throw new Error('Offset distance is too large for these edges');
+    if (!offsetRingValid(points, off)) throw new Error(tr('Offset distance is too large for these edges'));
     return off;
   }
   const n = points.length;
@@ -109,7 +110,7 @@ export function offsetPolyline2D(points: readonly Vec2[], closed: boolean, d: nu
   for (let i = 0; i + 1 < n; i++) {
     const a = sub2(points[i + 1], points[i]);
     const b = sub2(out[i + 1], out[i]);
-    if (a[0] * b[0] + a[1] * b[1] <= 0) throw new Error('Offset distance is too large for these edges');
+    if (a[0] * b[0] + a[1] * b[1] <= 0) throw new Error(tr('Offset distance is too large for these edges'));
   }
   return out;
 }
@@ -155,7 +156,7 @@ function rayToFaceBoundary(model: Model, plane: Plane, p: Vec3, dir: Vec3): Vec3
  */
 export function offsetChain(model: Model, chain: EdgeChain, plane: Plane, d: number): { points: Vec3[]; curves: (CircleSpec | null)[] } {
   const pts = chain.vertices.map((v) => model.pos(v));
-  if (pts.some((p) => Math.abs(signedDistance(plane, p)) > TOL)) throw new Error('The selected edges do not lie in one plane');
+  if (pts.some((p) => Math.abs(signedDistance(plane, p)) > TOL)) throw new Error(tr('The selected edges do not lie in one plane'));
   const vs = chain.closed ? [...chain.vertices, chain.vertices[0]] : chain.vertices;
   const specs = new Map<CurveId, CircleSpec>();
   const segCurve = vs.slice(0, -1).map((a, i): CurveId | null => {
@@ -168,7 +169,7 @@ export function offsetChain(model: Model, chain: EdgeChain, plane: Plane, d: num
       const B = toPlane2D(plane, model.pos(vs[i + 1]));
       const C = toPlane2D(plane, src.center);
       const radius = src.radius + (cross2(sub2(B, A), sub2(C, A)) > 0 ? -d : d);
-      if (radius <= TOL) throw new Error('Offset distance is larger than an arc radius');
+      if (radius <= TOL) throw new Error(tr('Offset distance is larger than an arc radius'));
       specs.set(c, { kind: 'circle', center: src.center, normal: src.normal, radius, segments: src.segments });
     }
     return c;
@@ -215,7 +216,7 @@ export function offsetChainPoints(model: Model, chain: EdgeChain, plane: Plane, 
  * The new edges split faces they cross, like any drawn line.
  */
 export function offsetEdges(model: Model, edges: Iterable<HalfEdgeId>, plane: Plane, d: number): DrawEdgesResult {
-  if (Math.abs(d) <= TOL) throw new Error('Offset distance must be more than zero');
+  if (Math.abs(d) <= TOL) throw new Error(tr('Offset distance must be more than zero'));
   const { points, curves } = offsetChain(model, edgeChain(model, edges), plane, d);
   const ids = new Map<CircleSpec, CurveId>();
   const curveIds = curves.map((spec) => {

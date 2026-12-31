@@ -5,6 +5,7 @@ import { cross, dot, normalize, sub, type Vec3 } from '../math/vec3';
 import type { FaceId, HalfEdgeId, Model } from '../model/Model';
 import { faceFilled, triangulateFace } from '../triangulate';
 import { volume } from './measure';
+import { tr } from '../../i18n';
 
 /** What a set of faces makes, as solids: the problems a person would need to fix to have solids. */
 export interface SolidReport {
@@ -149,21 +150,21 @@ const VOLUME_LIST_LIMIT = 5;
 export function volumeLines(things: readonly { name: string; volume: number }[], format: (mm3: number) => string): [string, string][] {
   const solid = things.filter((t) => t.volume > 0);
   if (!solid.length) return [];
-  if (solid.length === 1) return [['Volume', format(solid[0].volume)]];
-  const total: [string, string] = ['Total volume', format(solid.reduce((a, t) => a + t.volume, 0))];
-  if (solid.length > VOLUME_LIST_LIMIT) return [['Solids', String(solid.length)], total];
+  if (solid.length === 1) return [[tr('Volume'), format(solid[0].volume)]];
+  const total: [string, string] = [tr('Total volume'), format(solid.reduce((a, t) => a + t.volume, 0))];
+  if (solid.length > VOLUME_LIST_LIMIT) return [[tr('Solids'), String(solid.length)], total];
   return [...solid.map((t): [string, string] => [t.name, format(t.volume)]), total];
 }
 
 /** The report in a few words, for Entity Info: "Solid", or what is wrong and how to fix it. */
 export function describeSolid(r: SolidReport): string {
   const problems: string[] = [];
-  if (r.open) problems.push(`not closed: ${r.openEdges.length} open edge${r.openEdges.length === 1 ? '' : 's'}`);
-  if (r.insideOut) problems.push(`${r.insideOut === 1 ? 'inside out' : `${r.insideOut} inside out`} (select all its faces, then Reverse Faces)`);
-  if (r.pressed) problems.push('solids pressed face to face (Merge Shapes joins them)');
+  if (r.open) problems.push(tr('not closed: {openEdges} open edge{openEdges||s}', { openEdges: r.openEdges.length }));
+  if (r.insideOut) problems.push(tr('{insideOut|inside out|# inside out} (select all its faces, then Reverse Faces)', { insideOut: r.insideOut }));
+  if (r.pressed) problems.push(tr('solids pressed face to face (Merge Shapes joins them)'));
   const n = r.unfilled.length;
-  if (n) problems.push(`${n === 1 ? 'a face' : `${n} faces`} cannot be filled and ${n === 1 ? 'shows' : 'show'} a gap (twisted outline: erase ${n === 1 ? 'it' : 'them'} and draw again)`);
+  if (n) problems.push(tr('{n|a face|# faces} cannot be filled and {n|shows|show} a gap (twisted outline: erase {n|it|them} and draw again)', { n }));
   if (problems.length) return problems.join('; ').replace(/^./, (c) => c.toUpperCase());
-  if (r.solids) return r.solids === 1 ? 'Solid' : `${r.solids} solids`;
-  return r.flat ? 'Flat (not a solid)' : '';
+  if (r.solids) return r.solids === 1 ? tr('Solid') : tr('{solids} solids', { solids: r.solids });
+  return r.flat ? tr('Flat (not a solid)') : '';
 }

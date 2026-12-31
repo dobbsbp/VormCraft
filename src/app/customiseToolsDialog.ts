@@ -1,3 +1,5 @@
+import { tr } from '../i18n';
+
 /** A tool as the Customise list shows it. */
 export interface ToolEntry<T extends string> {
   id: T;
@@ -14,13 +16,13 @@ export function showCustomiseToolsDialog<T extends string>(tools: readonly ToolE
   dlg.className = 'modal customise-tools';
   dlg.innerHTML = `
     <form method="dialog">
-      <h2>Customise tools</h2>
-      <p class="note">Ticked tools are in the palette. Tools you leave out still work from their keys and Search, and are one click away under ⋯ (More tools).</p>
+      <h2>${tr('Customise tools')}</h2>
+      <p class="note">${tr('Ticked tools are in the palette. Tools you leave out still work from their keys and Search, and are one click away under ⋯ (More tools).')}</p>
       <div class="presets"></div>
       <div class="tool-list"></div>
       <div class="buttons">
-        <button type="button" value="cancel">Cancel</button>
-        <button type="submit" value="ok" class="primary">OK</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
+        <button type="submit" value="ok" class="primary">${tr('OK')}</button>
       </div>
     </form>`;
   const form = dlg.querySelector('form')!;
@@ -33,7 +35,7 @@ export function showCustomiseToolsDialog<T extends string>(tools: readonly ToolE
     const icon = document.createElement('span');
     icon.className = 'tool-icon';
     icon.innerHTML = t.icon;
-    row.append(box, icon, document.createTextNode(keep.includes(t.id) ? `${t.label} (always there)` : t.label));
+    row.append(box, icon, document.createTextNode(keep.includes(t.id) ? tr('{label} (always there)', { label: t.label }) : t.label));
     list.append(row);
     boxes.set(t.id, box);
   }

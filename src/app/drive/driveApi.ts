@@ -4,6 +4,7 @@
  * tested against a stand-in.
  */
 
+import { tr } from '../../i18n';
 import { isZipped } from '../../io/vormFile';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -81,7 +82,7 @@ export class DriveApi {
       try {
         res = await this.fetch(url, { ...init, headers });
       } catch {
-        if (attempt >= RETRIES) throw new DriveError('Google Drive could not be reached. Check the internet connection.', 0);
+        if (attempt >= RETRIES) throw new DriveError(tr('Google Drive could not be reached. Check the internet connection.'), 0);
         await this.sleep(backoff(attempt));
         continue;
       }
@@ -238,7 +239,7 @@ export class DriveApi {
       body: JSON.stringify(metadata),
     });
     const session = start.headers.get('Location');
-    if (!session) throw new DriveError('Google Drive did not start the upload', start.status);
+    if (!session) throw new DriveError(tr('Google Drive did not start the upload'), start.status);
     let sent = 0;
     for (let failures = 0; ; ) {
       const end = Math.min(sent + CHUNK, body.length);
@@ -267,8 +268,8 @@ function driveMessage(status: number, body: string): string {
   } catch {
     // Not JSON.
   }
-  if (status === 403 && /storageQuota|quota/i.test(body)) return 'Your Google Drive is full.';
-  if (status === 401 || status === 403) return `Google Drive refused access${detail ? `: ${detail}` : ''}. Try connecting again.`;
-  if (status === 404) return 'That file is no longer in Google Drive.';
-  return `Google Drive error ${status}${detail ? `: ${detail}` : ''}`;
+  if (status === 403 && /storageQuota|quota/i.test(body)) return tr('Your Google Drive is full.');
+  if (status === 401 || status === 403) return tr('Google Drive refused access{why}. Try connecting again.', { why: detail ? `: ${detail}` : '' });
+  if (status === 404) return tr('That file is no longer in Google Drive.');
+  return tr('Google Drive error {status}{why}', { status, why: detail ? `: ${detail}` : '' });
 }

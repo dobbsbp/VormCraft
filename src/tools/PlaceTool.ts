@@ -10,6 +10,7 @@ import type { MaterialFields } from '../doc/Materials';
 import type { InferenceHints, Preview, Snap, Tool, ToolContext, ToolEvent } from './types';
 import { lineColor } from './LineTool';
 import { formatLength } from './units';
+import { inSentence, tr } from '../i18n';
 
 /** Something to place, such as a library item: parts with a paint each. */
 export interface Placeable {
@@ -110,7 +111,7 @@ export function insertPlaceable(doc: Document, p: Placeable, a: Affine): GroupId
  */
 export class PlaceTool implements Tool {
   readonly id = 'place';
-  readonly name = 'Place';
+  readonly name = tr('Place');
   private item: Placeable | null = null;
   /** The item's visible edges as segment pairs, in its own coordinates. */
   private segments: Vec3[] = [];
@@ -147,17 +148,17 @@ export class PlaceTool implements Tool {
   }
 
   hint(): string {
-    if (!this.item) return 'Choose an item in the Library to place it.';
-    const what = this.item.name.toLowerCase();
+    if (!this.item) return tr('Choose an item in the Library to place it.');
+    const what = inSentence(this.item.name);
     if (this.item.opening)
       return this.wall
-        ? `Click to put the ${what} in this wall: it cuts its own opening ${this.item.opening.sill ? `${formatLength(this.item.opening.sill)} above the floor` : 'from the floor'}. Esc cancels.`
-        : `Point at a wall to put the ${what} in it (it cuts its own opening), or click elsewhere to stand it on its own. Esc cancels.`;
-    return `Click to place the ${what}${this.item.hangs ? ' (it hangs from the point clicked)' : ''}. Arrow keys turn it 90°; type an angle to turn it exactly. Esc cancels.`;
+        ? tr('Click to put the {what} in this wall: it cuts its own opening {extra}. Esc cancels.', { what, extra: this.item.opening.sill ? tr('{formatLength} above the floor', { formatLength: formatLength(this.item.opening.sill) }) : tr('from the floor') })
+        : tr('Point at a wall to put the {what} in it (it cuts its own opening), or click elsewhere to stand it on its own. Esc cancels.', { what });
+    return tr('Click to place the {what}{extra}. Arrow keys turn it 90°; type an angle to turn it exactly. Esc cancels.', { what, extra: this.item.hangs ? tr(' (it hangs from the point clicked)') : '' });
   }
 
   vcbLabel(): string {
-    return 'Angle';
+    return tr('Angle');
   }
 
   vcbValue(): string {
@@ -191,7 +192,7 @@ export class PlaceTool implements Tool {
         } else group = insertPlaceable(doc, item, placement(item, at!, this.angle));
       },
       undefined,
-      `Place ${item.name}`,
+      tr('Place {name}', { name: item.name }),
     );
     this.wall = null;
     this.item = null;
@@ -202,13 +203,13 @@ export class PlaceTool implements Tool {
   lockAxis(): string | null {
     if (!this.item) return null;
     this.angle = (this.angle + Math.PI / 2) % (2 * Math.PI);
-    return `Turned to ${Math.round((this.angle * 180) / Math.PI)}°`;
+    return tr('Turned to {round}°', { round: Math.round((this.angle * 180) / Math.PI) });
   }
 
   typed(text: string): void {
-    if (!this.item) throw new Error('Choose an item in the Library first');
+    if (!this.item) throw new Error(tr('Choose an item in the Library first'));
     const deg = Number(text.replace(/°|deg/gi, '').trim());
-    if (!Number.isFinite(deg)) throw new Error('Type an angle in degrees, e.g. 45');
+    if (!Number.isFinite(deg)) throw new Error(tr('Type an angle in degrees, e.g. 45'));
     this.angle = ((((deg % 360) + 360) % 360) * Math.PI) / 180;
   }
 

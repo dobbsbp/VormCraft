@@ -1,5 +1,6 @@
 import { meshBounds } from '../core/ops/importMesh';
 import { UNIT_MM, type ImportUnit, type MeshObject } from '../io/meshFiles';
+import { tr } from '../i18n';
 
 export interface ImportChoice {
   unit: ImportUnit;
@@ -9,7 +10,7 @@ export interface ImportChoice {
   smooth: boolean;
 }
 
-const UNIT_LABELS: Record<ImportUnit, string> = { mm: 'Millimetres', cm: 'Centimetres', m: 'Metres', in: 'Inches', ft: 'Feet' };
+const UNIT_LABELS: Record<ImportUnit, string> = { mm: tr('Millimetres'), cm: tr('Centimetres'), m: tr('Metres'), in: tr('Inches'), ft: tr('Feet') };
 const KEY = 'vormcraft.import';
 
 function remembered(ext: string): ImportChoice {
@@ -54,23 +55,23 @@ export function showImportDialog(fileName: string, objects: readonly MeshObject[
       <h2></h2>
       <p class="note summary"></p>
       <fieldset>
-        <legend>Units in the file</legend>
-        <label class="row">One unit in the file is <select name="unit">${(Object.keys(UNIT_LABELS) as ImportUnit[]).map((u) => `<option value="${u}">${UNIT_LABELS[u]}</option>`).join('')}</select></label>
+        <legend>${tr('Units in the file')}</legend>
+        <label class="row">${tr('One unit in the file is')} <select name="unit">${(Object.keys(UNIT_LABELS) as ImportUnit[]).map((u) => `<option value="${u}">${UNIT_LABELS[u]}</option>`).join('')}</select></label>
         <p class="row size"></p>
       </fieldset>
       <fieldset>
-        <legend>Orientation</legend>
-        <label class="row"><input type="radio" name="up" value="z"> Z is up (most CAD programs, 3D printing)</label>
-        <label class="row"><input type="radio" name="up" value="y"> Y is up (Blender, many games and scanners)</label>
+        <legend>${tr('Orientation')}</legend>
+        <label class="row"><input type="radio" name="up" value="z"> ${tr('Z is up (most CAD programs, 3D printing)')}</label>
+        <label class="row"><input type="radio" name="up" value="y"> ${tr('Y is up (Blender, many games and scanners)')}</label>
       </fieldset>
-      <label class="row"><input type="checkbox" name="smooth"> Smooth curved surfaces (hide the edges between gently angled faces)</label>
+      <label class="row"><input type="checkbox" name="smooth"> ${tr('Smooth curved surfaces (hide the edges between gently angled faces)')}</label>
       <div class="buttons">
-        <button type="button" value="cancel">Cancel</button>
-        <button type="submit" value="ok" class="primary">Import</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
+        <button type="submit" value="ok" class="primary">${tr('Import')}</button>
       </div>
     </form>`;
-  dlg.querySelector('h2')!.textContent = `Import ${fileName.split(/[\\/]/).pop()}`;
-  dlg.querySelector('.summary')!.textContent = `${polygons.toLocaleString()} polygons in ${objects.length} object${objects.length === 1 ? '' : 's'}. Each object becomes a group; flat areas become single faces.`;
+  dlg.querySelector('h2')!.textContent = tr('Import {fileName}', { fileName: fileName.split(/[\\/]/).pop() });
+  dlg.querySelector('.summary')!.textContent = tr('{polygons} polygons in {objects} object{objects||s}. Each object becomes a group; flat areas become single faces.', { polygons: polygons.toLocaleString(), objects: objects.length });
   const form = dlg.querySelector('form')!;
   const unit = form.querySelector<HTMLSelectElement>('select[name="unit"]')!;
   const smooth = form.querySelector<HTMLInputElement>('input[name="smooth"]')!;
@@ -81,7 +82,7 @@ export function showImportDialog(fileName: string, objects: readonly MeshObject[
   const showSize = () => {
     const k = UNIT_MM[unit.value as ImportUnit];
     const [w, d, h] = yUp() ? [size[0], size[2], size[1]] : size;
-    dlg.querySelector('.size')!.textContent = `Size: ${fmt(w * k)} × ${fmt(d * k)} × ${fmt(h * k)} (width × depth × height)`;
+    dlg.querySelector('.size')!.textContent = tr('Size: {w} × {d} × {h} (width × depth × height)', { w: fmt(w * k), d: fmt(d * k), h: fmt(h * k) });
   };
   unit.addEventListener('change', showSize);
   form.querySelectorAll('input[name="up"]').forEach((r) => r.addEventListener('change', showSize));

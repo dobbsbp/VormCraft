@@ -5,6 +5,7 @@ import type { CurveId, FaceId, Model, VertexId } from '../model/Model';
 import { faceArea } from '../check/measure';
 import { triangulateFace } from '../triangulate';
 import { facesCoplanar, mergeFaces } from './cleanup';
+import { tr } from '../../i18n';
 
 /** An affine map p ↦ M·p + t, with M row-major 3×3. */
 export interface Affine {
@@ -63,7 +64,7 @@ export function composeAffine(a: Affine, b: Affine): Affine {
 export function invertAffine(a: Affine): Affine {
   const m = a.m;
   const d = det(m);
-  if (!(Math.abs(d) > 1e-12)) throw new Error('This shape has been flattened and cannot be turned back');
+  if (!(Math.abs(d) > 1e-12)) throw new Error(tr('This shape has been flattened and cannot be turned back'));
   const inv = [
     (m[4] * m[8] - m[5] * m[7]) / d,
     (m[2] * m[7] - m[1] * m[8]) / d,
@@ -108,7 +109,7 @@ export class BendError extends Error {}
  */
 export function transformVertices(model: Model, vertices: ReadonlySet<VertexId>, a: Affine): void {
   const mirror = det(a.m) < 0;
-  if (Math.abs(det(a.m)) < 1e-12) throw new BendError('That would flatten the geometry to nothing');
+  if (Math.abs(det(a.m)) < 1e-12) throw new BendError(tr('That would flatten the geometry to nothing'));
   const faces = new Set<FaceId>();
   const curves = new Set<CurveId>();
   for (const v of vertices) {
@@ -122,7 +123,7 @@ export function transformVertices(model: Model, vertices: ReadonlySet<VertexId>,
     }
   }
   const whole = new Set([...faces].filter((f) => model.faceVertexLoops(f).flat().every((v) => vertices.has(v))));
-  if (mirror && whole.size !== faces.size) throw new BendError('Mirroring needs whole objects: select all of it');
+  if (mirror && whole.size !== faces.size) throw new BendError(tr('Mirroring needs whole objects: select all of it'));
 
   // How each partly moved face would fold, worked out where it lies flat now.
   const cuts = new Map([...faces].filter((f) => !whole.has(f)).map((f) => [f, foldCuts(model, f)]));
@@ -151,7 +152,7 @@ export function transformVertices(model: Model, vertices: ReadonlySet<VertexId>,
     }
     if (dot(n, face.normal) <= 0 || faceArea(model, f) <= TOL * TOL) {
       undo();
-      throw new BendError('That would fold a face over or collapse it');
+      throw new BendError(tr('That would fold a face over or collapse it'));
     }
     face.normal = n;
   }
@@ -162,7 +163,7 @@ export function transformVertices(model: Model, vertices: ReadonlySet<VertexId>,
     } catch (err) {
       model.copyFrom(before);
       undo();
-      throw err instanceof BendError ? err : new BendError('That would fold a face over or collapse it');
+      throw err instanceof BendError ? err : new BendError(tr('That would fold a face over or collapse it'));
     }
   }
 
@@ -238,7 +239,7 @@ function fold(model: Model, f: FaceId, cuts: VertexId[][][], moving: ReadonlySet
     const n = flatNormal(model, [t]);
     return n !== null && dot(n, normal) > 0;
   }));
-  if (!cut) throw new BendError('That would fold a face over or collapse it');
+  if (!cut) throw new BendError(tr('That would fold a face over or collapse it'));
   model.removeFace(f);
   let parts: FaceId[] = cut.map((t, i) => model.addFace(t, [], { normal: flatNormal(model, [t])!, material, hidden, id: i === 0 ? f : undefined }));
   for (let merged = true; merged; ) {

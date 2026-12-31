@@ -4,6 +4,7 @@ import type { Document } from '../doc/Document';
 import type { Version, VersionKind, Versions } from '../doc/Versions';
 import { parseDocument, serializeDocument } from './fileFormat';
 import { hashText } from './hash';
+import { tr } from '../i18n';
 
 export { hashText };
 
@@ -61,12 +62,12 @@ export function recordVersion(doc: Document, label: string, kind: VersionKind, o
 /** The document as it was at a version. */
 export function openVersion(versions: Versions, id: number): Document {
   const v = versions.get(id);
-  if (!v) throw new Error('That version is no longer in the history');
+  if (!v) throw new Error(tr('That version is no longer in the history'));
   const file = JSON.parse(strFromU8(gunzipLimited(fromBase64(v.data)))) as { materials?: { texture?: { image: string } }[] };
   for (const m of file.materials ?? []) {
     if (m.texture?.image.startsWith(TEXTURE_REF)) {
       const image = versions.textures.get(m.texture.image.slice(TEXTURE_REF.length));
-      if (!image) throw new Error('A texture of that version is missing');
+      if (!image) throw new Error(tr('A texture of that version is missing'));
       m.texture.image = image;
     }
   }

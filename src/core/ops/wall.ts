@@ -4,6 +4,7 @@ import type { Vec3 } from '../math/vec3';
 import { Model, type FaceId } from '../model/Model';
 import { drawEdges } from './edges';
 import { pushPull } from './pushPull';
+import { tr } from '../../i18n';
 
 /** Where a wall lies against the line it is drawn along (looking along the line). */
 export type WallAlign = 'centre' | 'left' | 'right';
@@ -24,21 +25,21 @@ const MAX_MITRE = 6;
  * too sharp for the thickness, or walls that would cross each other.
  */
 export function wallFootprint(points: readonly Vec2[], thickness: number, align: WallAlign, closed: boolean): WallFootprint {
-  if (!(thickness > TOL)) throw new Error('Walls need a thickness of more than zero');
+  if (!(thickness > TOL)) throw new Error(tr('Walls need a thickness of more than zero'));
   const pts = points.filter((p, i) => i === 0 || Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) > TOL);
   if (closed && pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) <= TOL) pts.pop();
-  if (pts.length < (closed ? 3 : 2)) throw new Error(closed ? 'A closed run of walls needs at least three corners' : 'Draw at least one wall length');
+  if (pts.length < (closed ? 3 : 2)) throw new Error(closed ? tr('A closed run of walls needs at least three corners') : tr('Draw at least one wall length'));
   // Offsets of each side from the line: + is to the left.
   const [left, right] = align === 'centre' ? [thickness / 2, -thickness / 2] : align === 'left' ? [thickness, 0] : [0, -thickness];
   const a = offsetLine(pts, left, closed);
   const b = offsetLine(pts, right, closed);
   if (!closed) {
     const outline = [...a, ...b.reverse()];
-    if (selfCrosses(outline)) throw new Error('These walls would run into each other');
+    if (selfCrosses(outline)) throw new Error(tr('These walls would run into each other'));
     return { outer: outline };
   }
   const [outer, inner] = Math.abs(area(a)) >= Math.abs(area(b)) ? [a, b] : [b, a];
-  if (selfCrosses(outer) || selfCrosses(inner)) throw new Error('These walls would run into each other');
+  if (selfCrosses(outer) || selfCrosses(inner)) throw new Error(tr('These walls would run into each other'));
   return { outer, inner };
 }
 
@@ -59,9 +60,9 @@ function offsetLine(pts: readonly Vec2[], d: number, closed: boolean): Vec2[] {
     if (!before) return [p[0] + after[0] * d, p[1] + after[1] * d];
     if (!after) return [p[0] + before[0] * d, p[1] + before[1] * d];
     const dotN = before[0] * after[0] + before[1] * after[1];
-    if (dotN < -1 + 1e-9) throw new Error('A wall cannot turn straight back on itself');
+    if (dotN < -1 + 1e-9) throw new Error(tr('A wall cannot turn straight back on itself'));
     const m: Vec2 = [(before[0] + after[0]) / (1 + dotN), (before[1] + after[1]) / (1 + dotN)];
-    if (Math.hypot(m[0], m[1]) > MAX_MITRE) throw new Error('A corner is too sharp for walls this thick: make the angle wider');
+    if (Math.hypot(m[0], m[1]) > MAX_MITRE) throw new Error(tr('A corner is too sharp for walls this thick: make the angle wider'));
     return [p[0] + m[0] * d, p[1] + m[1] * d];
   });
 }
@@ -85,7 +86,7 @@ function selfCrosses(loop: readonly Vec2[]): boolean {
  * `height`. Returns the model (to be put in a group) and its faces.
  */
 export function buildWalls(points: readonly Vec3[], thickness: number, height: number, align: WallAlign, closed: boolean): { model: Model; faces: FaceId[] } {
-  if (!(height > TOL)) throw new Error('Walls need a height of more than zero');
+  if (!(height > TOL)) throw new Error(tr('Walls need a height of more than zero'));
   const z = points[0][2];
   const fp = wallFootprint(
     points.map((p): Vec2 => [p[0], p[1]]),
@@ -96,13 +97,13 @@ export function buildWalls(points: readonly Vec3[], thickness: number, height: n
   const model = new Model();
   const at = (p: Vec2): Vec3 => [p[0], p[1], z];
   const base = drawEdges(model, [...fp.outer.map(at), at(fp.outer[0])]).faces;
-  if (base.length !== 1) throw new Error('Could not make the walls');
+  if (base.length !== 1) throw new Error(tr('Could not make the walls'));
   let floor = base[0];
   if (fp.inner) {
     const made = drawEdges(model, [...fp.inner.map(at), at(fp.inner[0])]).faces;
     // The inside outline splits the floor: drop the middle, keeping the ring.
     const middle = made.find((f) => model.faceVertexLoops(f).length === 1 && model.faceVertexLoops(f)[0].length === fp.inner!.length && f !== floor);
-    if (middle === undefined) throw new Error('Could not make the walls');
+    if (middle === undefined) throw new Error(tr('Could not make the walls'));
     model.removeFace(middle);
     floor = [...model.faces.keys()][0];
   }

@@ -1,3 +1,4 @@
+import { trName } from '../i18n';
 import type { LibraryItem, Room } from './catalog';
 
 export interface LibraryHit {
@@ -11,7 +12,8 @@ export function words(text: string): string[] {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .split(/[^a-z0-9]+/)
+    .normalize('NFC')
+    .split(/[^\p{L}\p{N}\p{M}]+/u)
     .filter(Boolean)
     .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
 }
@@ -43,6 +45,8 @@ function wordScore(q: string, targets: readonly string[], exact: number): number
   for (const t of targets) {
     if (t === q) return exact;
     if (q.length >= 2 && t.startsWith(q)) best = Math.max(best, exact * 0.8);
+    // Languages written without spaces: anywhere in the text.
+    else if (/[^\u0000-\u024f]/.test(q) && t.includes(q)) best = Math.max(best, exact * 0.7);
     else if (allowedTypos(q) && editDistance(q, t, allowedTypos(q)) <= allowedTypos(q)) best = Math.max(best, exact * 0.5);
   }
   return best;
@@ -55,6 +59,9 @@ interface Indexed {
   other: string[];
 }
 
+/** The words of a name in English and in the language in use. */
+const both = (name: string): string[] => [...new Set([...words(name), ...words(trName(name))])];
+
 const indexCache = new WeakMap<readonly LibraryItem[], Indexed[]>();
 
 function index(items: readonly LibraryItem[]): Indexed[] {
@@ -62,9 +69,9 @@ function index(items: readonly LibraryItem[]): Indexed[] {
   if (!idx) {
     idx = items.map((item) => ({
       item,
-      name: words(item.name),
+      name: both(item.name),
       tags: item.tags.flatMap(words),
-      other: [item.subcategory, item.category, ...item.rooms, ...(item.variants ?? []).map((v) => v.name)].flatMap(words),
+      other: [item.subcategory, item.category, ...item.rooms, ...(item.variants ?? []).map((v) => v.name)].flatMap(both),
     }));
     indexCache.set(items, idx);
   }

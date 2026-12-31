@@ -10,6 +10,7 @@ import { drawingPlane, pointOnPlane } from './geom';
 import { closedSegments } from './RectangleTool';
 import type { InferenceHints, Preview, Tool, ToolContext, ToolEvent } from './types';
 import { formatLength, parseLength } from './units';
+import { tr } from '../i18n';
 
 /** What is being offset: a face's loops, or a chain of selected edges within a plane. */
 type Source = { kind: 'face'; face: FaceId; plane: Plane } | { kind: 'edges'; edges: HalfEdgeId[]; chain: EdgeChain; plane: Plane };
@@ -23,7 +24,7 @@ type Source = { kind: 'face'; face: FaceId; plane: Plane } | { kind: 'edges'; ed
  */
 export class OffsetTool implements Tool {
   readonly id = 'offset';
-  readonly name = 'Offset';
+  readonly name = tr('Offset');
   readonly dragIsClick = true;
   private hover: FaceId | null = null;
   /** `distance` is signed: for a face, positive is inward; for edges, positive is the chain's left. */
@@ -39,13 +40,13 @@ export class OffsetTool implements Tool {
   }
 
   hint(): string {
-    if (this.active?.source.kind === 'edges') return 'Move to the side and click, or type a distance and press Enter (negative goes to the other side).';
-    if (this.active) return 'Move in or out and click, or type a distance and press Enter (negative goes outward).';
-    return this.edgeMode() ? 'Click to start offsetting the selected edges.' : 'Click a face to offset its edges (or select edges first to offset just those).';
+    if (this.active?.source.kind === 'edges') return tr('Move to the side and click, or type a distance and press Enter (negative goes to the other side).');
+    if (this.active) return tr('Move in or out and click, or type a distance and press Enter (negative goes outward).');
+    return this.edgeMode() ? tr('Click to start offsetting the selected edges.') : tr('Click a face to offset its edges (or select edges first to offset just those).');
   }
 
   vcbLabel(): string {
-    return 'Distance';
+    return tr('Distance');
   }
 
   vcbValue(): string {
@@ -131,18 +132,18 @@ export class OffsetTool implements Tool {
     if (Math.abs(dir[2]) < 1e-6) return { kind: 'edges', edges, chain, plane: drawingPlane(pts[0], [0, 0, 1]) };
     // A free sloping or upright line: the plane through it that faces the camera.
     const toward = sub(e.ray.dir, scale(dir, dot(e.ray.dir, dir)));
-    if (length(toward) < 1e-9) throw new Error('Look at the edge from the side to offset it');
+    if (length(toward) < 1e-9) throw new Error(tr('Look at the edge from the side to offset it'));
     return { kind: 'edges', edges, chain, plane: makePlane(pts[0], normalize(scale(toward, -1))) };
   }
 
   typed(text: string): void {
     const d = parseLength(text);
-    if (d === undefined || Math.abs(d) <= TOL) throw new Error('Type a distance (e.g. 5 inward, -5 outward)');
+    if (d === undefined || Math.abs(d) <= TOL) throw new Error(tr('Type a distance (e.g. 5 inward, -5 outward)'));
     // For edges the typed distance goes to the side the cursor is on.
     const signed = (s: Source, current: number) => (s.kind === 'edges' ? d * (current < 0 ? -1 : 1) : d);
     if (this.active) this.commit(this.active.source, signed(this.active.source, this.active.distance));
     else if (this.last) this.commit(this.last.source, signed(this.last.source, this.last.distance), this.last.base);
-    else throw new Error(this.edgeMode() ? 'Click to start, then type the distance' : 'Click a face first, then type the distance');
+    else throw new Error(this.edgeMode() ? tr('Click to start, then type the distance') : tr('Click a face first, then type the distance'));
   }
 
   private commit(source: Source, distance: number, base?: DocumentSnapshot): void {

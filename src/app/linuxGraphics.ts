@@ -1,4 +1,5 @@
 import { isTauri } from './files';
+import { tr } from '../i18n';
 
 /**
  * The Linux app's graphics chips, found by the shell (src-tauri/src/gpu.rs) from Linux itself,
@@ -36,12 +37,12 @@ export async function linuxGraphics(): Promise<LinuxGraphics | null> {
 /** One line for About and Settings, e.g. "NVIDIA GeForce RTX 3050 (in use) · Intel Iris Xe Graphics (also in this computer)". */
 export function describeLinuxGraphics(g: LinuxGraphics): string {
   const named = (c: LinuxCard) => c.name;
-  if (g.cards.length === 0) return g.software ? 'none found (drawing in software)' : 'not known (the system’s web engine hides it)';
+  if (g.cards.length === 0) return g.software ? tr('none found (drawing in software)') : tr('not known (the system’s web engine hides it)');
   const used = g.checked ? g.cards.filter((c) => c.in_use) : [];
   const others = g.cards.filter((c) => !used.includes(c));
-  if (g.checked && g.software) return `none in use (drawing in software) · ${g.cards.map(named).join(', ')} (in this computer)`;
-  if (used.length === 0) return `${g.cards.map(named).join(', ')} (which one draws is not known)`;
-  const parts = [`${used.map(named).join(' and ')} (in use)`];
-  if (others.length) parts.push(`${others.map(named).join(', ')} (also in this computer)`);
+  if (g.checked && g.software) return tr('none in use (drawing in software) · {cards} (in this computer)', { cards: g.cards.map(named).join(', ') });
+  if (used.length === 0) return tr('{cards} (which one draws is not known)', { cards: g.cards.map(named).join(', ') });
+  const parts = [tr('{used} (in use)', { used: used.map(named).join(' and ') })];
+  if (others.length) parts.push(tr('{others} (also in this computer)', { others: others.map(named).join(', ') }));
   return parts.join(' · ');
 }

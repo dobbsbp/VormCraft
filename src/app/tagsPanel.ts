@@ -1,5 +1,6 @@
 import type { TagId } from '../doc/Tags';
 import type { ToolController } from '../tools/ToolController';
+import { tr } from '../i18n';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const e = Object.assign(document.createElement(tag), props);
@@ -43,36 +44,36 @@ export class TagsPanel {
     if (this.shown && this.root.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement && document.activeElement.type !== 'checkbox') return;
     this.shown = key;
 
-    const close = el('button', { type: 'button', className: 'panel-close', title: 'Close', ariaLabel: 'Close tags' }, '×');
+    const close = el('button', { type: 'button', className: 'panel-close', title: tr('Close'), ariaLabel: tr('Close tags') }, '×');
     close.addEventListener('click', () => this.toggle(false));
 
     const selectedTags = new Set(selected.map((id) => c.doc.groups.get(id)?.tag));
     const row = (id: TagId | undefined, name: string, hidden: boolean, count: number) => {
-      const box = el('input', { type: 'checkbox', checked: !hidden, disabled: id === undefined, title: id === undefined ? 'Untagged groups are always shown (hide them one by one)' : hidden ? 'Show everything with this tag' : 'Hide everything with this tag' });
+      const box = el('input', { type: 'checkbox', checked: !hidden, disabled: id === undefined, title: id === undefined ? tr('Untagged groups are always shown (hide them one by one)') : hidden ? tr('Show everything with this tag') : tr('Hide everything with this tag') });
       if (id !== undefined) box.addEventListener('change', () => c.setTagHidden(id, !box.checked));
-      const label = el('button', { type: 'button', className: 'scene-name', title: id === undefined ? 'Groups with no tag' : 'Double-click to rename' }, name);
+      const label = el('button', { type: 'button', className: 'scene-name', title: id === undefined ? tr('Groups with no tag') : tr('Double-click to rename') }, name);
       if (id !== undefined) label.addEventListener('dblclick', () => this.rename(label, id, name));
       label.setAttribute('aria-pressed', String(selected.length > 0 && selectedTags.size === 1 && selectedTags.has(id)));
-      const n = el('span', { className: 'tag-count', title: `${count} ${count === 1 ? 'group' : 'groups'}` }, String(count));
-      const assign = this.iconButton('⤵', id === undefined ? 'Untag the selected groups' : `Give the selected groups the tag ${name}`, selected.length === 0, () => c.tagSelection(id));
-      const del = id === undefined ? el('span', { className: 'scene-icon' }) : this.iconButton('✕', `Delete the tag ${name} (its groups stay, untagged)`, false, () => c.deleteTag(id));
+      const n = el('span', { className: 'tag-count', title: tr('{count} {count|group|groups}', { count }) }, String(count));
+      const assign = this.iconButton('⤵', id === undefined ? tr('Untag the selected groups') : tr('Give the selected groups the tag {name}', { name }), selected.length === 0, () => c.tagSelection(id));
+      const del = id === undefined ? el('span', { className: 'scene-icon' }) : this.iconButton('✕', tr('Delete the tag {name} (its groups stay, untagged)', { name }), false, () => c.deleteTag(id));
       return el('li', { className: 'scene-row tag-row' }, box, label, n, assign, del);
     };
     const untagged = [...c.doc.groups.items.values()].filter((g) => g.tag === undefined).length;
-    const list = el('ol', { className: 'scene-list' }, row(undefined, 'Untagged', false, untagged), ...tags.items.map((t) => row(t.id, t.name, !!t.hidden, use.get(t.id) ?? 0)));
+    const list = el('ol', { className: 'scene-list' }, row(undefined, tr('Untagged'), false, untagged), ...tags.items.map((t) => row(t.id, t.name, !!t.hidden, use.get(t.id) ?? 0)));
 
-    const add = el('button', { type: 'button', className: 'panel-button' }, '+ Add tag');
-    add.title = selected.length ? 'Add a tag and give it to the selected groups' : 'Add a tag';
+    const add = el('button', { type: 'button', className: 'panel-button' }, tr('+ Add tag'));
+    add.title = selected.length ? tr('Add a tag and give it to the selected groups') : tr('Add a tag');
     add.addEventListener('click', () => {
       const id = c.addTag();
       if (id !== null && selected.length) c.tagSelection(id);
     });
 
     this.root.replaceChildren(
-      el('div', { className: 'panel-head' }, el('h2', {}, 'Tags'), close),
+      el('div', { className: 'panel-head' }, el('h2', {}, tr('Tags')), close),
       list,
       el('div', { className: 'panel-row' }, add),
-      el('p', { className: 'panel-note' }, 'Untick a tag to hide every group carrying it. Select groups, then ⤵ to give them a tag (also in Entity Info). Geometry outside groups has no tag: group it first.'),
+      el('p', { className: 'panel-note' }, tr('Untick a tag to hide every group carrying it. Select groups, then ⤵ to give them a tag (also in Entity Info). Geometry outside groups has no tag: group it first.')),
     );
   }
 

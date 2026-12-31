@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import { DRIVE_SCOPE, type TokenSource } from './driveApi';
 import { accessDeniedMessage } from './preview';
 
@@ -43,7 +44,7 @@ export interface GoogleAuth {
 /** Sign-in was needed but could not be done without the person (the token ran out). */
 export class SignInNeeded extends Error {
   constructor() {
-    super('Google Drive needs you to sign in again: use the Google Drive button.');
+    super(tr('Google Drive needs you to sign in again: use the Google Drive button.'));
   }
 }
 
@@ -59,7 +60,7 @@ function loadGis(): Promise<Gis> {
     s.onload = () => resolve((window as unknown as { google: Gis }).google);
     s.onerror = () => {
       gisLoading = null;
-      reject(new Error('Google sign-in could not be loaded. Check the internet connection.'));
+      reject(new Error(tr('Google sign-in could not be loaded. Check the internet connection.')));
     };
     document.head.append(s);
   });
@@ -102,11 +103,11 @@ export class WebGoogleAuth implements GoogleAuth {
           this.token = r.access_token;
           this.expires = Date.now() + (r.expires_in ?? 3600) * 1000;
           resolve(r.access_token);
-        } else reject(new Error(r.error === 'access_denied' ? accessDeniedMessage() : `Google sign-in failed${r.error_description ? `: ${r.error_description}` : ''}`));
+        } else reject(new Error(r.error === 'access_denied' ? accessDeniedMessage() : tr('Google sign-in failed{why}', { why: r.error_description ? `: ${r.error_description}` : '' })));
       };
       this.client ??= gis.accounts.oauth2.initTokenClient({ client_id: GOOGLE_WEB_CLIENT_ID, scope: DRIVE_SCOPE, callback: done });
       this.client.callback = done;
-      this.client.error_callback = (e) => reject(new Error(e.type === 'popup_closed' ? 'Google sign-in was closed before it finished.' : e.type === 'popup_failed_to_open' ? 'The browser blocked Google’s sign-in window. Allow pop-ups for this site and try again.' : 'Google sign-in did not finish.'));
+      this.client.error_callback = (e) => reject(new Error(e.type === 'popup_closed' ? tr('Google sign-in was closed before it finished.') : e.type === 'popup_failed_to_open' ? tr('The browser blocked Google’s sign-in window. Allow pop-ups for this site and try again.') : tr('Google sign-in did not finish.')));
       this.client.requestAccessToken({ prompt: chooseAccount ? 'select_account' : '', login_hint: chooseAccount ? undefined : this.hint });
     });
   }

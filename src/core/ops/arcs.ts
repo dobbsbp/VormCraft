@@ -3,6 +3,7 @@ import { TOL } from '../math/tolerance';
 import { cross, distance, length, normalize, sub, type Vec3 } from '../math/vec3';
 import type { Model } from '../model/Model';
 import { drawEdges, type DrawEdgesResult } from './edges';
+import { tr } from '../../i18n';
 
 export const DEFAULT_ARC_SEGMENTS = 12;
 
@@ -32,8 +33,8 @@ export function arcFromBulge(plane: Plane, a: Vec3, b: Vec3, bulge: number): Arc
   const A = toPlane2D(plane, a);
   const B = toPlane2D(plane, b);
   const c = Math.hypot(B[0] - A[0], B[1] - A[1]);
-  if (c <= TOL) throw new Error('The arc needs two different end points');
-  if (Math.abs(bulge) <= TOL) throw new Error('The arc needs a bulge');
+  if (c <= TOL) throw new Error(tr('The arc needs two different end points'));
+  if (Math.abs(bulge) <= TOL) throw new Error(tr('The arc needs a bulge'));
   const s = Math.abs(bulge);
   const r = (c * c) / (8 * s) + s / 2;
   // Unit chord direction and its left normal.
@@ -62,7 +63,7 @@ export function arcFromBulge(plane: Plane, a: Vec3, b: Vec3, bulge: number): Arc
 /** Arc through three points (start, a point on the arc, end); the plane is the points' plane. */
 export function arcThroughPoints(a: Vec3, m: Vec3, b: Vec3): Arc {
   const n = cross(sub(m, a), sub(b, a));
-  if (length(n) <= TOL * Math.max(distance(a, b), 1)) throw new Error('The three points are in a line');
+  if (length(n) <= TOL * Math.max(distance(a, b), 1)) throw new Error(tr('The three points are in a line'));
   let plane = makePlane(a, normalize(n));
   const [A, M, B] = [a, m, b].map((p) => toPlane2D(plane, p));
   // Circumcentre in 2D.
@@ -84,7 +85,7 @@ export function arcAroundCenter(plane: Plane, center: Vec3, start: Vec3, sweep: 
   const p = { ...plane, origin: center };
   const S = toPlane2D(p, start);
   const r = Math.hypot(S[0], S[1]);
-  if (r <= TOL) throw new Error('The arc needs a radius');
+  if (r <= TOL) throw new Error(tr('The arc needs a radius'));
   return { plane: p, radius: r, start: Math.atan2(S[1], S[0]), sweep };
 }
 
@@ -109,7 +110,7 @@ export function drawArc(model: Model, arc: Arc, segments = DEFAULT_ARC_SEGMENTS)
  * face it is drawn on). The arc keeps its true circle.
  */
 export function drawPie(model: Model, arc: Arc, segments = DEFAULT_ARC_SEGMENTS): DrawEdgesResult {
-  if (Math.abs(arc.sweep) >= 2 * Math.PI - 1e-9) throw new Error('A pie must be less than a full circle');
+  if (Math.abs(arc.sweep) >= 2 * Math.PI - 1e-9) throw new Error(tr('A pie must be less than a full circle'));
   const n = Math.max(1, Math.round(segments));
   const pts = arcPoints(arc, n);
   const a = drawArc(model, arc, n);

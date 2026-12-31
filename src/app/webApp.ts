@@ -1,6 +1,7 @@
 import { confirmDialog, messageDialog, progressDialog } from './dialogs';
 import { isTauri } from './files';
 import { renderNotes } from './releaseNotes';
+import { tr } from '../i18n';
 
 /**
  * The web version as an installed app: works offline (a service worker keeps this version's files
@@ -51,37 +52,37 @@ export interface WebUpdateHooks {
 export async function checkWebUpdate(hooks: WebUpdateHooks, current: string, quiet: boolean): Promise<void> {
   const reg = registration;
   if (!reg) {
-    if (!quiet) await messageDialog('Updates', 'This copy of VormCraft is not set up to update itself here. Reload the page to get the newest version.');
+    if (!quiet) await messageDialog(tr('Updates'), tr('This copy of VormCraft is not set up to update itself here. Reload the page to get the newest version.'));
     return;
   }
-  const progress = quiet ? null : progressDialog('Checking for updates', 'Looking for a newer version of VormCraft…');
+  const progress = quiet ? null : progressDialog(tr('Checking for updates'), tr('Looking for a newer version of VormCraft…'));
   try {
     await reg.update();
     await installed(reg);
   } catch {
     progress?.close();
-    if (!quiet) await messageDialog('Could not check for updates', 'The VormCraft website could not be reached. Check your internet connection and try again. (VormCraft keeps working offline.)');
+    if (!quiet) await messageDialog(tr('Could not check for updates'), tr('The VormCraft website could not be reached. Check your internet connection and try again. (VormCraft keeps working offline.)'));
     return;
   }
   progress?.close();
   const waiting = reg.waiting;
   if (!waiting) {
-    if (!quiet) await messageDialog('You’re up to date', `VormCraft ${current} is the latest version.`);
+    if (!quiet) await messageDialog(tr('You’re up to date'), tr('VormCraft {current} is the latest version.', { current }));
     return;
   }
-  let next = { version: 'A new version', notes: '' };
+  let next = { version: tr('A new version'), notes: '' };
   try {
     next = await (await fetch('./version.json', { cache: 'no-store' })).json();
   } catch {
     // Offline after downloading: switch without notes.
   }
   const after = document.createElement('p');
-  after.textContent = 'VormCraft will restart into the new version.';
+  after.textContent = tr('VormCraft will restart into the new version.');
   const ok = await confirmDialog(
-    `VormCraft ${next.version} is available`,
-    `You have ${current}.${next.notes ? ' What’s new:' : ''}`,
-    'Restart now',
-    'Later',
+    tr('VormCraft {version} is available', { version: next.version }),
+    tr('You have {current}.{extra}', { current, extra: next.notes ? tr(' What’s new:') : '' }),
+    tr('Restart now'),
+    tr('Later'),
     [...(next.notes ? [renderNotes(next.notes)] : []), after],
   );
   if (!ok || !(await hooks.beforeInstall())) return;

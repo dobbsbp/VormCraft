@@ -3,6 +3,7 @@ import type { GroupId } from '../doc/Groups';
 import { smoothSurface } from '../core/model/surfaces';
 import { paintFaces } from '../core/ops/materials';
 import type { Preview, Tool, ToolContext, ToolEvent } from './types';
+import { tr } from '../i18n';
 
 /**
  * Paint Bucket: click a face to paint it with the current material (a whole curved surface at
@@ -12,7 +13,7 @@ import type { Preview, Tool, ToolContext, ToolEvent } from './types';
  */
 export class PaintTool implements Tool {
   readonly id = 'paint';
-  readonly name = 'Paint Bucket';
+  readonly name = tr('Paint Bucket');
   private hover: FaceId[] = [];
   private hoverGroup: GroupId | null = null;
 
@@ -23,7 +24,7 @@ export class PaintTool implements Tool {
   ) {}
 
   hint(): string {
-    return 'Click a face to paint it. Shift: every face with the same paint. Ctrl: connected faces with the same paint. Alt: pick up a face’s paint.';
+    return tr('Click a face to paint it. Shift: every face with the same paint. Ctrl: connected faces with the same paint. Alt: pick up a face’s paint.');
   }
 
   vcbLabel(): string {
@@ -63,14 +64,14 @@ export class PaintTool implements Tool {
         return;
       }
       const material = this.current();
-      if (material !== undefined && !this.ctx.doc.materials.get(material)) throw new Error('That material no longer exists: pick another');
+      if (material !== undefined && !this.ctx.doc.materials.get(material)) throw new Error(tr('That material no longer exists: pick another'));
       this.ctx.apply(
         () => {
           if (material === undefined) delete group.material;
           else group.material = material;
         },
         undefined,
-        'Paint',
+        tr('Paint'),
       );
       return;
     }
@@ -80,13 +81,13 @@ export class PaintTool implements Tool {
       return;
     }
     const material = this.current();
-    if (material !== undefined && !this.ctx.doc.materials.get(material)) throw new Error('That material no longer exists: pick another');
+    if (material !== undefined && !this.ctx.doc.materials.get(material)) throw new Error(tr('That material no longer exists: pick another'));
     const faces = this.targets(e.face, e);
-    this.ctx.apply(() => paintFaces(this.ctx.doc.model, faces, material), undefined, 'Paint');
+    this.ctx.apply(() => paintFaces(this.ctx.doc.model, faces, material), undefined, tr('Paint'));
   }
 
   typed(): void {
-    throw new Error('Paint Bucket takes no typed value: click a face');
+    throw new Error(tr('Paint Bucket takes no typed value: click a face'));
   }
 
   cancel(): void {}

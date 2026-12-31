@@ -1,4 +1,5 @@
 import type { SkpStats } from '../io/skpImport';
+import { tr } from '../i18n';
 
 export interface SkpChoice {
   scenes: boolean;
@@ -33,7 +34,7 @@ export function showSkpDialog(fileName: string, stats: SkpStats, count: (leaveOu
   } catch {
     // Defaults.
   }
-  const n = (x: number) => (Number.isFinite(x) ? x.toLocaleString() : 'millions of');
+  const n = (x: number) => (Number.isFinite(x) ? x.toLocaleString() : tr('millions of'));
   const dlg = document.createElement('dialog');
   dlg.className = 'modal';
   dlg.innerHTML = `
@@ -41,29 +42,29 @@ export function showSkpDialog(fileName: string, stats: SkpStats, count: (leaveOu
       <h2></h2>
       <p class="note summary pre"></p>
       <div class="heavy" hidden>
-        <p class="note">These are placed so often that they make up most of the model. Leave out:</p>
+        <p class="note">${tr('These are placed so often that they make up most of the model. Leave out:')}</p>
         <div class="rows"></div>
         <p class="note total"></p>
       </div>
       <p class="check bad warning" hidden></p>
       <div class="tags" hidden>
-        <p class="note">Tags (layers). Everything on every tag comes in; unticked tags start hidden (show them in the Tags panel):</p>
+        <p class="note">${tr('Tags (layers). Everything on every tag comes in; unticked tags start hidden (show them in the Tags panel):')}</p>
         <div class="rows"></div>
       </div>
       <p class="check bad missing" hidden></p>
-      <label class="row"><input type="checkbox" name="scenes"> Bring in its scenes (camera views)</label>
-      <label class="row"><input type="checkbox" name="guides"> Bring in its guides</label>
-      <p class="note">The file comes in as a group, with its groups and components inside as groups of their own, with their paint and tags.</p>
+      <label class="row"><input type="checkbox" name="scenes"> ${tr('Bring in its scenes (camera views)')}</label>
+      <label class="row"><input type="checkbox" name="guides"> ${tr('Bring in its guides')}</label>
+      <p class="note">${tr('The file comes in as a group, with its groups and components inside as groups of their own, with their paint and tags.')}</p>
       <div class="buttons">
-        <button type="button" value="cancel">Cancel</button>
-        <button type="submit" value="ok" class="primary">Import</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
+        <button type="submit" value="ok" class="primary">${tr('Import')}</button>
       </div>
     </form>`;
-  dlg.querySelector('h2')!.textContent = `Import ${fileName.split(/[\\/]/).pop()}`;
+  dlg.querySelector('h2')!.textContent = tr('Import {fileName}', { fileName: fileName.split(/[\\/]/).pop() });
   const year = /^\{?(\d+)\./.exec(stats.version)?.[1];
   dlg.querySelector('.summary')!.textContent = [
-    `SketchUp ${year ? `20${year.padStart(2, '0')}` : stats.version} file${stats.units ? `, drawn in ${stats.units.toLowerCase()}s` : ''}.`,
-    `${n(stats.placedFaces)} faces in ${n(stats.placements)} placed groups and components; ${n(stats.materials)} materials, ${n(stats.scenes)} scenes, ${n(stats.guides)} guides.`,
+    tr('SketchUp {version} file{drawn}.', { version: year ? `20${year.padStart(2, '0')}` : stats.version, drawn: stats.units ? tr(', drawn in {units}', { units: `${stats.units.toLowerCase()}s` }) : '' }),
+    tr('{placedFaces} faces in {placements} placed groups and components; {materials} materials, {scenes} scenes, {guides} guides.', { placedFaces: n(stats.placedFaces), placements: n(stats.placements), materials: n(stats.materials), scenes: n(stats.scenes), guides: n(stats.guides) }),
   ].join('\n');
   const form = dlg.querySelector('form')!;
   const box = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
@@ -81,7 +82,7 @@ export function showSkpDialog(fileName: string, stats: SkpStats, count: (leaveOu
       const box = document.createElement('input');
       box.type = 'checkbox';
       box.checked = !t.hidden;
-      label.append(box, ` ${t.name}: ${n(t.placements)} ${t.placements === 1 ? 'group' : 'groups'}${t.hidden ? ' (hidden in the file)' : ''}`);
+      label.append(box, tr(' {name}: {placements} {placements2|group|groups}{extra}', { name: t.name, placements: n(t.placements), placements2: t.placements, extra: t.hidden ? tr(' (hidden in the file)') : '' }));
       panel.querySelector('.rows')!.append(label);
       tagBoxes.push({ name: t.name, box });
     }
@@ -89,7 +90,7 @@ export function showSkpDialog(fileName: string, stats: SkpStats, count: (leaveOu
   if (stats.missing) {
     const missing = dlg.querySelector<HTMLElement>('.missing')!;
     missing.hidden = false;
-    missing.textContent = `${n(stats.missing)} placed ${stats.missing === 1 ? 'group or component refers' : 'groups or components refer'} to something missing from the file, so ${stats.missing === 1 ? 'it cannot' : 'they cannot'} be brought in.`;
+    missing.textContent = tr('{missing} placed {missing2|group or component refers|groups or components refer} to something missing from the file, so {missing2|it cannot|they cannot} be brought in.', { missing: n(stats.missing), missing2: stats.missing });
   }
   const ok = form.querySelector<HTMLButtonElement>('button[value="ok"]')!;
   const warning = dlg.querySelector<HTMLElement>('.warning')!;
@@ -103,7 +104,7 @@ export function showSkpDialog(fileName: string, stats: SkpStats, count: (leaveOu
       const box = document.createElement('input');
       box.type = 'checkbox';
       box.checked = suggested.includes(h.id);
-      label.append(box, ` ${h.name}: ${n(h.copies)} copies, ${n(h.faces)} faces`);
+      label.append(box, tr(' {name}: {copies} copies, {faces} faces', { name: h.name, copies: n(h.copies), faces: n(h.faces) }));
       panel.querySelector('.rows')!.append(label);
       heavyBoxes.push({ id: h.id, box });
     }
@@ -112,14 +113,14 @@ export function showSkpDialog(fileName: string, stats: SkpStats, count: (leaveOu
   const update = () => {
     const faces = heavyBoxes.length ? count(leaveOut()) : stats.placedFaces;
     const total = dlg.querySelector<HTMLElement>('.heavy .total')!;
-    total.textContent = `The model comes in with ${n(faces)} faces.`;
+    total.textContent = tr('The model comes in with {faces} faces.', { faces: n(faces) });
     warning.hidden = faces <= LARGE_SKP;
     ok.disabled = faces > MAX_SKP;
-    ok.textContent = faces > LARGE_SKP && faces <= MAX_SKP ? 'Import anyway' : 'Import';
+    ok.textContent = faces > LARGE_SKP && faces <= MAX_SKP ? tr('Import anyway') : tr('Import');
     if (faces > MAX_SKP) {
-      warning.textContent = `This model is too large to import: ${n(faces)} faces once every copy of its components is placed (${n(stats.definitionFaces)} drawn), and VormCraft can hold about ${n(MAX_SKP)}.${heavyBoxes.length ? ' Leave out more of the parts above.' : ''}`;
+      warning.textContent = tr('This model is too large to import: {faces} faces once every copy of its components is placed ({definitionFaces} drawn), and VormCraft can hold about {MAX_SKP}.{extra}', { faces: n(faces), definitionFaces: n(stats.definitionFaces), MAX_SKP: n(MAX_SKP), extra: heavyBoxes.length ? tr(' Leave out more of the parts above.') : '' });
     } else {
-      warning.textContent = `This is a large model: every copy of a SketchUp component is imported as geometry of its own (${n(stats.definitionFaces)} faces drawn, ${n(faces)} once placed). Importing may take a while and make VormCraft slow.`;
+      warning.textContent = tr('This is a large model: every copy of a SketchUp component is imported as geometry of its own ({definitionFaces} faces drawn, {faces} once placed). Importing may take a while and make VormCraft slow.', { definitionFaces: n(stats.definitionFaces), faces: n(faces) });
     }
   };
   for (const h of heavyBoxes) h.box.addEventListener('change', update);

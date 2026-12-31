@@ -6,6 +6,7 @@ import { FileCommands } from '../src/app/fileCommands';
 import type { FileHost } from '../src/app/files';
 import { cleanSettings, DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '../src/app/settings';
 import { drawRectangle, GROUND_PLANE, initBooleanKernel } from '../src/core';
+import { setLanguage } from '../src/i18n';
 import { parseDocument, serializeDocument, WRITE_VERSION, WRITE_ZIPPED } from '../src/io/fileFormat';
 import { isZipped } from '../src/io/vormFile';
 import { harness } from './helpers/tools';
@@ -150,6 +151,89 @@ describe('autosave', () => {
     const r = found[0];
     h.files.recovered(parseDocument(r.text), r.name, r.path);
     expect(h.controller.dirty).toBe(true);
+  });
+
+  it('a design never named is recovered under the name for that in the language now in use', async () => {
+    try {
+      setLanguage('es', { Untitled: 'Sin título' });
+      const h = setup();
+      h.change();
+      await h.saver.tick();
+      expect(JSON.parse([...h.store.files.values()][0].text).autosave.name).toBe('Untitled');
+      setLanguage('id', { Untitled: 'Tanpa Judul' });
+      expect((await h.saver.recoverable()).map((r) => r.name)).toEqual(['Tanpa Judul']);
+    } finally {
+      setLanguage('en', {});
+    }
+  });
+});
+
+describe('restarting into another language', () => {
+  /** The restart: a new session on the same backup folder and files. */
+  async function restarted(h: ReturnType<typeof setup>) {
+    const design = JSON.parse(JSON.stringify(h.files.openDesign()));
+    const file = (await h.saver.handOver())!;
+    const next = setup({ history: false });
+    next.store.files = h.store.files;
+    next.host.files = h.host.files;
+    await next.files.resume(parseDocument(await next.saver.takeOver(file, design.dirty)), design);
+    return next;
+  }
+
+  it('unsaved work goes on, with its undo steps, its copy kept until it is saved', async () => {
+    const h = setup({ history: false, autosave: false });
+    h.change();
+    const next = await restarted(h);
+    expect(next.doc.root.faces.size).toBe(1);
+    expect([next.files.name, next.controller.dirty, next.files.where().kind]).toEqual(['Untitled', true, 'nowhere']);
+    expect(next.store.files.size).toBe(1);
+    next.controller.undo();
+    expect(next.doc.root.faces.size).toBe(0);
+    await next.files.save();
+    expect(next.store.files.size).toBe(0);
+  });
+
+  it('a saved design is open again from its place, still saved, and leaves no copy', async () => {
+    const h = setup();
+    h.change();
+    await h.files.save();
+    const next = await restarted(h);
+    expect(next.doc.root.faces.size).toBe(1);
+    expect(next.controller.dirty).toBe(false);
+    expect(next.files.where()).toEqual({ kind: 'computer', path: 'C:/Saved/Untitled.vorm' });
+    expect(next.store.files.size).toBe(0);
+  });
+
+  it('a Google Drive design keeps its Drive file', async () => {
+    const h = setup();
+    h.change();
+    await h.files.savedElsewhere('Shed.vorm', { fileId: 'abc', folderId: 'f' } as never);
+    h.change();
+    const next = await restarted(h);
+    expect(next.files.drive).toMatchObject({ fileId: 'abc', folderId: 'f' });
+    expect([next.files.name, next.controller.dirty]).toEqual(['Shed', true]);
+  });
+
+  it('a file in an older format is still kept beside the first save', async () => {
+    const h = setup();
+    h.change();
+    const old = JSON.parse(serializeDocument(h.doc));
+    old.version = 6;
+    h.host.files.set('C:/Old.vorm', strToU8(JSON.stringify(old)));
+    h.controller.markSaved();
+    await h.files.openPath('C:/Old.vorm');
+    const next = await restarted(h);
+    await next.files.save();
+    expect(next.host.files.has('C:/Old (format 6 backup).vorm')).toBe(true);
+  });
+
+  it('says so when the design could not be kept', async () => {
+    const h = setup();
+    h.change();
+    h.store.write = async () => {
+      throw new Error('full');
+    };
+    expect(await h.saver.handOver()).toBeNull();
   });
 });
 

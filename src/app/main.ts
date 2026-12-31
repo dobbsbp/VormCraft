@@ -27,6 +27,8 @@ import { EntityInfoPanel } from './entityInfoPanel';
 import { contextMenuItems } from '../tools/contextMenu';
 import { createBackupStore } from './backups';
 import { HistoryPanel } from './historyPanel';
+import { LANGUAGES } from '../i18n/languages';
+import { betaNotice, languageChoices, restart, showTranslationHelp } from './language';
 import { helpMenu, LINKS, openLink, showShortcuts } from './help';
 import { Lifecycle } from './lifecycle';
 import type { FaceStyle } from '../doc/Scenes';
@@ -39,41 +41,42 @@ import { defaultUnits, rememberDefaultUnits, showUnitsDialog } from './unitsDial
 import { deviceBackdrop, rememberBackdrop, showBackdropDialog } from './backdropDialog';
 import { DEFAULT_BACKDROP } from '../doc/Backdrop';
 import { UNIT_CHOICES } from '../doc/Units';
+import { isUntitled, language, locale, tr } from '../i18n';
 
-const NAV_HINT = 'Orbit: middle-drag · Pan: right-drag · Re-centre: double middle-click · Zoom: wheel · Lock axis: arrow keys';
+const NAV_HINT = tr('Orbit: middle-drag · Pan: right-drag · Re-centre: double middle-click · Zoom: wheel · Lock axis: arrow keys');
 
 /** Palette order (pairs per row, like the reference layout). Shortcuts come from the keymap. */
 const TOOLS: { id: ToolId; icon: string; label: string; keywords?: string[] }[] = [
-  { id: 'select', icon: ICONS.select, label: 'Select' },
-  { id: 'lasso', icon: ICONS.lasso, label: 'Lasso Select' },
-  { id: 'eraser', icon: ICONS.eraser, label: 'Eraser' },
-  { id: 'line', icon: ICONS.line, label: 'Line' },
-  { id: 'rectangle', icon: ICONS.rectangle, label: 'Rectangle' },
-  { id: 'rectangle3', icon: ICONS.rectangle3, label: 'Rotated Rectangle' },
-  { id: 'circle', icon: ICONS.circle, label: 'Circle' },
-  { id: 'polygon', icon: ICONS.polygon, label: 'Polygon' },
-  { id: 'arc', icon: ICONS.arc, label: 'Arc (centre)' },
-  { id: 'arc2', icon: ICONS.arc2, label: '2-Point Arc' },
-  { id: 'arc3', icon: ICONS.arc3, label: '3-Point Arc' },
-  { id: 'pie', icon: ICONS.pie, label: 'Pie' },
-  { id: 'pushpull', icon: ICONS.pushpull, label: 'Push/Pull' },
-  { id: 'offset', icon: ICONS.offset, label: 'Offset' },
-  { id: 'followMe', icon: ICONS.followMe, label: 'Follow Me' },
-  { id: 'subtract', icon: ICONS.subtract, label: 'Subtract', keywords: ['shapes', 'cut', 'cut away', 'difference', 'hole', 'minus', 'remove', 'boolean', 'solid'] },
-  { id: 'paint', icon: ICONS.paint, label: 'Paint Bucket' },
-  { id: 'move', icon: ICONS.move, label: 'Move' },
-  { id: 'rotate', icon: ICONS.rotate, label: 'Rotate' },
-  { id: 'scale', icon: ICONS.scale, label: 'Scale' },
-  { id: 'tape', icon: ICONS.tape, label: 'Tape Measure' },
-  { id: 'text', icon: ICONS.text, label: 'Text' },
-  { id: 'text3d', icon: ICONS.text3d, label: '3D Text' },
-  { id: 'dimension', icon: ICONS.dimension, label: 'Dimension' },
-  { id: 'section', icon: ICONS.section, label: 'Section Plane' },
-  { id: 'wall', icon: ICONS.wall, label: 'Wall' },
-  { id: 'orbit', icon: ICONS.orbit, label: 'Orbit' },
-  { id: 'pan', icon: ICONS.pan, label: 'Pan' },
-  { id: 'zoom', icon: ICONS.zoom, label: 'Zoom' },
-  { id: 'zoomWindow', icon: ICONS.zoomWindow, label: 'Zoom Window' },
+  { id: 'select', icon: ICONS.select, label: tr('Select') },
+  { id: 'lasso', icon: ICONS.lasso, label: tr('Lasso Select') },
+  { id: 'eraser', icon: ICONS.eraser, label: tr('Eraser') },
+  { id: 'line', icon: ICONS.line, label: tr('Line') },
+  { id: 'rectangle', icon: ICONS.rectangle, label: tr('Rectangle') },
+  { id: 'rectangle3', icon: ICONS.rectangle3, label: tr('Rotated Rectangle') },
+  { id: 'circle', icon: ICONS.circle, label: tr('Circle') },
+  { id: 'polygon', icon: ICONS.polygon, label: tr('Polygon') },
+  { id: 'arc', icon: ICONS.arc, label: tr('Arc (centre)') },
+  { id: 'arc2', icon: ICONS.arc2, label: tr('2-Point Arc') },
+  { id: 'arc3', icon: ICONS.arc3, label: tr('3-Point Arc') },
+  { id: 'pie', icon: ICONS.pie, label: tr('Pie') },
+  { id: 'pushpull', icon: ICONS.pushpull, label: tr('Push/Pull') },
+  { id: 'offset', icon: ICONS.offset, label: tr('Offset') },
+  { id: 'followMe', icon: ICONS.followMe, label: tr('Follow Me') },
+  { id: 'subtract', icon: ICONS.subtract, label: tr('Subtract'), keywords: ['shapes', 'cut', 'cut away', 'difference', 'hole', 'minus', 'remove', 'boolean', 'solid'] },
+  { id: 'paint', icon: ICONS.paint, label: tr('Paint Bucket') },
+  { id: 'move', icon: ICONS.move, label: tr('Move') },
+  { id: 'rotate', icon: ICONS.rotate, label: tr('Rotate') },
+  { id: 'scale', icon: ICONS.scale, label: tr('Scale') },
+  { id: 'tape', icon: ICONS.tape, label: tr('Tape Measure') },
+  { id: 'text', icon: ICONS.text, label: tr('Text') },
+  { id: 'text3d', icon: ICONS.text3d, label: tr('3D Text') },
+  { id: 'dimension', icon: ICONS.dimension, label: tr('Dimension') },
+  { id: 'section', icon: ICONS.section, label: tr('Section Plane') },
+  { id: 'wall', icon: ICONS.wall, label: tr('Wall') },
+  { id: 'orbit', icon: ICONS.orbit, label: tr('Orbit') },
+  { id: 'pan', icon: ICONS.pan, label: tr('Pan') },
+  { id: 'zoom', icon: ICONS.zoom, label: tr('Zoom') },
+  { id: 'zoomWindow', icon: ICONS.zoomWindow, label: tr('Zoom Window') },
 ];
 
 async function start(): Promise<void> {
@@ -92,7 +95,7 @@ async function start(): Promise<void> {
     autosave: lifecycle.autosave,
     onNewerFile: () => void lifecycle.checkForUpdates(),
     chooseUnits: async () => {
-      const units = await showUnitsDialog('New design', defaultUnits(), 'Create', 'Lengths are shown in these units, and a number typed without a unit means them. You can change them later: click the design’s name next to the logo.');
+      const units = await showUnitsDialog(tr('New design'), defaultUnits(), tr('Create'), tr('Lengths are shown in these units, and a number typed without a unit means them. You can change them later: click the design’s name next to the logo.'));
       if (units) rememberDefaultUnits(units);
       return units;
     },
@@ -101,7 +104,7 @@ async function start(): Promise<void> {
   /** Design Properties: the design's units (clicking its name, the units button, Search). */
   const designProperties = async () => {
     const actions = savedActions().map((e) => ({ label: e.label, run: e.run }));
-    const units = await showUnitsDialog('Design properties', doc.units, 'OK', 'Lengths are shown in these units, and a number typed without a unit means them. Changing them does not change the size of anything.', { text: files.whereText(), actions });
+    const units = await showUnitsDialog(tr('Design properties'), doc.units, 'OK', tr('Lengths are shown in these units, and a number typed without a unit means them. Changing them does not change the size of anything.'), { text: files.whereText(), actions });
     if (units) controller.setUnits(units);
   };
   /** Show where the design is saved: its folder (desktop), or its folder in Google Drive. */
@@ -114,8 +117,8 @@ async function start(): Promise<void> {
   /** What Show in folder is called for where the design is saved (null: nothing to show). */
   const showSavedLabel = (): string | null => {
     const place = files.where().kind;
-    if (place === 'computer') return 'Show in Folder';
-    if (place === 'drive' && drive?.session.connected) return 'Open Folder in Google Drive';
+    if (place === 'computer') return tr('Show in Folder');
+    if (place === 'drive' && drive?.session.connected) return tr('Open Folder in Google Drive');
     return null;
   };
   /** Saving it somewhere else (and showing where it is), for the Save menu and Design Properties. */
@@ -124,21 +127,21 @@ async function start(): Promise<void> {
     const show = showSavedLabel();
     return [
       ...(show ? [{ label: show, run: showSaved }] : []),
-      { label: files.native ? 'Save As on This Computer…' : 'Download to This Device', shortcut: inDrive ? undefined : 'Ctrl+Shift+S', run: () => void files.save(true) },
-      ...(drive ? [{ label: inDrive ? 'Save as a New File in Google Drive…' : 'Save to Google Drive…', shortcut: inDrive ? 'Ctrl+Shift+S' : undefined, run: () => void drive?.saveAs() }] : []),
+      { label: files.native ? tr('Save As on This Computer…') : tr('Download to This Device'), shortcut: inDrive ? undefined : 'Ctrl+Shift+S', run: () => void files.save(true) },
+      ...(drive ? [{ label: inDrive ? tr('Save as a New File in Google Drive…') : tr('Save to Google Drive…'), shortcut: inDrive ? 'Ctrl+Shift+S' : undefined, run: () => void drive?.saveAs() }] : []),
     ];
   };
   /** The Save button's menu: where the design is, Save, saving it elsewhere, a copy to send. */
   const saveMenu = (): MenuEntry[] => {
     const place = files.where().kind;
-    const save = place === 'drive' ? 'Save to Google Drive' : place === 'computer' ? 'Save to This Computer' : place === 'device' ? 'Save (Downloads a New Copy)' : 'Save…';
+    const save = place === 'drive' ? tr('Save to Google Drive') : place === 'computer' ? tr('Save to This Computer') : place === 'device' ? tr('Save (Downloads a New Copy)') : tr('Save…');
     return [
       { label: files.whereText(), disabled: true },
       'separator',
       { label: save, shortcut: 'Ctrl+S', run: () => void files.save() },
       ...savedActions(),
       'separator',
-      { label: 'Save a Copy Without History…', run: () => void files.saveCopyWithoutHistory() },
+      { label: tr('Save a Copy Without History…'), run: () => void files.saveCopyWithoutHistory() },
     ];
   };
   lifecycle.attach(files);
@@ -194,10 +197,10 @@ async function start(): Promise<void> {
   const hiddenBar = document.getElementById('status-hidden')!;
   // What is hidden: a button listing each Hide to bring back on its own, Show (hidden things
   // faded, to pick a few), Show Others (after Hide Others) and Unhide all.
-  const hiddenLabel = Object.assign(document.createElement('button'), { type: 'button', className: 'hidden-sets', title: 'What is hidden: choose a Hide to bring back just that' });
+  const hiddenLabel = Object.assign(document.createElement('button'), { type: 'button', className: 'hidden-sets', title: tr('What is hidden: choose a Hide to bring back just that') });
   const showHiddenButton = Object.assign(document.createElement('button'), { type: 'button' });
-  const showOthersButton = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Show others', title: 'Bring back what Hide Others hid' });
-  const unhideButton = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Unhide all' });
+  const showOthersButton = Object.assign(document.createElement('button'), { type: 'button', textContent: tr('Show others'), title: tr('Bring back what Hide Others hid') });
+  const unhideButton = Object.assign(document.createElement('button'), { type: 'button', textContent: tr('Unhide all') });
   hiddenBar.append(hiddenLabel, showHiddenButton, showOthersButton, unhideButton);
   const hiddenLines = {
     get shown() {
@@ -218,12 +221,12 @@ async function start(): Promise<void> {
   // While looking at an earlier version: what it is, Restore, Back to now.
   const previewBar = document.getElementById('preview-bar')!;
   const previewText = document.createElement('span');
-  const restoreButton = Object.assign(document.createElement('button'), { type: 'button', className: 'primary', textContent: 'Restore this version' });
-  const backButton = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Back to now' });
+  const restoreButton = Object.assign(document.createElement('button'), { type: 'button', className: 'primary', textContent: tr('Restore this version') });
+  const backButton = Object.assign(document.createElement('button'), { type: 'button', textContent: tr('Back to now') });
   restoreButton.addEventListener('click', () => controller.previewing && controller.restoreVersion(controller.previewing.id, lifecycle.historyLimit));
   backButton.addEventListener('click', () => controller.endPreview());
   previewBar.append(previewText, restoreButton, backButton);
-  viewer.onGraphicsReset = (state) => controller.notify(state === 'lost' ? 'The graphics driver reset: redrawing…' : 'Graphics restored');
+  viewer.onGraphicsReset = (state) => controller.notify(state === 'lost' ? tr('The graphics driver reset: redrawing…') : tr('Graphics restored'));
   nav.textContent = NAV_HINT;
 
   /** Text being typed into the Measurements box, or null when it shows the tool's value. */
@@ -249,7 +252,7 @@ async function start(): Promise<void> {
         b.type = 'button';
         b.className = 'scene-tab';
         b.textContent = s.name;
-        b.title = `Go to ${s.name} (Page Up / Page Down step through scenes)`;
+        b.title = tr('Go to {name} (Page Up / Page Down step through scenes)', { name: s.name });
         b.setAttribute('aria-pressed', String(s.id === controller.currentScene));
         b.addEventListener('click', () => {
           player.stop();
@@ -265,7 +268,7 @@ async function start(): Promise<void> {
   let shownName = '';
   const updateTitle = async () => {
     const viewing = controller.previewing ? controller.doc.versions.get(controller.previewing.id) : undefined;
-    const title = files.title(viewing ? new Date(viewing.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : undefined);
+    const title = files.title(viewing ? new Date(viewing.time).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : undefined);
     // The name in the top bar, with where it is saved (a computer or a cloud, and the path in its tooltip).
     const docName = document.querySelector<HTMLElement>('.toolbar .doc-name');
     const place = files.where().kind;
@@ -275,7 +278,7 @@ async function start(): Promise<void> {
       const icon = place === 'drive' ? ICONS.cloud : place === 'nowhere' ? '' : ICONS.computer;
       docName.innerHTML = icon ? `<span class="doc-where">${icon}</span>` : '';
       docName.append(`${files.name}${controller.dirty ? ' •' : ''}`);
-      docName.title = `${controller.dirty ? `${files.name} (changes not saved)` : files.name}\n${place === 'nowhere' ? 'Not saved yet' : `Saved in ${files.whereText()}`}\nClick for Design Properties (units, where it is saved)`;
+      docName.title = tr('{extra}\n{extra2}\nClick for Design Properties (units, where it is saved)', { extra: controller.dirty ? tr('{name} (changes not saved)', { name: files.name }) : files.name, extra2: place === 'nowhere' ? tr('Not saved yet') : tr('Saved in {whereText}', { whereText: files.whereText() }) });
       refitToolbar(); // a longer name may need more room
     }
     if (title === shownTitle) return;
@@ -292,7 +295,7 @@ async function start(): Promise<void> {
     const tool = controller.tool;
     hint.textContent = controller.hint();
     hint.classList.toggle('is-error', controller.error !== null);
-    vcbLabel.textContent = tool.vcbLabel() || 'Measurements';
+    vcbLabel.textContent = tool.vcbLabel() || tr('Measurements');
     const tips = tool.tips?.();
     tipsButton.hidden = !tips;
     tipsButton.textContent = tips?.label ?? '';
@@ -301,7 +304,7 @@ async function start(): Promise<void> {
     revealButton.textContent = reveal ?? '';
     const unitChoice = UNIT_CHOICES.find((c) => c.unit === doc.units.unit)!;
     unitsButton.textContent = doc.units.unit === 'ftin' ? 'ft/in' : doc.units.unit;
-    unitsButton.title = `Units: ${unitChoice.label} (click to change)`;
+    unitsButton.title = tr('Units: {label} (click to change)', { label: unitChoice.label });
     vcb.disabled = tool.vcbLabel() === '';
     if (typing === null) vcb.value = tool.vcbValue();
     for (const [id, b] of toolButtons) b.setAttribute('aria-pressed', String(id === tool.id));
@@ -313,8 +316,8 @@ async function start(): Promise<void> {
     history.render();
     const viewing = controller.previewing ? controller.doc.versions.get(controller.previewing.id) : undefined;
     previewBar.hidden = !viewing;
-    if (viewing) previewText.textContent = `Looking at the version from ${new Date(viewing.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} · ${viewing.label} (read-only)`;
-    const local = lifecycle.lastAutosave ? `Autosaved ${new Date(lifecycle.lastAutosave).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : '';
+    if (viewing) previewText.textContent = tr('Looking at the version from {date} · {label} (read-only)', { date: new Date(viewing.time).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }), label: viewing.label });
+    const local = lifecycle.lastAutosave ? tr('Autosaved {toLocaleTimeString}', { toLocaleTimeString: new Date(lifecycle.lastAutosave).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }) : '';
     drive?.changed();
     autosaved.textContent = [local, drive?.statusText() ?? ''].filter(Boolean).join(' · ');
     driveButton?.classList.toggle('attention', drive?.needsAttention ?? false);
@@ -324,13 +327,13 @@ async function start(): Promise<void> {
       const style = viewer.displayStyle();
       const current = FACE_STYLES.find(([f]) => f === style.faces) ?? FACE_STYLES[0];
       setIcon(viewButtons.style, current[2] + MENU_CARET);
-      viewButtons.style.title = `Style: ${current[1]} (click to change)`;
+      viewButtons.style.title = tr('Style: {current} (click to change)', { current: current[1] });
       const [, viewName, viewIcon] = view.currentView();
       const nextName = STANDARD_VIEWS[(STANDARD_VIEWS.findIndex(([, n]) => n === viewName) + 1) % STANDARD_VIEWS.length][1];
       setIcon(viewButtons.views, viewIcon);
-      viewButtons.views.title = `View: ${viewName} (click for ${nextName}; right-click for all views)`;
+      viewButtons.views.title = tr('View: {viewName} (click for {nextName}; right-click for all views)', { viewName, nextName });
       setIcon(viewButtons.projection, viewer.projection === 'parallel' ? ICONS.parallel : ICONS.perspective);
-      viewButtons.projection.title = viewer.projection === 'parallel' ? 'Parallel projection (click for perspective)' : 'Perspective (click for parallel projection)';
+      viewButtons.projection.title = viewer.projection === 'parallel' ? tr('Parallel projection (click for perspective)') : tr('Perspective (click for parallel projection)');
       viewButtons.scenes.setAttribute('aria-pressed', String(scenes.isOpen));
       viewButtons.tags.setAttribute('aria-pressed', String(tags.isOpen));
       viewButtons.library.setAttribute('aria-pressed', String(library.isOpen));
@@ -339,28 +342,28 @@ async function start(): Promise<void> {
     contextBadge.hidden = editing === null;
     const hidden = controller.hiddenCount();
     hiddenBar.hidden = hiddenTotal(hidden) === 0;
-    hiddenLabel.textContent = `${hiddenSummary(hidden)} hidden ▾`;
+    hiddenLabel.textContent = tr('{hiddenSummary} hidden ▾', { hiddenSummary: hiddenSummary(hidden) });
     // Nothing left to show: switch it off, so things hidden later are not drawn faded.
     const showable = hidden.lines + hidden.faces + hidden.labels;
     if (showable === 0) controller.showHidden = false;
     viewer.showHiddenLines = controller.showHidden;
     showHiddenButton.hidden = showable === 0;
-    showHiddenButton.textContent = controller.showHidden ? 'Stop showing' : 'Show';
-    showHiddenButton.title = controller.showHidden ? 'Stop drawing hidden things' : 'Draw hidden faces, lines and labels faded, so you can select a few and unhide them (Ctrl+H or right-click → Unhide)';
+    showHiddenButton.textContent = controller.showHidden ? tr('Stop showing') : tr('Show');
+    showHiddenButton.title = controller.showHidden ? tr('Stop drawing hidden things') : tr('Draw hidden faces, lines and labels faded, so you can select a few and unhide them (Ctrl+H or right-click → Unhide)');
     showOthersButton.hidden = controller.isolatedSet === null;
-    unhideButton.textContent = editing === null ? 'Unhide all' : 'Unhide all in group';
-    unhideButton.title = editing === null ? 'Show everything hidden again (Ctrl+Shift+H)' : 'Show everything hidden in this group again (Ctrl+Shift+H); things hidden outside it stay hidden';
-    if (editing !== null) contextBadge.textContent = `Editing ${editing} · Close`;
+    unhideButton.textContent = editing === null ? tr('Unhide all') : tr('Unhide all in group');
+    unhideButton.title = editing === null ? tr('Show everything hidden again (Ctrl+Shift+H)') : tr('Show everything hidden in this group again (Ctrl+Shift+H); things hidden outside it stay hidden');
+    if (editing !== null) contextBadge.textContent = tr('Editing {editing} · Close', { editing });
     materialsButton?.setAttribute('aria-pressed', String(materials.isOpen));
     viewer.leftDragNavigation = tool.id === 'orbit' || tool.id === 'pan' || tool.id === 'zoom' ? tool.id : null;
     const { undoLabel, redoLabel } = controller.history;
     if (undoButton) {
       undoButton.disabled = !undoLabel;
-      undoButton.title = undoLabel ? `Undo ${undoLabel} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
+      undoButton.title = undoLabel ? tr('Undo {undoLabel} (Ctrl+Z)', { undoLabel }) : tr('Undo (Ctrl+Z)');
     }
     if (redoButton) {
       redoButton.disabled = !redoLabel;
-      redoButton.title = redoLabel ? `Redo ${redoLabel} (Ctrl+Y)` : 'Redo (Ctrl+Y)';
+      redoButton.title = redoLabel ? tr('Redo {redoLabel} (Ctrl+Y)', { redoLabel }) : tr('Redo (Ctrl+Y)');
     }
     void updateTitle();
     viewer.setOverlay({
@@ -379,7 +382,7 @@ async function start(): Promise<void> {
   controller.onModelChanged = () => viewer.refresh();
   controller.onZoomWindow = (from, to) => viewer.zoomWindow(from, to);
   controller.onZoomTo = (min, max) => viewer.zoomTo(min, max);
-  controller.ask = (message) => confirmDialog('Resize model', message, 'Resize');
+  controller.ask = (message) => confirmDialog(tr('Resize model'), message, tr('Resize'));
 
   viewer.onLabelClick = (id, shift) => {
     typing = null;
@@ -392,8 +395,8 @@ async function start(): Promise<void> {
     typing = null;
     const measured = l.end ? formatLength(distance(l.anchor, l.end)) : '';
     const text = l.end
-      ? await promptDialog('Dimension', `Text to show (leave it empty for the measured length, ${measured})`, l.text || measured, 'OK', true)
-      : await promptDialog('Label', 'Text', l.text);
+      ? await promptDialog(tr('Dimension'), tr('Text to show (leave it empty for the measured length, {measured})', { measured }), l.text || measured, 'OK', true)
+      : await promptDialog(tr('Label'), tr('Text'), l.text);
     if (text !== null) controller.setLabelText(id, text);
   };
   viewer.onLabelContextMenu = (id, [x, y]) => {
@@ -456,8 +459,19 @@ async function start(): Promise<void> {
       const r = anchor.getBoundingClientRect();
       menu.open(
         [
-          { label: 'STL (for 3D printing)', run: () => void files.exportStl() },
-          { label: 'OBJ (for other 3D programs)', run: () => void files.exportObj() },
+          { label: tr('STL (for 3D printing)'), run: () => void files.exportStl() },
+          { label: tr('OBJ (for other 3D programs)'), run: () => void files.exportObj() },
+        ],
+        r.left - 2,
+        r.bottom,
+      );
+    },
+    language: (anchor) => {
+      const r = anchor.getBoundingClientRect();
+      menu.open(
+        [
+          ...languageChoices().map((l) => ({ label: `${l.code === language() ? '✓ ' : ''}${l.label}`, run: () => void lifecycle.switchLanguage(l.code) })),
+          ...(language() === 'en' ? [] : ['separator' as const, { label: tr('Improve This Translation…'), run: () => void showTranslationHelp() }]),
         ],
         r.left - 2,
         r.bottom,
@@ -465,7 +479,7 @@ async function start(): Promise<void> {
     },
     help: (anchor) => {
       const r = anchor.getBoundingClientRect();
-      menu.open(helpMenu({ checkForUpdates: keep.checkUpdates, about: keep.about, support: showSupport }), r.left - 2, r.bottom);
+      menu.open(helpMenu({ checkForUpdates: keep.checkUpdates, about: keep.about, support: showSupport, translation: language() === 'en' ? null : () => void showTranslationHelp() }), r.left - 2, r.bottom);
     },
     get drive() {
       return drive;
@@ -489,17 +503,11 @@ async function start(): Promise<void> {
     const plan = controller.mergeShapesPlan();
     if ('kind' in plan && plan.kind === 'solids') {
       const choice = await choiceDialog(
-        'Merge shapes',
-        `You selected ${plan.count} separate solids.
-
-Unify: join them into one solid. Where they overlap or touch, the faces inside are removed.
-
-Keep shapes: leave every solid as it is and put them together in one group.${
-          plan.flatLeft ? `\n\n${plan.flatLeft === 1 ? 'A flat face is' : `${plan.flatLeft} flat faces are`} selected too (such as the circle left inside a Follow Me ring). Unify leaves ${plan.flatLeft === 1 ? 'it' : 'them'} as ${plan.flatLeft === 1 ? 'it is' : 'they are'}.` : ''
-        }`,
+        tr('Merge shapes'),
+        tr('You selected {count} separate solids.\n\nUnify: join them into one solid. Where they overlap or touch, the faces inside are removed.\n\nKeep shapes: leave every solid as it is and put them together in one group.{extra}', { count: plan.count, extra: plan.flatLeft ? tr('\n\n{flatLeft|A flat face is|# flat faces are} selected too (such as the circle left inside a Follow Me ring). Unify leaves {flatLeft|it|them} as {flatLeft|it is|they are}.', { flatLeft: plan.flatLeft }) : '' }),
         [
-          { label: 'Keep shapes', value: 'group' },
-          { label: 'Unify', value: 'unify' },
+          { label: tr('Keep shapes'), value: 'group' },
+          { label: tr('Unify'), value: 'unify' },
         ],
       );
       if (choice) controller.mergeShapes(choice);
@@ -511,10 +519,10 @@ Keep shapes: leave every solid as it is and put them together in one group.${
     const r = anchor.getBoundingClientRect();
     menu.open(
       [
-        { label: 'Merge Shapes…', run: () => void mergeShapes(), shortcut: 'selected' },
-        { label: 'Subtract', run: () => setTool('subtract'), shortcut: 'X' },
-        { label: 'Intersect', run: () => controller.intersectSelection(), shortcut: 'selected' },
-        { label: 'Make Separate Solid', run: () => controller.separateSelection(), shortcut: 'a face' },
+        { label: tr('Merge Shapes…'), run: () => void mergeShapes(), shortcut: tr('selected') },
+        { label: tr('Subtract'), run: () => setTool('subtract'), shortcut: 'X' },
+        { label: tr('Intersect'), run: () => controller.intersectSelection(), shortcut: tr('selected') },
+        { label: tr('Make Separate Solid'), run: () => controller.separateSelection(), shortcut: tr('a face') },
       ],
       r.left - 2,
       r.bottom,
@@ -536,7 +544,7 @@ Keep shapes: leave every solid as it is and put them together in one group.${
     },
     toggleProjection: () => {
       viewer.setProjection(viewer.projection === 'parallel' ? 'perspective' : 'parallel');
-      controller.notify(viewer.projection === 'parallel' ? 'Parallel projection' : 'Perspective');
+      controller.notify(viewer.projection === 'parallel' ? tr('Parallel projection') : tr('Perspective'));
     },
     chooseBackground: async () => {
       const style = viewer.displayStyle();
@@ -549,7 +557,7 @@ Keep shapes: leave every solid as it is and put them together in one group.${
     viewsMenu: (anchor) => {
       const r = anchor.getBoundingClientRect();
       menu.open(
-        STANDARD_VIEWS.map(([v, label], i) => ({ label: `${i === standardView ? '✓ ' : ' '}${label} view`, run: () => view.goToView(v) })),
+        STANDARD_VIEWS.map(([v, label], i) => ({ label: tr('{extra}{label} view', { extra: i === standardView ? '✓ ' : ' ', label }), run: () => view.goToView(v) })),
         r.left - 2,
         r.bottom,
       );
@@ -558,7 +566,7 @@ Keep shapes: leave every solid as it is and put them together in one group.${
       const r = anchor.getBoundingClientRect();
       const current = viewer.displayStyle().faces;
       menu.open(
-        [...FACE_STYLES.map(([f, label]) => ({ label: `${f === current ? '✓ ' : ' '}${label}`, run: () => view.setFaces(f) })), 'separator', { label: ' Sky and ground…', run: () => void view.chooseBackground() }],
+        [...FACE_STYLES.map(([f, label]) => ({ label: `${f === current ? '✓ ' : ' '}${label}`, run: () => view.setFaces(f) })), 'separator', { label: tr(' Sky and ground…'), run: () => void view.chooseBackground() }],
         r.left - 2,
         r.bottom,
       );
@@ -595,14 +603,14 @@ Keep shapes: leave every solid as it is and put them together in one group.${
     },
   });
   const topBar = topBarToggle();
-  const palette = buildPalette(toolButtons, setTool, menu, () => [{ label: topBar.hidden() ? 'Show Top Bar' : 'Hide Top Bar', run: topBar.toggle }]);
+  const palette = buildPalette(toolButtons, setTool, menu, () => [{ label: topBar.hidden() ? tr('Show Top Bar') : tr('Hide Top Bar'), run: topBar.toggle }]);
   const toggleTools = palette.toggle;
   const toggleTopBar = () => topBar.toggle();
   const togglePaletteSide = () => palette.setSide(palette.side() === 'left' ? 'right' : 'left');
   const resetToolOrder = () => palette.resetOrder();
   if (palette.fresh.length) {
     const names = palette.fresh.map((id) => TOOLS.find((t) => t.id === id)!.label).join(', ');
-    controller.notify(`New in this version: ${names}. Find it under ⋯ (More tools) at the end of the tools to add it.`);
+    controller.notify(tr('New in this version: {names}. Find it under ⋯ (More tools) at the end of the tools to add it.', { names }));
   }
   const search = new SearchBox(document.getElementById('viewport')!, () => commandList(viewer, controller, files, setTool, toggleMaterials, view, showEntityInfo, keep, () => void mergeShapes()));
   ({ undoButton, redoButton, materialsButton, viewButtons, driveButton } = buildToolbar(viewer, controller, files, toggleMaterials, view, keep, shapesMenu));
@@ -746,16 +754,18 @@ Keep shapes: leave every solid as it is and put them together in one group.${
     if (action.type === 'tool') setTool(action.tool);
     else if (action.type === 'zoomExtents') viewer.zoomExtents();
     else if (action.type === 'previousView') previousView(viewer, controller);
-    else if (action.type === 'backEdges') controller.notify(viewer.toggleBackEdges() ? 'Back edges shown (K to hide)' : 'Back edges hidden');
+    else if (action.type === 'backEdges') controller.notify(viewer.toggleBackEdges() ? tr('Back edges shown (K to hide)') : tr('Back edges hidden'));
     else if (action.type === 'search') search.open();
     else if (action.type === 'lock') controller.toggleLock(action.lock);
-    else controller.notify(`${action.name} (${binding.label}) is ${action.reason}.`);
+    else controller.notify(tr('{name} ({label}) is {reason}.', { name: action.name, label: binding.label, reason: action.reason }));
   });
 
   await guardUnsavedChanges(controller, files);
   void updateTitle();
   update();
   await lifecycle.start();
+  const beta = betaNotice();
+  if (beta) controller.notify(beta);
   update();
 }
 
@@ -766,7 +776,7 @@ async function guardUnsavedChanges(controller: ToolController, files: FileComman
     // block those reloads.
     if (import.meta.env.DEV) return;
     window.addEventListener('beforeunload', (e) => {
-      if (controller.dirty) e.preventDefault();
+      if (controller.dirty && !restart.underway) e.preventDefault();
     });
     return;
   }
@@ -789,7 +799,7 @@ function setIcon(button: Element, svg: string): void {
 /** Open the selected group for editing (the same as double-clicking it). */
 function editSelectedGroup(controller: ToolController): void {
   const [id] = controller.selection.groups;
-  if (id === undefined) controller.notify('Select a group to edit (or double-click it)');
+  if (id === undefined) controller.notify(tr('Select a group to edit (or double-click it)'));
   else controller.enterGroup(id);
 }
 
@@ -798,11 +808,11 @@ function editSelectedGroup(controller: ToolController): void {
 
 /** When a Hide was done, for the list of hides: the time today, else the day and time; with seconds to tell apart hides in the same minute. */
 function hideTime(set: HideSet, seconds = false): string {
-  if (set.time === null) return 'Hidden earlier';
+  if (set.time === null) return tr('Hidden earlier');
   const d = new Date(set.time);
   const today = d.toDateString() === new Date().toDateString();
   const time: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) };
-  return today ? d.toLocaleTimeString(undefined, time) : `${d.toLocaleDateString(undefined, { dateStyle: 'medium' })} ${d.toLocaleTimeString(undefined, time)}`;
+  return today ? d.toLocaleTimeString(locale(), time) : `${d.toLocaleDateString(locale(), { dateStyle: 'medium' })} ${d.toLocaleTimeString(locale(), time)}`;
 }
 
 /** The status bar's list of hides (newest first, each brought back on its own) and the other unhide commands. */
@@ -811,20 +821,20 @@ function hiddenMenu(controller: ToolController, shown: { shown: boolean; toggle:
   const isolated = controller.isolatedSet;
   const minutes = sets.map((s) => hideTime(s));
   const entries: MenuEntry[] = sets.slice(0, 12).map((s, i) => ({
-    label: `Unhide ${hideTime(s, minutes.filter((m) => m === minutes[i]).length > 1)}: ${hiddenSummary(s)}${s.id === isolated ? ' (Hide Others)' : ''}`,
+    label: tr('Unhide {hideTime}: {hiddenSummary}{extra}', { hideTime: hideTime(s, minutes.filter((m) => m === minutes[i]).length > 1), hiddenSummary: hiddenSummary(s), extra: s.id === isolated ? tr(' (Hide Others)') : '' }),
     run: () => controller.unhideSet(s.id),
   }));
-  if (sets.length > 12) entries.push({ label: `${sets.length - 12} older hides (Unhide all brings them back)`, run: () => undefined, disabled: true });
+  if (sets.length > 12) entries.push({ label: tr('{sets} older hides (Unhide all brings them back)', { sets: sets.length - 12 }), run: () => undefined, disabled: true });
   if (entries.length) entries.push('separator');
-  entries.push({ label: 'Unhide Last', run: () => controller.unhideLast(), disabled: !sets.length, shortcut: 'Ctrl+Alt+H' });
-  if (isolated !== null) entries.push({ label: 'Show Others', run: () => controller.showOthers() });
-  entries.push({ label: shown.shown ? '✓ Show Hidden' : 'Show Hidden', run: () => shown.toggle() });
-  entries.push({ label: controller.editingName === null ? 'Unhide All' : 'Unhide All in Group', run: () => controller.unhideAll(), shortcut: 'Ctrl+Shift+H' });
+  entries.push({ label: tr('Unhide Last'), run: () => controller.unhideLast(), disabled: !sets.length, shortcut: 'Ctrl+Alt+H' });
+  if (isolated !== null) entries.push({ label: tr('Show Others'), run: () => controller.showOthers() });
+  entries.push({ label: shown.shown ? tr('✓ Show Hidden') : tr('Show Hidden'), run: () => shown.toggle() });
+  entries.push({ label: controller.editingName === null ? tr('Unhide All') : tr('Unhide All in Group'), run: () => controller.unhideAll(), shortcut: 'Ctrl+Shift+H' });
   return entries;
 }
 
 function previousView(viewer: Viewer, controller: ToolController): void {
-  if (!viewer.previousView()) controller.notify('No previous view');
+  if (!viewer.previousView()) controller.notify(tr('No previous view'));
 }
 
 /** Everything the Search box can run: all tools, then file, edit, view and guide actions. */
@@ -877,22 +887,22 @@ interface ViewButtons {
 type StandardViewId = Exclude<StandardView, 'bottom'>;
 
 const STANDARD_VIEWS: [StandardViewId, string, string][] = [
-  ['iso', 'Iso', ICONS.iso],
-  ['top', 'Top', ICONS.top],
-  ['front', 'Front', ICONS.front],
-  ['right', 'Right', ICONS.right],
-  ['back', 'Back', ICONS.back],
-  ['left', 'Left', ICONS.left],
+  ['iso', tr('Iso'), ICONS.iso],
+  ['top', tr('Top'), ICONS.top],
+  ['front', tr('Front'), ICONS.front],
+  ['right', tr('Right'), ICONS.right],
+  ['back', tr('Back'), ICONS.back],
+  ['left', tr('Left'), ICONS.left],
 ];
 
 /** A small down arrow on toolbar buttons that open a menu. */
-const MENU_CARET = '<svg class="menu-caret" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 2.5 4 5.5 7 2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+const MENU_CARET = `<svg class="menu-caret" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 2.5 4 5.5 7 2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
 
 const FACE_STYLES: [FaceStyle, string, string][] = [
-  ['textured', 'Textured', ICONS.styleTextured],
-  ['shaded', 'Shaded (colours, no textures)', ICONS.styleShaded],
-  ['wireframe', 'Wireframe (edges only)', ICONS.styleWireframe],
-  ['xray', 'X-ray (see-through faces)', ICONS.styleXray],
+  ['textured', tr('Textured'), ICONS.styleTextured],
+  ['shaded', tr('Shaded (colours, no textures)'), ICONS.styleShaded],
+  ['wireframe', tr('Wireframe (edges only)'), ICONS.styleWireframe],
+  ['xray', tr('X-ray (see-through faces)'), ICONS.styleXray],
 ];
 
 /** Keeping work safe and the app current (toolbar and Search share these). */
@@ -905,6 +915,8 @@ interface KeepActions {
   importAiDesign(): void;
   toggleHistory(): void;
   settings(): void;
+  /** The languages, in a menu under the button. */
+  language(anchor: HTMLElement): void;
   checkUpdates(): void;
   about(): void;
   saveCopy(): void;
@@ -935,111 +947,112 @@ function commandList(viewer: Viewer, controller: ToolController, files: FileComm
   }));
   const views = (['iso', 'top', 'front', 'right', 'back', 'left'] as const).map((v) => ({
     id: `view:${v}`,
-    name: `${v[0].toUpperCase()}${v.slice(1)} View`,
+    name: { iso: tr('Iso View'), top: tr('Top View'), front: tr('Front View'), right: tr('Right View'), back: tr('Back View'), left: tr('Left View') }[v],
     keywords: ['camera', 'standard view'],
     run: () => view.goToView(v),
   }));
   return [
     ...tools,
-    { id: 'file:new', name: 'New', keywords: ['file', 'document'], shortcut: 'Ctrl+N', run: () => void files.newDocument() },
-    { id: 'file:open', name: 'Open…', keywords: ['file', 'load'], shortcut: 'Ctrl+O', run: () => void files.open() },
-    { id: 'file:save', name: 'Save', keywords: ['file'], shortcut: 'Ctrl+S', run: () => void files.save() },
-    { id: 'file:saveas', name: 'Save As…', keywords: ['file', 'new file', 'location'], shortcut: 'Ctrl+Shift+S', run: () => void files.saveAsHere() },
-    ...(files.native ? [{ id: 'file:saveas-computer', name: 'Save As on This Computer…', keywords: ['file', 'location', 'folder'], run: () => void files.save(true) }] : []),
-    { id: 'file:where', name: 'Show Where the Design Is Saved', keywords: ['file', 'folder', 'location', 'path', 'explorer', 'find', 'reveal'], run: keep.showSaved },
+    { id: 'file:new', name: tr('New'), keywords: ['file', 'document'], shortcut: 'Ctrl+N', run: () => void files.newDocument() },
+    { id: 'file:open', name: tr('Open…'), keywords: ['file', 'load'], shortcut: 'Ctrl+O', run: () => void files.open() },
+    { id: 'file:save', name: tr('Save'), keywords: ['file'], shortcut: 'Ctrl+S', run: () => void files.save() },
+    { id: 'file:saveas', name: tr('Save As…'), keywords: ['file', 'new file', 'location'], shortcut: 'Ctrl+Shift+S', run: () => void files.saveAsHere() },
+    ...(files.native ? [{ id: 'file:saveas-computer', name: tr('Save As on This Computer…'), keywords: ['file', 'location', 'folder'], run: () => void files.save(true) }] : []),
+    { id: 'file:where', name: tr('Show Where the Design Is Saved'), keywords: ['file', 'folder', 'location', 'path', 'explorer', 'find', 'reveal'], run: keep.showSaved },
     ...(keep.drive
       ? [
-          { id: 'drive:save', name: 'Save to Google Drive…', keywords: ['file', 'cloud', 'drive', 'google', 'upload'], run: () => void keep.drive!.saveAs() },
-          { id: 'drive:open', name: 'Open from Google Drive…', keywords: ['file', 'cloud', 'drive', 'google', 'load'], run: () => void keep.drive!.open() },
-          { id: 'drive:autosave', name: 'Autosave a Copy to Google Drive (on/off)', keywords: ['cloud', 'drive', 'google', 'backup'], run: () => void keep.drive!.toggleAutosave() },
-          { id: 'drive:settings-save', name: 'Save This Device’s Settings to Google Drive…', keywords: ['settings', 'preferences', 'sync', 'cloud', 'drive', 'google', 'device'], run: () => void keep.drive!.saveSettings() },
-          { id: 'drive:settings-load', name: 'Load Settings from Google Drive…', keywords: ['settings', 'preferences', 'sync', 'cloud', 'drive', 'google', 'device', 'restore'], run: () => void keep.drive!.loadSettings() },
+          { id: 'drive:save', name: tr('Save to Google Drive…'), keywords: ['file', 'cloud', 'drive', 'google', 'upload'], run: () => void keep.drive!.saveAs() },
+          { id: 'drive:open', name: tr('Open from Google Drive…'), keywords: ['file', 'cloud', 'drive', 'google', 'load'], run: () => void keep.drive!.open() },
+          { id: 'drive:autosave', name: tr('Autosave a Copy to Google Drive (on/off)'), keywords: ['cloud', 'drive', 'google', 'backup'], run: () => void keep.drive!.toggleAutosave() },
+          { id: 'drive:settings-save', name: tr('Save This Device’s Settings to Google Drive…'), keywords: ['settings', 'preferences', 'sync', 'cloud', 'drive', 'google', 'device'], run: () => void keep.drive!.saveSettings() },
+          { id: 'drive:settings-load', name: tr('Load Settings from Google Drive…'), keywords: ['settings', 'preferences', 'sync', 'cloud', 'drive', 'google', 'device', 'restore'], run: () => void keep.drive!.loadSettings() },
         ]
       : []),
-    { id: 'file:copy', name: 'Save a Copy Without History…', keywords: ['file', 'share', 'send', 'export'], run: keep.saveCopy },
+    { id: 'file:copy', name: tr('Save a Copy Without History…'), keywords: ['file', 'share', 'send', 'export'], run: keep.saveCopy },
     // Only while some people may still have 0.9 (from 1.0, when files are zipped, until about 1.2).
-    ...(WRITE_ZIPPED ? [{ id: 'file:older', name: 'Save a Copy for Older VormCraft (0.9)…', keywords: ['file', 'share', 'send', 'old', 'version', 'compatible'], run: keep.saveCopyForOlder }] : []),
-    { id: 'file:history', name: 'History (earlier versions)', keywords: ['versions', 'restore', 'backup', 'go back', 'revert'], run: keep.toggleHistory },
-    { id: 'file:properties', name: 'Design Properties (Units)…', keywords: ['units', 'millimetres', 'centimetres', 'metres', 'inches', 'feet', 'precision', 'model info'], run: keep.designProperties },
-    { id: 'app:settings', name: 'Settings', keywords: ['preferences', 'options', 'autosave', 'backup folder'], run: keep.settings },
-    { id: 'app:update', name: 'Check for Updates', keywords: ['version', 'upgrade', 'new version'], run: keep.checkUpdates },
-    { id: 'help:keys', name: 'Keyboard and Mouse', keywords: ['shortcuts', 'keys', 'help'], shortcut: 'F1', run: showShortcuts },
-    { id: 'help:new', name: 'What’s New in This Version', keywords: ['release notes', 'changelog', 'help'], run: () => void openLink(LINKS.releaseNotes) },
-    { id: 'help:support', name: 'Support VormCraft ♥', keywords: ['donate', 'donation', 'sponsor', 'tip', 'coffee', 'qris', 'help'], run: showSupport },
-    { id: 'help:issue', name: 'Report a Problem or Idea', keywords: ['bug', 'feedback', 'issue', 'help'], run: () => void openLink(LINKS.newIssue) },
-    { id: 'app:about', name: 'About VormCraft', keywords: ['version', 'graphics', 'gpu', 'help'], run: keep.about },
-    { id: 'file:import', name: 'Import SketchUp, OBJ, STL or DXF…', keywords: ['file', 'open', 'skp', 'sketchup', 'mesh', '3d print', 'load', 'dxf', 'cad', 'autocad', 'drawing'], shortcut: 'Ctrl+I', run: () => void files.importModel() },
-    { id: 'file:stl', name: 'Export STL…', keywords: ['export', '3d print', 'mesh'], run: () => void files.exportStl() },
-    { id: 'file:obj', name: 'Export OBJ…', keywords: ['export', 'mesh'], run: () => void files.exportObj() },
-    { id: 'edit:undo', name: 'Undo', keywords: ['edit'], shortcut: 'Ctrl+Z', run: () => controller.undo() },
-    { id: 'edit:redo', name: 'Redo', keywords: ['edit'], shortcut: 'Ctrl+Y', run: () => controller.redo() },
-    { id: 'edit:selectall', name: 'Select All', keywords: ['edit', 'selection'], shortcut: 'Ctrl+A', run: () => controller.selectAll() },
-    { id: 'edit:delete', name: 'Delete Selection', keywords: ['edit', 'erase', 'remove'], shortcut: 'Delete', run: () => controller.deleteSelection() },
-    { id: 'shapes:merge', name: 'Merge Shapes…', keywords: ['shapes', 'union', 'unify', 'join', 'combine', 'boolean', 'solid'], run: mergeShapes },
-    { id: 'shapes:intersect', name: 'Intersect Shapes', keywords: ['shapes', 'common', 'overlap', 'shared', 'boolean', 'solid'], run: () => controller.intersectSelection() },
-    { id: 'shapes:separate', name: 'Make Separate Solid', keywords: ['shapes', 'separate', 'split', 'bump', 'detach', 'part', 'cut off', 'solid', 'group'], run: () => controller.separateSelection() },
-    { id: 'group:make', name: 'Make Group', keywords: ['group', 'combine'], shortcut: 'Ctrl+G', run: () => controller.makeGroup() },
-    { id: 'component:make', name: 'Make Component', keywords: ['component', 'linked', 'copies', 'instance', 'block'], run: () => controller.makeComponent() },
-    { id: 'component:unique', name: 'Make Unique', keywords: ['component', 'unlink', 'unique', 'copy'], run: () => controller.makeUnique() },
-    { id: 'section:cut', name: 'Section Cut On/Off', keywords: ['section', 'cut', 'plane', 'inside'], run: () => controller.toggleSectionCut() },
-    { id: 'section:reverse', name: 'Reverse Section Cut', keywords: ['section', 'cut', 'flip'], run: () => controller.reverseSection() },
-    { id: 'section:next', name: 'Next Section Plane', keywords: ['section', 'cut', 'plane'], run: () => controller.nextSection() },
-    { id: 'section:planes', name: 'Show/Hide Section Planes', keywords: ['section', 'planes', 'hide', 'show'], run: () => controller.toggleSectionPlanes() },
-    { id: 'section:delete', name: 'Delete Section Plane', keywords: ['section', 'plane', 'remove'], run: () => controller.deleteSection() },
-    { id: 'group:explode', name: 'Explode Group', keywords: ['group', 'ungroup', 'explode'], run: () => controller.explodeSelection() },
-    { id: 'group:edit', name: 'Edit Group', keywords: ['group', 'open', 'enter'], run: () => editSelectedGroup(controller) },
-    { id: 'group:close', name: 'Close Group', keywords: ['group', 'exit', 'leave'], run: () => controller.exitGroup() },
-    { id: 'view:extents', name: 'Zoom Extents', keywords: ['camera', 'fit'], shortcut: 'Shift+Z', run: () => viewer.zoomExtents() },
-    { id: 'view:previous', name: 'Previous View', keywords: ['camera', 'back', 'undo view'], shortcut: 'Shift+V', run: () => previousView(viewer, controller) },
+    ...(WRITE_ZIPPED ? [{ id: 'file:older', name: tr('Save a Copy for Older VormCraft (0.9)…'), keywords: ['file', 'share', 'send', 'old', 'version', 'compatible'], run: keep.saveCopyForOlder }] : []),
+    { id: 'file:history', name: tr('History (earlier versions)'), keywords: ['versions', 'restore', 'backup', 'go back', 'revert'], run: keep.toggleHistory },
+    { id: 'file:properties', name: tr('Design Properties (Units)…'), keywords: ['units', 'millimetres', 'centimetres', 'metres', 'inches', 'feet', 'precision', 'model info'], run: keep.designProperties },
+    { id: 'app:language', name: tr('Language'), keywords: ['language', 'translation', 'locale', ...LANGUAGES.flatMap((l) => [l.name, l.english])], run: () => keep.language(document.querySelector<HTMLElement>('.language-button')!) },
+    { id: 'app:settings', name: tr('Settings'), keywords: ['preferences', 'options', 'autosave', 'backup folder'], run: keep.settings },
+    { id: 'app:update', name: tr('Check for Updates'), keywords: ['version', 'upgrade', 'new version'], run: keep.checkUpdates },
+    { id: 'help:keys', name: tr('Keyboard and Mouse'), keywords: ['shortcuts', 'keys', 'help'], shortcut: 'F1', run: showShortcuts },
+    { id: 'help:new', name: tr('What’s New in This Version'), keywords: ['release notes', 'changelog', 'help'], run: () => void openLink(LINKS.releaseNotes) },
+    { id: 'help:support', name: tr('Support VormCraft ♥'), keywords: ['donate', 'donation', 'sponsor', 'tip', 'coffee', 'qris', 'help'], run: showSupport },
+    { id: 'help:issue', name: tr('Report a Problem or Idea'), keywords: ['bug', 'feedback', 'issue', 'help'], run: () => void openLink(LINKS.newIssue) },
+    { id: 'app:about', name: tr('About VormCraft'), keywords: ['version', 'graphics', 'gpu', 'help'], run: keep.about },
+    { id: 'file:import', name: tr('Import SketchUp, OBJ, STL or DXF…'), keywords: ['file', 'open', 'skp', 'sketchup', 'mesh', '3d print', 'load', 'dxf', 'cad', 'autocad', 'drawing'], shortcut: 'Ctrl+I', run: () => void files.importModel() },
+    { id: 'file:stl', name: tr('Export STL…'), keywords: ['export', '3d print', 'mesh'], run: () => void files.exportStl() },
+    { id: 'file:obj', name: tr('Export OBJ…'), keywords: ['export', 'mesh'], run: () => void files.exportObj() },
+    { id: 'edit:undo', name: tr('Undo'), keywords: ['edit'], shortcut: 'Ctrl+Z', run: () => controller.undo() },
+    { id: 'edit:redo', name: tr('Redo'), keywords: ['edit'], shortcut: 'Ctrl+Y', run: () => controller.redo() },
+    { id: 'edit:selectall', name: tr('Select All'), keywords: ['edit', 'selection'], shortcut: 'Ctrl+A', run: () => controller.selectAll() },
+    { id: 'edit:delete', name: tr('Delete Selection'), keywords: ['edit', 'erase', 'remove'], shortcut: 'Delete', run: () => controller.deleteSelection() },
+    { id: 'shapes:merge', name: tr('Merge Shapes…'), keywords: ['shapes', 'union', 'unify', 'join', 'combine', 'boolean', 'solid'], run: mergeShapes },
+    { id: 'shapes:intersect', name: tr('Intersect Shapes'), keywords: ['shapes', 'common', 'overlap', 'shared', 'boolean', 'solid'], run: () => controller.intersectSelection() },
+    { id: 'shapes:separate', name: tr('Make Separate Solid'), keywords: ['shapes', 'separate', 'split', 'bump', 'detach', 'part', 'cut off', 'solid', 'group'], run: () => controller.separateSelection() },
+    { id: 'group:make', name: tr('Make Group'), keywords: ['group', 'combine'], shortcut: 'Ctrl+G', run: () => controller.makeGroup() },
+    { id: 'component:make', name: tr('Make Component'), keywords: ['component', 'linked', 'copies', 'instance', 'block'], run: () => controller.makeComponent() },
+    { id: 'component:unique', name: tr('Make Unique'), keywords: ['component', 'unlink', 'unique', 'copy'], run: () => controller.makeUnique() },
+    { id: 'section:cut', name: tr('Section Cut On/Off'), keywords: ['section', 'cut', 'plane', 'inside'], run: () => controller.toggleSectionCut() },
+    { id: 'section:reverse', name: tr('Reverse Section Cut'), keywords: ['section', 'cut', 'flip'], run: () => controller.reverseSection() },
+    { id: 'section:next', name: tr('Next Section Plane'), keywords: ['section', 'cut', 'plane'], run: () => controller.nextSection() },
+    { id: 'section:planes', name: tr('Show/Hide Section Planes'), keywords: ['section', 'planes', 'hide', 'show'], run: () => controller.toggleSectionPlanes() },
+    { id: 'section:delete', name: tr('Delete Section Plane'), keywords: ['section', 'plane', 'remove'], run: () => controller.deleteSection() },
+    { id: 'group:explode', name: tr('Explode Group'), keywords: ['group', 'ungroup', 'explode'], run: () => controller.explodeSelection() },
+    { id: 'group:edit', name: tr('Edit Group'), keywords: ['group', 'open', 'enter'], run: () => editSelectedGroup(controller) },
+    { id: 'group:close', name: tr('Close Group'), keywords: ['group', 'exit', 'leave'], run: () => controller.exitGroup() },
+    { id: 'view:extents', name: tr('Zoom Extents'), keywords: ['camera', 'fit'], shortcut: 'Shift+Z', run: () => viewer.zoomExtents() },
+    { id: 'view:previous', name: tr('Previous View'), keywords: ['camera', 'back', 'undo view'], shortcut: 'Shift+V', run: () => previousView(viewer, controller) },
     ...views,
-    { id: 'view:backedges', name: 'Back Edges', keywords: ['hidden', 'x-ray', 'view'], shortcut: 'K', run: () => controller.notify(viewer.toggleBackEdges() ? 'Back edges shown (K to hide)' : 'Back edges hidden') },
-    { id: 'view:materials', name: 'Materials', keywords: ['paint', 'colour', 'color', 'texture'], run: toggleMaterials },
-    ...FACE_STYLES.map(([f, label]) => ({ id: `style:${f}`, name: `Style: ${label}`, keywords: ['style', 'display', 'faces', 'view'], run: () => view.setFaces(f) })),
-    { id: 'view:projection', name: 'Parallel / Perspective Projection', keywords: ['camera', 'orthographic', 'ortho', 'perspective', 'parallel'], run: view.toggleProjection },
-    { id: 'view:background', name: 'Sky and Ground…', keywords: ['style', 'background', 'colour', 'color', 'sky', 'ground', 'grass', 'clouds', 'horizon'], run: () => void view.chooseBackground() },
-    { id: 'view:viewer', name: 'Viewer Mode', keywords: ['touch', 'phone', 'tablet', 'mobile', 'look', 'present', 'eye'], run: view.enterViewer },
-    { id: 'view:topbar', name: 'Show / Hide Top Bar', keywords: ['toolbar', 'menu', 'header', 'hide', 'room', 'full screen', 'top'], run: view.toggleTopBar },
-    { id: 'view:tools-side', name: 'Move Tools to the Other Side', keywords: ['palette', 'left', 'right', 'dock', 'layout', 'position'], run: view.togglePaletteSide },
-    { id: 'view:tools-customise', name: 'Customise Tools…', keywords: ['palette', 'toolset', 'remove', 'add', 'essentials', 'minimal', 'layout'], run: view.customiseTools },
-    { id: 'view:tools-reset', name: 'Reset Tool Order', keywords: ['palette', 'order', 'layout', 'arrange', 'default'], run: view.resetToolOrder },
-    { id: 'view:tools', name: 'Show / Hide Tools', keywords: ['palette', 'toolbar', 'icons', 'collapse', 'tab', 'hide', 'room'], run: view.toggleTools },
-    { id: 'ai:design', name: 'Design with AI…', keywords: ['ai', 'chatgpt', 'claude', 'gemini', 'copilot', 'generate', 'describe', 'prompt', 'template', 'make', 'create', 'library'], run: keep.designWithAi },
-    { id: 'ai:import', name: 'Import AI Design…', keywords: ['ai', 'paste', 'json', 'design file', 'build file', 'generate', 'library', 'place'], run: keep.importAiDesign },
-    { id: 'library:panel', name: 'Library', keywords: ['objects', 'furniture', 'components', 'models', 'catalogue', 'catalog', 'place', 'insert', 'kitchen', 'bathroom', 'sofa', 'bed', 'table', 'chair'], run: view.toggleLibrary },
-    { id: 'scenes:panel', name: 'Scenes', keywords: ['scene', 'view', 'pages', 'tabs'], run: view.toggleScenes },
-    { id: 'tags:panel', name: 'Tags', keywords: ['tag', 'layer', 'layers', 'show', 'hide', 'visibility'], run: view.toggleTags },
-    { id: 'scenes:add', name: 'Add Scene', keywords: ['scene', 'save view'], run: () => controller.addScene() },
-    { id: 'scenes:update', name: 'Update Scene', keywords: ['scene', 'overwrite'], run: () => (controller.currentScene !== null ? controller.updateScene(controller.currentScene) : controller.notify('Go to a scene first, then update it')) },
-    { id: 'scenes:next', name: 'Next Scene', keywords: ['scene'], shortcut: 'Page Down', run: () => controller.stepScene(1) },
-    { id: 'scenes:previous', name: 'Previous Scene', keywords: ['scene'], shortcut: 'Page Up', run: () => controller.stepScene(-1) },
-    { id: 'scenes:play', name: 'Play Scenes (Slideshow)', keywords: ['scene', 'animation', 'walkthrough', 'slideshow'], run: () => view.player.toggle() },
-    { id: 'edit:info', name: 'Entity Info', keywords: ['properties', 'details', 'area', 'length', 'rename'], run: showEntityInfo },
-    { id: 'edit:reverse', name: 'Reverse Faces', keywords: ['flip', 'orient', 'inside out', 'normal'], run: () => controller.reverseSelectedFaces() },
-    { id: 'edit:soften', name: 'Soften Edges', keywords: ['smooth', 'hide edges'], run: () => controller.softenSelection(true) },
-    { id: 'edit:unsoften', name: 'Unsoften Edges', keywords: ['smooth', 'show edges', 'hard'], run: () => controller.softenSelection(false) },
-    ...(['Red', 'Green', 'Blue'] as const).map((c, i) => ({ id: `edit:flip${c}`, name: `Flip Along ${c} Direction`, keywords: ['mirror', 'flip'], run: () => controller.flipSelection(i as 0 | 1 | 2) })),
-    { id: 'view:zoomselection', name: 'Zoom Selection', keywords: ['camera', 'fit', 'focus'], run: () => controller.zoomSelection() },
-    { id: 'select:edges', name: 'Select Bounding Edges', keywords: ['selection'], run: () => controller.selectBoundingEdges() },
-    { id: 'select:connected', name: 'Select Connected Faces', keywords: ['selection'], run: () => controller.selectConnectedFaces() },
-    { id: 'select:allconnected', name: 'Select All Connected', keywords: ['selection'], run: () => controller.selectAllConnected() },
-    { id: 'select:material', name: 'Select All with Same Material', keywords: ['selection', 'paint'], run: () => controller.selectSameMaterial() },
-    { id: 'group:hide', name: 'Hide Selection', keywords: ['hide', 'visibility', 'group', 'lines', 'edges'], shortcut: 'Ctrl+H', run: () => controller.hideSelection() },
-    { id: 'edit:unhide', name: 'Unhide Selected', keywords: ['show', 'unhide', 'lines', 'edges', 'faces', 'labels'], run: () => controller.unhideSelection() },
-    { id: 'edit:unhideLast', name: 'Unhide Last', keywords: ['show', 'unhide', 'undo hide', 'last'], shortcut: 'Ctrl+Alt+H', run: () => controller.unhideLast() },
-    { id: 'edit:hideOthers', name: 'Hide Others', keywords: ['isolate', 'hide', 'rest', 'only', 'focus'], run: () => controller.hideOthers() },
-    { id: 'edit:showOthers', name: 'Show Others', keywords: ['isolate', 'unhide', 'rest', 'show'], run: () => controller.showOthers() },
+    { id: 'view:backedges', name: tr('Back Edges'), keywords: ['hidden', 'x-ray', 'view'], shortcut: 'K', run: () => controller.notify(viewer.toggleBackEdges() ? tr('Back edges shown (K to hide)') : tr('Back edges hidden')) },
+    { id: 'view:materials', name: tr('Materials'), keywords: ['paint', 'colour', 'color', 'texture'], run: toggleMaterials },
+    ...FACE_STYLES.map(([f, label]) => ({ id: `style:${f}`, name: tr('Style: {label}', { label }), keywords: ['style', 'display', 'faces', 'view'], run: () => view.setFaces(f) })),
+    { id: 'view:projection', name: tr('Parallel / Perspective Projection'), keywords: ['camera', 'orthographic', 'ortho', 'perspective', 'parallel'], run: view.toggleProjection },
+    { id: 'view:background', name: tr('Sky and Ground…'), keywords: ['style', 'background', 'colour', 'color', 'sky', 'ground', 'grass', 'clouds', 'horizon'], run: () => void view.chooseBackground() },
+    { id: 'view:viewer', name: tr('Viewer Mode'), keywords: ['touch', 'phone', 'tablet', 'mobile', 'look', 'present', 'eye'], run: view.enterViewer },
+    { id: 'view:topbar', name: tr('Show / Hide Top Bar'), keywords: ['toolbar', 'menu', 'header', 'hide', 'room', 'full screen', 'top'], run: view.toggleTopBar },
+    { id: 'view:tools-side', name: tr('Move Tools to the Other Side'), keywords: ['palette', 'left', 'right', 'dock', 'layout', 'position'], run: view.togglePaletteSide },
+    { id: 'view:tools-customise', name: tr('Customise Tools…'), keywords: ['palette', 'toolset', 'remove', 'add', 'essentials', 'minimal', 'layout'], run: view.customiseTools },
+    { id: 'view:tools-reset', name: tr('Reset Tool Order'), keywords: ['palette', 'order', 'layout', 'arrange', 'default'], run: view.resetToolOrder },
+    { id: 'view:tools', name: tr('Show / Hide Tools'), keywords: ['palette', 'toolbar', 'icons', 'collapse', 'tab', 'hide', 'room'], run: view.toggleTools },
+    { id: 'ai:design', name: tr('Design with AI…'), keywords: ['ai', 'chatgpt', 'claude', 'gemini', 'copilot', 'generate', 'describe', 'prompt', 'template', 'make', 'create', 'library'], run: keep.designWithAi },
+    { id: 'ai:import', name: tr('Import AI Design…'), keywords: ['ai', 'paste', 'json', 'design file', 'build file', 'generate', 'library', 'place'], run: keep.importAiDesign },
+    { id: 'library:panel', name: tr('Library'), keywords: ['objects', 'furniture', 'components', 'models', 'catalogue', 'catalog', 'place', 'insert', 'kitchen', 'bathroom', 'sofa', 'bed', 'table', 'chair'], run: view.toggleLibrary },
+    { id: 'scenes:panel', name: tr('Scenes'), keywords: ['scene', 'view', 'pages', 'tabs'], run: view.toggleScenes },
+    { id: 'tags:panel', name: tr('Tags'), keywords: ['tag', 'layer', 'layers', 'show', 'hide', 'visibility'], run: view.toggleTags },
+    { id: 'scenes:add', name: tr('Add Scene'), keywords: ['scene', 'save view'], run: () => controller.addScene() },
+    { id: 'scenes:update', name: tr('Update Scene'), keywords: ['scene', 'overwrite'], run: () => (controller.currentScene !== null ? controller.updateScene(controller.currentScene) : controller.notify(tr('Go to a scene first, then update it'))) },
+    { id: 'scenes:next', name: tr('Next Scene'), keywords: ['scene'], shortcut: 'Page Down', run: () => controller.stepScene(1) },
+    { id: 'scenes:previous', name: tr('Previous Scene'), keywords: ['scene'], shortcut: 'Page Up', run: () => controller.stepScene(-1) },
+    { id: 'scenes:play', name: tr('Play Scenes (Slideshow)'), keywords: ['scene', 'animation', 'walkthrough', 'slideshow'], run: () => view.player.toggle() },
+    { id: 'edit:info', name: tr('Entity Info'), keywords: ['properties', 'details', 'area', 'length', 'rename'], run: showEntityInfo },
+    { id: 'edit:reverse', name: tr('Reverse Faces'), keywords: ['flip', 'orient', 'inside out', 'normal'], run: () => controller.reverseSelectedFaces() },
+    { id: 'edit:soften', name: tr('Soften Edges'), keywords: ['smooth', 'hide edges'], run: () => controller.softenSelection(true) },
+    { id: 'edit:unsoften', name: tr('Unsoften Edges'), keywords: ['smooth', 'show edges', 'hard'], run: () => controller.softenSelection(false) },
+    ...([tr('Red'), tr('Green'), tr('Blue')] as const).map((c, i) => ({ id: `edit:flip${c}`, name: tr('Flip Along {c} Direction', { c }), keywords: ['mirror', 'flip'], run: () => controller.flipSelection(i as 0 | 1 | 2) })),
+    { id: 'view:zoomselection', name: tr('Zoom Selection'), keywords: ['camera', 'fit', 'focus'], run: () => controller.zoomSelection() },
+    { id: 'select:edges', name: tr('Select Bounding Edges'), keywords: ['selection'], run: () => controller.selectBoundingEdges() },
+    { id: 'select:connected', name: tr('Select Connected Faces'), keywords: ['selection'], run: () => controller.selectConnectedFaces() },
+    { id: 'select:allconnected', name: tr('Select All Connected'), keywords: ['selection'], run: () => controller.selectAllConnected() },
+    { id: 'select:material', name: tr('Select All with Same Material'), keywords: ['selection', 'paint'], run: () => controller.selectSameMaterial() },
+    { id: 'group:hide', name: tr('Hide Selection'), keywords: ['hide', 'visibility', 'group', 'lines', 'edges'], shortcut: 'Ctrl+H', run: () => controller.hideSelection() },
+    { id: 'edit:unhide', name: tr('Unhide Selected'), keywords: ['show', 'unhide', 'lines', 'edges', 'faces', 'labels'], run: () => controller.unhideSelection() },
+    { id: 'edit:unhideLast', name: tr('Unhide Last'), keywords: ['show', 'unhide', 'undo hide', 'last'], shortcut: 'Ctrl+Alt+H', run: () => controller.unhideLast() },
+    { id: 'edit:hideOthers', name: tr('Hide Others'), keywords: ['isolate', 'hide', 'rest', 'only', 'focus'], run: () => controller.hideOthers() },
+    { id: 'edit:showOthers', name: tr('Show Others'), keywords: ['isolate', 'unhide', 'rest', 'show'], run: () => controller.showOthers() },
     {
       id: 'view:hiddenLines',
-      name: 'Show Hidden (on/off)',
+      name: tr('Show Hidden (on/off)'),
       keywords: ['hidden', 'lines', 'edges', 'faces', 'labels', 'dashed', 'faded', 'unhide'],
       run: () => {
         controller.showHidden = !controller.showHidden;
-        controller.notify(controller.showHidden ? 'Hidden things shown faded: select some, then Ctrl+H or right-click → Unhide' : 'Hidden things not shown');
+        controller.notify(controller.showHidden ? tr('Hidden things shown faded: select some, then Ctrl+H or right-click → Unhide') : tr('Hidden things not shown'));
       },
     },
-    { id: 'group:unhide', name: 'Unhide All', keywords: ['show', 'unhide', 'visibility', 'group', 'lines', 'edges'], shortcut: 'Ctrl+Shift+H', run: () => controller.unhideAll() },
-    { id: 'guides:toggle', name: 'Show/Hide Guides', keywords: ['guide', 'construction'], run: () => controller.toggleGuides() },
-    { id: 'guides:delete', name: 'Delete All Guides', keywords: ['guide', 'construction'], run: () => controller.deleteGuides() },
+    { id: 'group:unhide', name: tr('Unhide All'), keywords: ['show', 'unhide', 'visibility', 'group', 'lines', 'edges'], shortcut: 'Ctrl+Shift+H', run: () => controller.unhideAll() },
+    { id: 'guides:toggle', name: tr('Show/Hide Guides'), keywords: ['guide', 'construction'], run: () => controller.toggleGuides() },
+    { id: 'guides:delete', name: tr('Delete All Guides'), keywords: ['guide', 'construction'], run: () => controller.deleteGuides() },
   ];
 }
 
@@ -1113,7 +1126,7 @@ function buildPalette(buttons: Map<ToolId, HTMLButtonElement>, setTool: (id: Too
   toggle.className = 'palette-toggle';
   const show = (hidden: boolean) => {
     palette.classList.toggle('collapsed', hidden);
-    const title = hidden ? 'Show the tools' : 'Hide the tools';
+    const title = hidden ? tr('Show the tools') : tr('Hide the tools');
     toggle.title = title;
     toggle.setAttribute('aria-label', title);
     toggle.setAttribute('aria-expanded', String(!hidden));
@@ -1151,10 +1164,10 @@ function buildPalette(buttons: Map<ToolId, HTMLButtonElement>, setTool: (id: Too
     if (unseen.length) setChoice({ ...choice, unseen: [] });
     menu.open(
       [
-        ...hidden.map((id) => ({ label: unseen.includes(id) ? `${label(id)} (new)` : label(id), run: () => setTool(id) })),
+        ...hidden.map((id) => ({ label: unseen.includes(id) ? tr('{id} (new)', { id: label(id) }) : label(id), run: () => setTool(id) })),
         'separator',
-        { label: 'Add to Palette', items: hidden.map((id) => ({ label: label(id), run: () => setChoice(showTool(choice, id, true, KEEP_TOOLS)) })) },
-        { label: 'Customise Tools…', run: () => void customise() },
+        { label: tr('Add to Palette'), items: hidden.map((id) => ({ label: label(id), run: () => setChoice(showTool(choice, id, true, KEEP_TOOLS)) })) },
+        { label: tr('Customise Tools…'), run: () => void customise() },
       ],
       r.right + 2,
       r.top,
@@ -1163,7 +1176,7 @@ function buildPalette(buttons: Map<ToolId, HTMLButtonElement>, setTool: (id: Too
   moreButton.classList.add('palette-more');
   const toolOf = new Map<HTMLElement, ToolId>();
   for (const t of TOOLS) {
-    const b = iconButton(t.icon, `${withShortcut(t.label, t.id)} · drag to move`, () => setTool(t.id));
+    const b = iconButton(t.icon, tr('{withShortcut} · drag to move', { withShortcut: withShortcut(t.label, t.id) }), () => setTool(t.id));
     buttons.set(t.id, b);
     toolOf.set(b, t.id);
   }
@@ -1173,7 +1186,7 @@ function buildPalette(buttons: Map<ToolId, HTMLButtonElement>, setTool: (id: Too
     if (choice.hidden.length) palette.append(moreButton);
     else moreButton.remove();
     moreButton.classList.toggle('has-new', choice.unseen.length > 0);
-    moreButton.title = `More tools: ${choice.hidden.map(label).join(', ')}${choice.unseen.length ? ` (new: ${choice.unseen.map(label).join(', ')})` : ''}`;
+    moreButton.title = tr('More tools: {hidden}{extra}', { hidden: choice.hidden.map(label).join(', '), extra: choice.unseen.length ? ` (new: ${choice.unseen.map(label).join(', ')})` : '' });
   };
   const setChoice = (next: PaletteChoice<ToolId>) => {
     choice = next;
@@ -1186,8 +1199,8 @@ function buildPalette(buttons: Map<ToolId, HTMLButtonElement>, setTool: (id: Too
       new Set(ids.filter((id) => !choice.hidden.includes(id))),
       KEEP_TOOLS,
       [
-        { label: 'Essentials', tools: ESSENTIAL_TOOLS },
-        { label: 'All tools', tools: ids },
+        { label: tr('Essentials'), tools: ESSENTIAL_TOOLS },
+        { label: tr('All tools'), tools: ids },
       ],
     );
     if (shown) setChoice(choosePaletteTools(ids, shown, KEEP_TOOLS));
@@ -1285,13 +1298,13 @@ function buildPalette(buttons: Map<ToolId, HTMLButtonElement>, setTool: (id: Too
     const tool = b ? toolOf.get(b) : undefined;
     menu.open(
       [
-        ...(tool ? [{ label: `Remove ${label(tool)} from Palette`, run: () => setChoice(showTool(choice, tool, false, KEEP_TOOLS)), disabled: KEEP_TOOLS.includes(tool) }] : []),
-        { label: 'Customise Tools…', run: () => void customise() },
-        { label: 'Show All Tools', run: () => setChoice(choosePaletteTools(ids, ids, KEEP_TOOLS)), disabled: choice.hidden.length === 0 },
+        ...(tool ? [{ label: tr('Remove {tool} from Palette', { tool: label(tool) }), run: () => setChoice(showTool(choice, tool, false, KEEP_TOOLS)), disabled: KEEP_TOOLS.includes(tool) }] : []),
+        { label: tr('Customise Tools…'), run: () => void customise() },
+        { label: tr('Show All Tools'), run: () => setChoice(choosePaletteTools(ids, ids, KEEP_TOOLS)), disabled: choice.hidden.length === 0 },
         'separator',
-        controls.side() === 'left' ? { label: 'Move Tools to the Right', run: () => setSide('right') } : { label: 'Move Tools to the Left', run: () => setSide('left') },
-        { label: 'Reset Tool Order', run: controls.resetOrder, disabled: !controls.reordered() },
-        { label: palette.classList.contains('collapsed') ? 'Show Tools' : 'Hide Tools', run: flip },
+        controls.side() === 'left' ? { label: tr('Move Tools to the Right'), run: () => setSide('right') } : { label: tr('Move Tools to the Left'), run: () => setSide('left') },
+        { label: tr('Reset Tool Order'), run: controls.resetOrder, disabled: !controls.reordered() },
+        { label: palette.classList.contains('collapsed') ? tr('Show Tools') : tr('Hide Tools'), run: flip },
         ...more(),
       ],
       e.clientX,
@@ -1333,19 +1346,19 @@ function buildToolbar(viewer: Viewer, controller: ToolController, files: FileCom
   brand.append(logo, docName);
   bar.append(brand);
   // Viewer mode: easy to spot and tap on a phone or tablet.
-  const viewerButton = iconButton(ICONS.eye, 'Viewer mode: look around the model with touch (one finger pans, two fingers zoom and orbit); the tools are put away', view.enterViewer);
+  const viewerButton = iconButton(ICONS.eye, tr('Viewer mode: look around the model with touch (one finger pans, two fingers zoom and orbit); the tools are put away'), view.enterViewer);
   viewerButton.classList.add('viewer-enter');
   bar.append(viewerButton);
   const sep = () => bar.append(Object.assign(document.createElement('span'), { className: 'sep' }));
 
   bar.append(
-    iconButton(ICONS.newDoc, 'New (Ctrl+N)', () => void files.newDocument()),
-    iconButton(ICONS.open, 'Open (Ctrl+O)', () => void files.open()),
-    iconButton(ICONS.save, 'Save (Ctrl+S) · Save As (Ctrl+Shift+S) · right-click or the arrow beside it for more', () => void files.save()),
+    iconButton(ICONS.newDoc, tr('New (Ctrl+N)'), () => void files.newDocument()),
+    iconButton(ICONS.open, tr('Open (Ctrl+O)'), () => void files.open()),
+    iconButton(ICONS.save, tr('Save (Ctrl+S) · Save As (Ctrl+Shift+S) · right-click or the arrow beside it for more'), () => void files.save()),
   );
   // Beside Save: where the design is saved, and saving it somewhere else.
   const saveButton = bar.lastElementChild as HTMLButtonElement;
-  const saveMore = iconButton(ICONS.caret, 'Where it is saved · Save As, Save to Google Drive…', () => keep.saveMenu(saveMore));
+  const saveMore = iconButton(ICONS.caret, tr('Where it is saved · Save As, Save to Google Drive…'), () => keep.saveMenu(saveMore));
   saveMore.classList.add('caret-button');
   saveButton.addEventListener('contextmenu', (e) => {
     e.preventDefault();
@@ -1353,29 +1366,29 @@ function buildToolbar(viewer: Viewer, controller: ToolController, files: FileCom
   });
   bar.append(saveMore);
   // Always made, hidden while Google Drive is switched off (it can be switched on in Settings).
-  const driveButton = iconButton(ICONS.cloud, 'Google Drive: save, open, autosave a copy', () => keep.driveMenu(driveButton));
+  const driveButton = iconButton(ICONS.cloud, tr('Google Drive: save, open, autosave a copy'), () => keep.driveMenu(driveButton));
   if (!keep.drive) driveButton.style.display = 'none';
   bar.append(driveButton);
   bar.append(
-    textButton(ICONS.importFile, 'Import', 'Import a SketchUp (.skp), OBJ, STL or DXF file (Ctrl+I)', () => void files.importModel()),
+    textButton(ICONS.importFile, tr('Import'), tr('Import a SketchUp (.skp), OBJ, STL or DXF file (Ctrl+I)'), () => void files.importModel()),
   );
-  const libraryButton = textButton(ICONS.library, 'Library', 'Library: furniture, kitchen, bathroom and more, at real sizes, to place in the model', view.toggleLibrary);
+  const libraryButton = textButton(ICONS.library, tr('Library'), tr('Library: furniture, kitchen, bathroom and more, at real sizes, to place in the model'), view.toggleLibrary);
   bar.append(libraryButton);
   sep();
-  const undoButton = iconButton(ICONS.undo, 'Undo (Ctrl+Z)', () => controller.undo());
-  const redoButton = iconButton(ICONS.redo, 'Redo (Ctrl+Y)', () => controller.redo());
+  const undoButton = iconButton(ICONS.undo, tr('Undo (Ctrl+Z)'), () => controller.undo());
+  const redoButton = iconButton(ICONS.redo, tr('Redo (Ctrl+Y)'), () => controller.redo());
   bar.append(undoButton, redoButton);
   sep();
   // Shapes: merge, subtract and intersect solids, from a menu under the button.
-  const shapesButton = textButton(ICONS.shapes, 'Shapes', 'Shapes: merge, subtract or intersect solids', () => shapesMenu(shapesButton));
+  const shapesButton = textButton(ICONS.shapes, tr('Shapes'), tr('Shapes: merge, subtract or intersect solids'), () => shapesMenu(shapesButton));
   shapesButton.insertAdjacentHTML('beforeend', MENU_CARET);
   bar.append(shapesButton);
   sep();
-  const exportButton = textButton(ICONS.exportFile, 'Export', 'Export: STL (for 3D printing) or OBJ', () => keep.exportMenu(exportButton));
+  const exportButton = textButton(ICONS.exportFile, tr('Export'), tr('Export: STL (for 3D printing) or OBJ'), () => keep.exportMenu(exportButton));
   bar.append(exportButton);
   sep();
-  bar.append(iconButton(ICONS.zoomExtents, withShortcut('Zoom Extents'), () => viewer.zoomExtents()));
-  bar.append(iconButton(ICONS.previousView, withShortcut('Previous View'), () => previousView(viewer, controller)));
+  bar.append(iconButton(ICONS.zoomExtents, withShortcut(tr('Zoom Extents')), () => viewer.zoomExtents()));
+  bar.append(iconButton(ICONS.previousView, withShortcut(tr('Previous View')), () => previousView(viewer, controller)));
   // One button for the standard views (a click goes on to the next; right-click lists them all)
   // and one for the face styles, opening a short menu, so the toolbar fits on one row.
   const viewsButton = iconButton(ICONS.iso, '', view.nextView);
@@ -1385,39 +1398,43 @@ function buildToolbar(viewer: Viewer, controller: ToolController, files: FileCom
   });
   bar.append(viewsButton);
   sep();
-  const guidesButton = iconButton(ICONS.guides, 'Show/hide guides', () => {
+  const guidesButton = iconButton(ICONS.guides, tr('Show/hide guides'), () => {
     controller.toggleGuides();
     guidesButton.setAttribute('aria-pressed', String(controller.doc.guides.visible));
   });
   guidesButton.setAttribute('aria-pressed', 'true');
-  bar.append(guidesButton, iconButton(ICONS.guidesDelete, 'Delete all guides', () => controller.deleteGuides()));
+  bar.append(guidesButton, iconButton(ICONS.guidesDelete, tr('Delete all guides'), () => controller.deleteGuides()));
   sep();
-  const materialsButton = iconButton(ICONS.materials, 'Materials (colours and textures)', toggleMaterials);
+  const materialsButton = iconButton(ICONS.materials, tr('Materials (colours and textures)'), toggleMaterials);
   bar.append(materialsButton);
   sep();
-  const style = iconButton(ICONS.styleTextured + MENU_CARET, 'Style (click to change)', () => view.styleMenu(style));
+  const style = iconButton(ICONS.styleTextured + MENU_CARET, tr('Style (click to change)'), () => view.styleMenu(style));
   style.classList.add('has-menu');
   bar.append(style);
-  const projection = iconButton(ICONS.perspective, 'Perspective (click for parallel projection)', view.toggleProjection);
+  const projection = iconButton(ICONS.perspective, tr('Perspective (click for parallel projection)'), view.toggleProjection);
   bar.append(projection);
   sep();
-  const scenes = iconButton(ICONS.scenes, 'Scenes (saved views)', view.toggleScenes);
+  const scenes = iconButton(ICONS.scenes, tr('Scenes (saved views)'), view.toggleScenes);
   bar.append(scenes);
-  const tags = iconButton(ICONS.tags, 'Tags (layers): show and hide groups together', view.toggleTags);
+  const tags = iconButton(ICONS.tags, tr('Tags (layers): show and hide groups together'), view.toggleTags);
   bar.append(tags);
-  const history = iconButton(ICONS.history, 'History: earlier versions of this design', keep.toggleHistory);
+  const history = iconButton(ICONS.history, tr('History: earlier versions of this design'), keep.toggleHistory);
   bar.append(history);
   sep();
-  const support = iconButton(ICONS.heart, 'Support VormCraft: a small donation helps pay for the website and upkeep', showSupport);
+  const support = iconButton(ICONS.heart, tr('Support VormCraft: a small donation helps pay for the website and upkeep'), showSupport);
   support.classList.add('support-button');
   bar.append(support);
-  bar.append(iconButton(ICONS.settings, 'Settings (autosave, backups, graphics card, history, updates)', keep.settings));
-  const help = iconButton(ICONS.help, 'Help: shortcuts, updates, report a problem, about', () => keep.help(help));
+  // In plain sight, and a globe, so it is found by someone who cannot read the language in use.
+  const languageButton = iconButton(ICONS.language + MENU_CARET, language() === 'en' ? tr('Language') : `${tr('Language')} (Language)`, () => keep.language(languageButton));
+  languageButton.classList.add('has-menu', 'language-button');
+  bar.append(languageButton);
+  bar.append(iconButton(ICONS.settings, tr('Settings (autosave, backups, graphics card, history, updates)'), keep.settings));
+  const help = iconButton(ICONS.help, tr('Help: shortcuts, updates, report a problem, about'), () => keep.help(help));
   bar.append(help);
   // Hiding the top bar leaves a thin strip whose tab brings it back.
-  const hide = iconButton(ICONS.collapseUp, 'Hide the top bar (more room to model)', view.toggleTopBar);
+  const hide = iconButton(ICONS.collapseUp, tr('Hide the top bar (more room to model)'), view.toggleTopBar);
   hide.classList.add('toolbar-hide');
-  const showBar = iconButton(ICONS.expandDown, 'Show the top bar', view.toggleTopBar);
+  const showBar = iconButton(ICONS.expandDown, tr('Show the top bar'), view.toggleTopBar);
   showBar.classList.add('toolbar-show');
   bar.append(hide, showBar);
   const viewButtons: ViewButtons = { views: viewsButton, style, projection, scenes, tags, history, library: libraryButton };
@@ -1469,10 +1486,10 @@ async function chooseSaveTarget(name: string, native: boolean): Promise<'compute
   } catch {
     // Nothing remembered.
   }
-  const computer = { label: native ? 'This computer' : 'This device (download)', value: 'computer' as const };
-  const drive = { label: 'Google Drive', value: 'drive' as const };
-  const design = name === 'Untitled' ? 'this design' : `“${name}”`;
-  const choice = await choiceDialog('Save', `Where should ${design} be saved?\n\nYou can see where a design is saved by pointing at its name next to the logo, and save it somewhere else from the arrow beside Save.`, last === 'drive' ? [computer, drive] : [drive, computer]);
+  const computer = { label: native ? tr('This computer') : tr('This device (download)'), value: 'computer' as const };
+  const drive = { label: tr('Google Drive'), value: 'drive' as const };
+  const design = isUntitled(name) ? tr('this design') : `“${name}”`;
+  const choice = await choiceDialog(tr('Save'), tr('Where should {design} be saved?\n\nYou can see where a design is saved by pointing at its name next to the logo, and save it somewhere else from the arrow beside Save.', { design }), last === 'drive' ? [computer, drive] : [drive, computer]);
   if (choice) {
     try {
       localStorage.setItem(SAVE_TO_KEY, choice);
@@ -1506,5 +1523,5 @@ function textButton(icon: string, text: string, title: string, onClick: () => vo
 
 start().catch((err: unknown) => {
   console.error(err);
-  document.getElementById('status-hint')!.textContent = `Failed to start: ${err instanceof Error ? err.message : String(err)}`;
+  document.getElementById('status-hint')!.textContent = tr('Failed to start: {reason}', { reason: err instanceof Error ? err.message : String(err) });
 });

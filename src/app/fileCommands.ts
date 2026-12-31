@@ -17,15 +17,16 @@ import { readSkp } from './skpReader';
 import type { FileFilter, FileHost, OpenedFile } from './files';
 import type { DriveLocation } from './drive/driveSession';
 import type { Settings } from './settings';
+import { isUntitled, tr } from '../i18n';
 
-const MODEL_FILTER: FileFilter = { name: 'VormCraft model', extensions: [FILE_EXTENSION] };
+const MODEL_FILTER: FileFilter = { name: tr('VormCraft model'), extensions: [FILE_EXTENSION] };
 /** Opening also accepts files saved before the app was renamed. */
-const OPEN_FILTER: FileFilter = { name: 'VormCraft model', extensions: [FILE_EXTENSION, ...OLD_FILE_EXTENSIONS] };
+const OPEN_FILTER: FileFilter = { name: tr('VormCraft model'), extensions: [FILE_EXTENSION, ...OLD_FILE_EXTENSIONS] };
 /** Any of our extensions at the end of a file name. */
 const EXTENSION = new RegExp(`\\.(${[FILE_EXTENSION, ...OLD_FILE_EXTENSIONS].join('|')})$`, 'i');
 const STL_FILTER: FileFilter = { name: 'STL (binary)', extensions: ['stl'] };
 const OBJ_FILTER: FileFilter = { name: 'Wavefront OBJ', extensions: ['obj'] };
-const IMPORT_FILTER: FileFilter = { name: '3D models and drawings (SketchUp, OBJ, STL, DXF)', extensions: ['skp', 'obj', 'stl', 'dxf'] };
+const IMPORT_FILTER: FileFilter = { name: tr('3D models and drawings (SketchUp, OBJ, STL, DXF)'), extensions: ['skp', 'obj', 'stl', 'dxf'] };
 /** Above this many polygons an import asks first (it can take a while). */
 const LARGE_IMPORT = 300_000;
 
@@ -56,12 +57,24 @@ export interface DriveSaving {
  */
 export type SavedPlace = { kind: 'nowhere' } | { kind: 'computer'; path: string } | { kind: 'device' } | { kind: 'drive'; folder?: string };
 
+/** The open design's name and place, to go on with after a restart into another language. */
+export interface OpenDesign {
+  /** Empty: never named. */
+  name: string;
+  path?: string;
+  drive?: DriveLocation;
+  onDevice: boolean;
+  /** The file is in an older format and not yet backed up. */
+  olderVersion?: number;
+  dirty: boolean;
+}
+
 /**
  * New / Open / Save / Save As / Export, with unsaved-changes protection. Saving records a version
  * in the design's history; the first save over a file from an older format keeps a copy of it.
  */
 export class FileCommands {
-  name = 'Untitled';
+  name = tr('Untitled');
   /** Where the document lives on disk (desktop only), so Save writes back to it. */
   path: string | undefined;
   /** The Google Drive file the design lives in (opened from or saved to Drive), if any. */
@@ -106,10 +119,10 @@ export class FileCommands {
     if (p.kind === 'drive') {
       const file = `${this.name}.${FILE_EXTENSION}`;
       // The folder is "VormCraft › …", or a note for a file moved out of VormCraft's folders.
-      return p.folder && !p.folder.startsWith('VormCraft') ? `Google Drive › ${file} (${p.folder})` : `Google Drive › ${p.folder ?? 'VormCraft'} › ${file}`;
+      return p.folder && !p.folder.startsWith('VormCraft') ? tr('Google Drive › {file} ({folder})', { file, folder: p.folder }) : tr('Google Drive › {folder} › {file}', { folder: p.folder ?? 'VormCraft', file });
     }
-    if (p.kind === 'device') return 'This device (each Save downloads a new copy to your downloads)';
-    return 'Not saved yet';
+    if (p.kind === 'device') return tr('This device (each Save downloads a new copy to your downloads)');
+    return tr('Not saved yet');
   }
 
   /** Show the saved file in its folder (desktop). */
@@ -136,7 +149,7 @@ export class FileCommands {
   async confirmDiscard(): Promise<boolean> {
     this.discardedCopy = null;
     if (!this.controller.dirty) return true;
-    const ok = await confirmDialog('Unsaved changes', `${this.name} has changes that are not saved. Discard them?`, 'Discard changes');
+    const ok = await confirmDialog(tr('Unsaved changes'), tr('{name} has changes that are not saved. Discard them?', { name: this.name }), tr('Discard changes'));
     if (ok) this.discardedCopy = this.options.autosave?.discarding() ?? null;
     return ok;
   }
@@ -162,7 +175,7 @@ export class FileCommands {
     const doc = new Document();
     if (units) doc.units = units;
     this.controller.replaceDocument(doc);
-    this.name = 'Untitled';
+    this.name = tr('Untitled');
     this.path = undefined;
     this.drive = undefined;
     this.driveFolder = undefined;
@@ -229,11 +242,11 @@ export class FileCommands {
     if (this.options.settings().history && doc.versions.items.length === 0) this.controller.recordVersion('opened');
     // Solids saved inside out (by older versions, or Reverse Faces) are turned round, as an undo step.
     const turned = this.controller.turnSolidsOutward();
-    const turnedNote = turned ? ` ${turned === 1 ? 'A solid was' : `${turned} solids were`} inside out and ${turned === 1 ? 'has' : 'have'} been turned the right way round (Ctrl+Z puts ${turned === 1 ? 'it' : 'them'} back).` : '';
+    const turnedNote = turned ? tr(' {turned|A solid was|# solids were} inside out and {turned|has|have} been turned the right way round (Ctrl+Z puts {turned|it|them} back).', { turned }) : '';
     this.controller.notify(
       newer
-        ? `Opened ${file.name}. It was saved by a newer version of VormCraft, so anything this version does not know about is left out. Update VormCraft to see all of it.${turnedNote}`
-        : `Opened ${file.name}.${turnedNote}`,
+        ? tr('Opened {name}. It was saved by a newer version of VormCraft, so anything this version does not know about is left out. Update VormCraft to see all of it.{turnedNote}', { name: file.name, turnedNote })
+        : tr('Opened {name}.{turnedNote}', { name: file.name, turnedNote }),
     );
     this.onTitleChange();
     await this.replaced();
@@ -249,6 +262,26 @@ export class FileCommands {
     this.driveFolder = undefined;
     this.onDevice = false;
     this.olderFormat = null;
+    this.onTitleChange();
+  }
+
+  /** What `resume` needs to go on with this design after a restart. */
+  openDesign(): OpenDesign {
+    const named = this.where().kind !== 'nowhere' || !isUntitled(this.name);
+    return { name: named ? this.name : '', path: this.path, drive: this.drive, onDevice: this.onDevice, olderVersion: this.olderFormat?.version, dirty: this.controller.dirty };
+  }
+
+  /** Go on with the design as it was before a restart: same name, place and saved state. */
+  async resume(doc: Document, was: OpenDesign): Promise<void> {
+    this.recovered(doc, was.name || tr('Untitled'), was.path);
+    this.controller.dirty = was.dirty;
+    this.drive = was.drive;
+    this.onDevice = was.onDevice;
+    if (was.olderVersion !== undefined && was.path && this.host.readPath) {
+      // Its file is still as it was opened: the first save keeps it beside the new one.
+      const file = await this.host.readPath(was.path).catch(() => null);
+      if (file) this.olderFormat = { bytes: file.bytes, version: was.olderVersion };
+    }
     this.onTitleChange();
   }
 
@@ -316,7 +349,7 @@ export class FileCommands {
       this.onDevice = true;
       this.controller.markSaved();
       await this.options.autosave?.clear();
-      this.announceSaved(written.path ? `Saved to ${written.path}` : `Downloaded ${written.name} to this device (your browser’s downloads)`);
+      this.announceSaved(written.path ? tr('Saved to {path}', { path: written.path }) : tr('Downloaded {name} to this device (your browser’s downloads)', { name: written.name }));
       this.onTitleChange();
     });
   }
@@ -337,7 +370,7 @@ export class FileCommands {
       const s = this.options.settings();
       const bytes = encodeVorm(this.controller.doc, { history: s.history, undo: s.history ? this.controller.history.steps : undefined, zipped: false });
       const written = await this.host.save(bytes, `${this.name} (for older VormCraft).${FILE_EXTENSION}`, MODEL_FILTER);
-      if (written) this.controller.notify(`Saved a copy that VormCraft 0.9 opens: ${written.name}`);
+      if (written) this.controller.notify(tr('Saved a copy that VormCraft 0.9 opens: {name}', { name: written.name }));
     });
   }
 
@@ -347,7 +380,7 @@ export class FileCommands {
     await this.guard(async () => {
       const bytes = encodeVorm(this.controller.doc, { history: false, savedBy: `VormCraft ${APP_VERSION}` });
       const written = await this.host.save(bytes, `${this.name} (copy).${FILE_EXTENSION}`, MODEL_FILTER);
-      if (written) this.controller.notify(`Saved a copy without history: ${written.name}`);
+      if (written) this.controller.notify(tr('Saved a copy without history: {name}', { name: written.name }));
     });
   }
 
@@ -364,10 +397,10 @@ export class FileCommands {
       if (file.name.toLowerCase().endsWith('.dxf')) return this.importDrawing(file.name, file.bytes);
       const objects = parseMeshFile(file.name, file.bytes);
       const polygons = objects.reduce((n, o) => n + o.polygons.length, 0);
-      if (polygons > LARGE_IMPORT && !(await confirmDialog('Large model', `${file.name} has ${polygons.toLocaleString()} polygons. Importing it may take a while and make VormCraft slower.`, 'Import anyway'))) return;
+      if (polygons > LARGE_IMPORT && !(await confirmDialog(tr('Large model'), tr('{name} has {polygons} polygons. Importing it may take a while and make VormCraft slower.', { name: file.name, polygons: polygons.toLocaleString() }), tr('Import anyway')))) return;
       const choice = await showImportDialog(file.name, objects);
       if (!choice) return;
-      const progress = progressDialog('Importing', `Reading ${file.name}…`);
+      const progress = progressDialog(tr('Importing'), tr('Reading {name}…', { name: file.name }));
       // Let the window show before the work starts.
       await new Promise((r) => setTimeout(r, 30));
       let skipped = 0;
@@ -379,12 +412,12 @@ export class FileCommands {
           faces += r.model.faces.size;
           return { name: o.name, model: r.model };
         });
-        this.controller.importGroups(parts, `Import ${file.name}`);
+        this.controller.importGroups(parts, tr('Import {name}', { name: file.name }));
       } finally {
         progress.close();
       }
-      const groups = objects.length === 1 ? 'a group' : `${objects.length} groups`;
-      this.controller.notify(`Imported ${file.name}: ${faces.toLocaleString()} faces in ${groups}${skipped ? `; ${skipped.toLocaleString()} broken or duplicate polygons were left out` : ''}.`);
+      const groups = objects.length === 1 ? tr('a group') : tr('{n|# group|# groups}', { n: objects.length });
+      this.controller.notify(tr('Imported {name}: {faces} faces in {groups}{extra}.', { name: file.name, faces: faces.toLocaleString(), groups, extra: skipped ? tr('; {skipped} broken or duplicate polygons were left out', { skipped: skipped.toLocaleString() }) : '' }));
     });
   }
 
@@ -394,7 +427,7 @@ export class FileCommands {
    */
   private async importSketchUp(fileName: string, bytes: Uint8Array): Promise<void> {
     const name = fileName.split(/[\\/]/).pop()!.replace(/\.skp$/i, '');
-    let progress = progressDialog('Importing', `Reading ${fileName.split(/[\\/]/).pop()}…`);
+    let progress = progressDialog(tr('Importing'), tr('Reading {fileName}…', { fileName: fileName.split(/[\\/]/).pop() }));
     let skp;
     try {
       skp = await readSkp(bytes);
@@ -403,7 +436,7 @@ export class FileCommands {
     }
     const stats = summarizeSkp(skp);
     if (stats.placedFaces === 0) {
-      this.controller.notify(`${name}.skp has no geometry placed in the model (only unused components), so there is nothing to import.`);
+      this.controller.notify(tr('{name}.skp has no geometry placed in the model (only unused components), so there is nothing to import.', { name }));
       return;
     }
     const choice = await showSkpDialog(fileName, stats, (ids) => summarizeSkp(skp, ids).placedFaces, suggestLeaveOut(skp, stats, LARGE_SKP));
@@ -411,23 +444,23 @@ export class FileCommands {
     // Building more than this runs out of memory and takes the whole app down: never start it.
     const faces = choice.leaveOut.length ? summarizeSkp(skp, choice.leaveOut).placedFaces : stats.placedFaces;
     if (faces > MAX_SKP) {
-      this.controller.notify(`${name}.skp is too large to import (${n(faces)} faces once every copy of its components is placed).`);
+      this.controller.notify(tr('{name}.skp is too large to import ({faces} faces once every copy of its components is placed).', { name, faces: n(faces) }));
       return;
     }
     const left = stats.heavy.filter((h) => choice.leaveOut.includes(h.id));
-    progress = progressDialog('Importing', `Building ${faces.toLocaleString()} faces…`);
+    progress = progressDialog(tr('Importing'), tr('Building {faces} faces…', { faces: faces.toLocaleString() }));
     try {
       await new Promise((r) => setTimeout(r, 30));
       const result = convertSkp(skp, { name, scenes: choice.scenes, guides: choice.guides, leaveOut: choice.leaveOut, hiddenTags: choice.hiddenTags });
-      progress.set('Preparing textures…');
+      progress.set(tr('Preparing textures…'));
       for (const [key, m] of result.materials) if (m.texture) result.materials.set(key, { ...m, texture: { ...m.texture, image: await shrinkImage(m.texture.image) } });
-      this.controller.importSkp(result, `Import ${name}.skp`);
+      this.controller.importSkp(result, tr('Import {name}.skp', { name }));
       const f = result.faces;
-      const notes = [f.turned ? `${n(f.turned)} turned round to fit` : '', f.detached ? `${n(f.detached)} kept on edges of their own` : '', f.skipped ? `${n(f.skipped)} broken faces left out` : ''].filter(Boolean);
-      const leftOut = left.length ? ` Left out: ${left.map((h) => `${h.name} (${n(h.copies)} copies)`).join(', ')}.` : '';
-      const missing = result.missing ? ` ${n(result.missing)} placed ${result.missing === 1 ? 'group was' : 'groups were'} missing from the file.` : '';
-      const tags = result.tags.length ? `, ${result.tags.length} ${result.tags.length === 1 ? 'tag' : 'tags'}${result.tags.some((t) => t.hidden) ? ` (${result.tags.filter((t) => t.hidden).length} hidden: show them in the Tags panel)` : ''}` : '';
-      this.controller.notify(`Imported ${name}.skp: ${n(f.total - f.skipped)} faces${notes.length ? ` (${notes.join(', ')})` : ''}${tags}${result.scenes.length ? `, ${result.scenes.length} scenes` : ''}.${leftOut}${missing}`);
+      const notes = [f.turned ? tr('{turned} turned round to fit', { turned: n(f.turned) }) : '', f.detached ? tr('{detached} kept on edges of their own', { detached: n(f.detached) }) : '', f.skipped ? tr('{skipped} broken faces left out', { skipped: n(f.skipped) }) : ''].filter(Boolean);
+      const leftOut = left.length ? tr(' Left out: {left}.', { left: left.map((h) => tr('{name} ({copies} copies)', { name: h.name, copies: n(h.copies) })).join(', ') }) : '';
+      const missing = result.missing ? tr(' {missing} placed {missing2|group was|groups were} missing from the file.', { missing: n(result.missing), missing2: result.missing }) : '';
+      const tags = result.tags.length ? tr(', {tags} {tags|tag|tags}{extra}', { tags: result.tags.length, extra: result.tags.some((t) => t.hidden) ? tr(' ({tags} hidden: show them in the Tags panel)', { tags: result.tags.filter((t) => t.hidden).length }) : '' }) : '';
+      this.controller.notify(tr('Imported {name}.skp: {total} faces{extra}{tags}{extra2}.{leftOut}{missing}', { name, total: n(f.total - f.skipped), extra: notes.length ? ` (${notes.join(', ')})` : '', tags, extra2: result.scenes.length ? tr(', {scenes} scenes', { scenes: result.scenes.length }) : '', leftOut, missing }));
     } finally {
       progress.close();
     }
@@ -449,18 +482,18 @@ export class FileCommands {
       throw e;
     }
     if (!drawing.curves.length && !drawing.faces.length && !drawing.texts.length && !drawing.dimensions.length) {
-      this.controller.notify(`${short} has nothing VormCraft can bring in (no lines, curves, texts or 3D faces).`);
+      this.controller.notify(tr('{short} has nothing VormCraft can bring in (no lines, curves, texts or 3D faces).', { short }));
       return;
     }
     const choice = await showDxfDialog(short, drawing);
     if (!choice) return;
-    const progress = progressDialog('Importing', `Building ${short}…`);
+    const progress = progressDialog(tr('Importing'), tr('Building {short}…', { short }));
     try {
       await new Promise((r) => setTimeout(r, 30));
       const result = convertDxf(drawing, choice, short.replace(/\.dxf$/i, ''));
-      this.controller.importDrawing(result.root, result.labels, `Import ${short}`);
-      const parts = [`${n(result.edges)} edges`, `${n(result.faces)} faces`, `${n(result.circles)} true arcs and circles`, ...(result.labels.length ? [`${n(result.labels.length)} texts and dimensions`] : [])];
-      this.controller.notify(`Imported ${short}: ${parts.join(', ')}.`);
+      this.controller.importDrawing(result.root, result.labels, tr('Import {short}', { short }));
+      const parts = [tr('{edges} edges', { edges: n(result.edges) }), tr('{faces} faces', { faces: n(result.faces) }), tr('{circles} true arcs and circles', { circles: n(result.circles) }), ...(result.labels.length ? [tr('{labels} texts and dimensions', { labels: n(result.labels.length) })] : [])];
+      this.controller.notify(tr('Imported {short}: {parts}.', { short, parts: parts.join(', ') }));
     } finally {
       progress.close();
     }
@@ -474,8 +507,8 @@ export class FileCommands {
     await this.guard(async () => {
       const { data, triangles, keptDetail } = exportStl(model, choice);
       const written = await this.host.save(new Uint8Array(data), `${this.name}.stl`, STL_FILTER);
-      const kept = keptDetail ? `. Curves in ${keptDetail === 1 ? 'one part were' : `${keptDetail} parts were`} kept at their drawn detail: finer ones would have left gaps` : '';
-      if (written) this.controller.notify(`Exported ${written.name} (${triangles.toLocaleString()} triangles)${kept}`);
+      const kept = keptDetail ? tr('. Curves in {keptDetail|one part were|# parts were} kept at their drawn detail: finer ones would have left gaps', { keptDetail }) : '';
+      if (written) this.controller.notify(tr('Exported {name} ({triangles} triangles){kept}', { name: written.name, triangles: triangles.toLocaleString(), kept }));
     });
   }
 
@@ -486,7 +519,7 @@ export class FileCommands {
     await this.guard(async () => {
       const text = exportObj(model, choice, this.name);
       const written = await this.host.save(text, `${this.name}.obj`, OBJ_FILTER);
-      if (written) this.controller.notify(`Exported ${written.name}`);
+      if (written) this.controller.notify(tr('Exported {name}', { name: written.name }));
     });
   }
 
@@ -502,7 +535,7 @@ export class FileCommands {
 }
 
 /** A count; Infinity (too many to count) reads "millions of". */
-const n = (x: number) => (Number.isFinite(x) ? x.toLocaleString() : 'millions of');
+const n = (x: number) => (Number.isFinite(x) ? x.toLocaleString() : tr('millions of'));
 
 /**
  * "VormCraft — Kitchen shelf •": the app first, then the file name ("Untitled" until saved), a •

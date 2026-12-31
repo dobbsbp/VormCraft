@@ -2,6 +2,7 @@ import { checkWatertight, type WatertightReport } from '../core/check/watertight
 import { cross, length, sub, type Vec3 } from '../core/math/vec3';
 import type { Model } from '../core/model/Model';
 import { openMeshEdges, tessellate, type ExportMesh, type TessellationOptions } from './tessellate';
+import { tr } from '../i18n';
 
 export interface ExportOptions extends TessellationOptions {
   /** Export even if the model is not watertight (STL only; OBJ never checks). */
@@ -12,10 +13,10 @@ export interface ExportOptions extends TessellationOptions {
 export class NotWatertightError extends Error {
   constructor(readonly report: WatertightReport) {
     const parts = [
-      report.openEdges.length ? `${report.openEdges.length} open edge${report.openEdges.length === 1 ? '' : 's'}` : '',
-      report.degenerateFaces.length ? `${report.degenerateFaces.length} zero-area face${report.degenerateFaces.length === 1 ? '' : 's'}` : '',
+      report.openEdges.length ? tr('{openEdges} open edge{openEdges||s}', { openEdges: report.openEdges.length }) : '',
+      report.degenerateFaces.length ? tr('{degenerateFaces} zero-area face{degenerateFaces||s}', { degenerateFaces: report.degenerateFaces.length }) : '',
     ].filter(Boolean);
-    super(report.openEdges.length || report.degenerateFaces.length ? `The model is not watertight: ${parts.join(', ')}.` : 'The model is empty.');
+    super(report.openEdges.length || report.degenerateFaces.length ? tr('The model is not watertight: {parts}.', { parts: parts.join(', ') }) : tr('The model is empty.'));
   }
 }
 

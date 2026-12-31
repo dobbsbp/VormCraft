@@ -2,6 +2,7 @@ import { modelBounds } from '../core/ops/group';
 import type { LibraryItem } from '../library';
 import { formatLengths } from '../tools/units';
 import { renderThumbnail } from '../view/thumbnails';
+import { tr } from '../i18n';
 
 type LibraryModule = typeof import('../library');
 
@@ -31,7 +32,7 @@ async function copyText(text: string, area?: HTMLTextAreaElement): Promise<boole
 /** Show "Copied" on a button for a moment. */
 function flash(button: HTMLButtonElement, ok: boolean): void {
   const label = button.textContent;
-  button.textContent = ok ? 'Copied ✓' : 'Select the text and copy it';
+  button.textContent = ok ? tr('Copied ✓') : tr('Select the text and copy it');
   setTimeout(() => (button.textContent = label), 1800);
 }
 
@@ -51,11 +52,11 @@ export function showAiTemplateDialog(lib: LibraryModule): Promise<boolean> {
   } catch {
     // Not remembered.
   }
-  const describe = el('textarea', { rows: 4, placeholder: 'For example: a phone stand for my phone, 75 × 160 × 9 mm in its case, leaning back about 65°, with a gap for the charging cable.', value: request });
+  const describe = el('textarea', { rows: 4, placeholder: tr('For example: a phone stand for my phone, 75 × 160 × 9 mm in its case, leaning back about 65°, with a gap for the charging cable.'), value: request });
   const preview = el('textarea', { className: 'ai-template', rows: 8, readOnly: true, spellcheck: false });
-  const copy = el('button', { type: 'button', className: 'primary' }, 'Copy for my AI');
-  const next = el('button', { type: 'button' }, 'Import the answer…');
-  const close = el('button', { type: 'button' }, 'Close');
+  const copy = el('button', { type: 'button', className: 'primary' }, tr('Copy for my AI'));
+  const next = el('button', { type: 'button' }, tr('Import the answer…'));
+  const close = el('button', { type: 'button' }, tr('Close'));
   const refresh = () => {
     preview.value = lib.aiTemplate(describe.value);
     try {
@@ -67,18 +68,18 @@ export function showAiTemplateDialog(lib: LibraryModule): Promise<boolean> {
   describe.addEventListener('input', refresh);
   refresh();
   form.append(
-    el('h2', {}, 'Design with AI'),
-    el('p', {}, 'Describe what you want, then copy the instructions into any AI chat you use. Its answer is a design file VormCraft builds for you.'),
+    el('h2', {}, tr('Design with AI')),
+    el('p', {}, tr('Describe what you want, then copy the instructions into any AI chat you use. Its answer is a design file VormCraft builds for you.')),
     el(
       'ol',
       { className: 'ai-steps' },
-      el('li', {}, 'Describe the object: what it is for, its main sizes, and anything it has to fit.'),
-      el('li', {}, 'Copy for my AI, and paste it into your AI chat.'),
-      el('li', {}, 'Copy the AI’s whole answer, then Import the answer… here or in the Library.'),
+      el('li', {}, tr('Describe the object: what it is for, its main sizes, and anything it has to fit.')),
+      el('li', {}, tr('Copy for my AI, and paste it into your AI chat.')),
+      el('li', {}, tr('Copy the AI’s whole answer, then Import the answer… here or in the Library.')),
     ),
-    el('label', { className: 'field stacked' }, el('span', {}, 'What do you want to make?'), describe),
-    el('details', {}, el('summary', {}, 'What gets copied'), preview),
-    el('p', { className: 'note' }, 'VormCraft does not send anything anywhere: you choose which AI to paste it into.'),
+    el('label', { className: 'field stacked' }, el('span', {}, tr('What do you want to make?')), describe),
+    el('details', {}, el('summary', {}, tr('What gets copied')), preview),
+    el('p', { className: 'note' }, tr('VormCraft does not send anything anywhere: you choose which AI to paste it into.')),
     el('div', { className: 'buttons' }, close, el('span', { className: 'spacer' }), next, copy),
   );
   dlg.append(form);
@@ -113,22 +114,22 @@ export interface ImportedDesign {
 export function showAiImportDialog(lib: LibraryModule, openFile?: () => Promise<{ name: string; text: string } | null>): Promise<ImportedDesign | null> {
   const dlg = el('dialog', { className: 'modal ai-design' });
   const form = el('form', { method: 'dialog' });
-  const paste = el('textarea', { rows: 9, spellcheck: false, placeholder: 'Paste the AI’s answer here (the whole reply is fine: the design is found in it).' });
+  const paste = el('textarea', { rows: 9, spellcheck: false, placeholder: tr('Paste the AI’s answer here (the whole reply is fine: the design is found in it).') });
   const picture = el('img', { className: 'customise-picture', alt: '', width: 160, height: 160 });
   picture.hidden = true;
   const summary = el('p', { className: 'note' });
   const problems = el('ul', { className: 'ai-problems' });
-  const copyProblems = el('button', { type: 'button' }, 'Copy problems for my AI');
-  const problemBox = el('div', { className: 'ai-problem-box' }, el('p', { className: 'note error' }, 'VormCraft could not build this design:'), problems, copyProblems);
+  const copyProblems = el('button', { type: 'button' }, tr('Copy problems for my AI'));
+  const problemBox = el('div', { className: 'ai-problem-box' }, el('p', { className: 'note error' }, tr('VormCraft could not build this design:')), problems, copyProblems);
   problemBox.hidden = true;
-  const place = el('button', { type: 'submit', className: 'primary' }, 'Place');
-  const customise = el('button', { type: 'button' }, 'Customise…');
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  const open = el('button', { type: 'button' }, 'Open file…');
+  const place = el('button', { type: 'submit', className: 'primary' }, tr('Place'));
+  const customise = el('button', { type: 'button' }, tr('Customise…'));
+  const cancel = el('button', { type: 'button' }, tr('Cancel'));
+  const open = el('button', { type: 'button' }, tr('Open file…'));
   open.hidden = !openFile;
   form.append(
-    el('h2', {}, 'Import AI design'),
-    el('p', {}, 'Paste the answer from your AI. VormCraft checks it and shows what it makes.'),
+    el('h2', {}, tr('Import AI design')),
+    el('p', {}, tr('Paste the answer from your AI. VormCraft checks it and shows what it makes.')),
     paste,
     el('div', { className: 'ai-result' }, picture, el('div', {}, summary, problemBox)),
     el('div', { className: 'buttons' }, open, el('span', { className: 'spacer' }), cancel, customise, place),
@@ -142,7 +143,7 @@ export function showAiImportDialog(lib: LibraryModule, openFile?: () => Promise<
     found = [];
     const text = paste.value.trim();
     picture.hidden = true;
-    summary.textContent = text ? '' : 'Nothing pasted yet.';
+    summary.textContent = text ? '' : tr('Nothing pasted yet.');
     if (text) {
       try {
         const design = lib.readBuild(text);
@@ -152,7 +153,7 @@ export function showAiImportDialog(lib: LibraryModule, openFile?: () => Promise<
         const b = modelBounds(parts.map((p) => p.model));
         const size = b ? formatLengths([0, 1, 2].map((i) => Math.round((b.max[i] - b.min[i]) * 10) / 10), ' × ') : '';
         const faces = parts.reduce((n, p) => n + p.model.faces.size, 0);
-        summary.textContent = `${design.name}: ${size} (width × depth × height), ${parts.length} part${parts.length === 1 ? '' : 's'}, ${faces.toLocaleString('en-GB')} faces${design.params.length ? `, ${design.params.length} setting${design.params.length === 1 ? '' : 's'} you can change with Customise…` : ''}.${design.description ? ` ${design.description}` : ''}`;
+        summary.textContent = tr('{name}: {size} (width × depth × height), {parts} part{parts||s}, {faces} faces{extra}.{extra2}', { name: design.name, size, parts: parts.length, faces: faces.toLocaleString('en-GB'), extra: design.params.length ? tr(', {params} setting{params||s} you can change with Customise…', { params: design.params.length }) : '', extra2: design.description ? ` ${design.description}` : '' });
         const url = renderThumbnail(
           parts.map((p) => {
             const f = lib.paintFields(p);
@@ -168,7 +169,7 @@ export function showAiImportDialog(lib: LibraryModule, openFile?: () => Promise<
         found = err instanceof lib.BuildError ? err.problems : [err instanceof Error ? err.message : String(err)];
       }
     }
-    problems.replaceChildren(...found.slice(0, 12).map((p) => el('li', {}, p)), ...(found.length > 12 ? [el('li', {}, `…and ${found.length - 12} more (all are copied).`)] : []));
+    problems.replaceChildren(...found.slice(0, 12).map((p) => el('li', {}, p)), ...(found.length > 12 ? [el('li', {}, tr('…and {found} more (all are copied).', { found: found.length - 12 }))] : []));
     problemBox.hidden = !found.length;
     place.disabled = !current;
     customise.hidden = !current?.params?.length;

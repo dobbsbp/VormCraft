@@ -10,7 +10,7 @@ TypeScript, Three.js, Manifold, Tauri and Vitest.
 `README.md` is the public feature list; keep it current when adding features.
 Unfinished work and known bugs live in `TODO.md`.
 
-## Current state (1.0.2, December 2026)
+## Current state (1.0.3, December 2026)
 - Released for Windows (NSIS installer, auto-update) and the web (installable PWA, works offline).
   All are built by GitHub Actions from a version tag.
 - Linux (since 0.6.0): AppImages for x86_64 and ARM64 with auto-update, on WebKitGTK. About shows
@@ -36,6 +36,10 @@ Unfinished work and known bugs live in `TODO.md`.
 - **Tags (0.9.6):** layers on groups only (`src/doc/Tags.ts`, kept in `Groups.tags`; `Groups.isHidden`
   counts them), a Tags panel and Entity Info's Tag list; scenes remember hidden tags; SketchUp tags
   and DXF layers come in as tags. Saved as optional data (no format bump).
+- **Languages (1.0.3):** English and 13 translations (`src/i18n`, globe button on the top bar). Every
+  text shown goes through `tr('English text')`, and a new or changed text needs all 13
+  `src/i18n/locales/*.json` updated (`node scripts/i18n-texts.mjs todo <xx>`; the tests check).
+  Beta until a speaker has checked it. See `docs/TRANSLATING.md`.
 - **Units:** per design (mm, cm, m, in, ft, feet and inches), chosen on New, changed in Design
   Properties (click the design's name).
 - **View and workspace:**
@@ -50,7 +54,7 @@ Unfinished work and known bugs live in `TODO.md`.
   windows cut openings to match). Design with AI copies instructions for any AI chat; Import AI
   design checks, previews and places the `vormcraft-build` JSON it writes (tested with Claude,
   ChatGPT, Grok and Gemini). VormCraft never contacts an AI itself.
-- **1.0.2 released 31 December 2026** (snaps to an axis and an edge or guide together with no lock: `axisCrossing` in `inference.ts`). **1.0.1 released 28 December 2026** (shapes drawn through each other, Shift keeps them on their face: `drawPolygon` `through`; faster point lookups and imprinting). **1.0.0 released 23 December 2026** (Manifold 4 in double precision, Mesh64). Earlier: 0.9.4 (24 November 2026) was the bridge for file format 9 (it opened the new
+- **1.0.3 released 31 December 2026** (13 translations, all Beta). **1.0.2 released 31 December 2026** (snaps to an axis and an edge or guide together with no lock: `axisCrossing` in `inference.ts`). **1.0.1 released 28 December 2026** (shapes drawn through each other, Shift keeps them on their face: `drawPolygon` `through`; faster point lookups and imprinting). **1.0.0 released 23 December 2026** (Manifold 4 in double precision, Mesh64). Earlier: 0.9.4 (24 November 2026) was the bridge for file format 9 (it opened the new
   zipped files but still saved format 8); 0.9.8 turned `WRITE_ZIPPED` on.
 - **Checks:** Entity Info shows volumes and whether shapes are proper solids; tests refuse changes
   that break solids.
@@ -67,7 +71,7 @@ Unfinished work and known bugs live in `TODO.md`.
     (`driveDialog.ts`). Folders made on the Drive website are invisible (`drive.file`);
   - import SKP/OBJ/STL and DXF (curve detail chosen on import, arcs in splines found, a group per
     layer, faces where outlines close; `dxfFile.ts`, `dxfImport.ts`, `importLines.ts`); export STL/OBJ.
-- About 960 Vitest tests; `npm test`, `npm run typecheck` and the build must stay clean, with no
+- About 1,020 Vitest tests; `npm test`, `npm run typecheck` and the build must stay clean, with no
   warnings.
 
 ## Rules

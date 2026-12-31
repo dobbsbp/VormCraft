@@ -1,4 +1,5 @@
 import type { Vec3 } from '../core/math/vec3';
+import { tr } from '../i18n';
 
 /** One object from a mesh file: its name and polygons (in the file's own units and axes). */
 export interface MeshObject {
@@ -9,7 +10,7 @@ export interface MeshObject {
 export class MeshFileError extends Error {}
 
 /** The file's name without folders and extension. */
-const baseName = (fileName: string) => fileName.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '') || 'Imported';
+const baseName = (fileName: string) => fileName.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '') || tr('Imported');
 
 /**
  * STL, binary or text (detected): triangles. Binary STL is 80 header bytes, a triangle count and
@@ -27,28 +28,28 @@ export function parseStl(bytes: Uint8Array, fileName = 'model.stl'): MeshObject[
         const p = (k: number): Vec3 => [view.getFloat32(o + k * 12, true), view.getFloat32(o + k * 12 + 4, true), view.getFloat32(o + k * 12 + 8, true)];
         const tri = [p(0), p(1), p(2)];
         // Any 4 bytes read as a number, so a damaged file gives NaN or infinity, not an error.
-        if (tri.some((q) => q.some((x) => !Number.isFinite(x)))) throw new MeshFileError(`The STL file is damaged: triangle ${t + 1} has bad coordinates.`);
+        if (tri.some((q) => q.some((x) => !Number.isFinite(x)))) throw new MeshFileError(tr('The STL file is damaged: triangle {t} has bad coordinates.', { t: t + 1 }));
         polygons.push(tri);
       }
       return [{ name, polygons }];
     }
   }
   const text = new TextDecoder().decode(bytes);
-  if (!/^\s*solid\b/i.test(text) && !/\bfacet\b/i.test(text)) throw new MeshFileError('This is not an STL file.');
+  if (!/^\s*solid\b/i.test(text) && !/\bfacet\b/i.test(text)) throw new MeshFileError(tr('This is not an STL file.'));
   const polygons: Vec3[][] = [];
   let current: Vec3[] = [];
   for (const line of text.split(/\r?\n/)) {
     const parts = line.trim().split(/\s+/);
     if (parts[0] === 'vertex') {
       const p = parts.slice(1, 4).map(Number);
-      if (p.length !== 3 || p.some((x) => !Number.isFinite(x))) throw new MeshFileError('The STL file is damaged: a vertex has bad coordinates.');
+      if (p.length !== 3 || p.some((x) => !Number.isFinite(x))) throw new MeshFileError(tr('The STL file is damaged: a vertex has bad coordinates.'));
       current.push([p[0], p[1], p[2]]);
     } else if (parts[0] === 'endfacet') {
       if (current.length >= 3) polygons.push(current);
       current = [];
     }
   }
-  if (!polygons.length) throw new MeshFileError('The STL file has no triangles.');
+  if (!polygons.length) throw new MeshFileError(tr('The STL file has no triangles.'));
   return [{ name, polygons }];
 }
 
@@ -74,7 +75,7 @@ export function parseObj(text: string, fileName = 'model.obj'): MeshObject[] {
     const [kind, ...rest] = line.split(/\s+/);
     if (kind === 'v') {
       const p = rest.slice(0, 3).map(Number);
-      if (p.length < 3 || p.some((x) => !Number.isFinite(x))) throw new MeshFileError(`The OBJ file is damaged: bad vertex on line ${n + 1}.`);
+      if (p.length < 3 || p.some((x) => !Number.isFinite(x))) throw new MeshFileError(tr('The OBJ file is damaged: bad vertex on line {n}.', { n: n + 1 }));
       vertices.push([p[0], p[1], p[2]]);
     } else if (kind === 'f') {
       const ring: Vec3[] = [];
@@ -82,7 +83,7 @@ export function parseObj(text: string, fileName = 'model.obj'): MeshObject[] {
         const i = parseInt(ref.split('/')[0], 10);
         const index = i < 0 ? vertices.length + i : i - 1;
         const p = vertices[index];
-        if (!Number.isInteger(i) || i === 0 || !p) throw new MeshFileError(`The OBJ file is damaged: face on line ${n + 1} uses a vertex that does not exist.`);
+        if (!Number.isInteger(i) || i === 0 || !p) throw new MeshFileError(tr('The OBJ file is damaged: face on line {n} uses a vertex that does not exist.', { n: n + 1 }));
         ring.push(p);
       }
       if (ring.length >= 3) current.polygons.push(ring);
@@ -91,7 +92,7 @@ export function parseObj(text: string, fileName = 'model.obj'): MeshObject[] {
     }
   }
   if (current.polygons.length) objects.push(current);
-  if (!objects.length) throw new MeshFileError('The OBJ file has no faces.');
+  if (!objects.length) throw new MeshFileError(tr('The OBJ file has no faces.'));
   return objects;
 }
 
@@ -113,5 +114,5 @@ export function parseMeshFile(fileName: string, bytes: Uint8Array): MeshObject[]
   const ext = fileName.toLowerCase().split('.').pop();
   if (ext === 'stl') return parseStl(bytes, fileName);
   if (ext === 'obj') return parseObj(new TextDecoder().decode(bytes), fileName);
-  throw new MeshFileError('VormCraft can import .obj and .stl files.');
+  throw new MeshFileError(tr('VormCraft can import .obj and .stl files.'));
 }

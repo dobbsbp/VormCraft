@@ -1,4 +1,5 @@
 import type { SkpModel } from 'openskp';
+import { tr } from '../i18n';
 
 /** A SketchUp file that could not be read. */
 export class SkpReadError extends Error {}
@@ -44,6 +45,6 @@ function inWorker(buffer: ArrayBuffer): Promise<SkpModel> {
 /** A plain-language message for a file the reader could not handle. */
 function explain(err: unknown): SkpReadError {
   const text = err instanceof Error ? err.message : String(err);
-  if (/legacy/i.test(text)) return new SkpReadError('This SketchUp file is in an older layout that cannot be read yet. Opening it in SketchUp and saving it again usually helps.');
-  return new SkpReadError(`This SketchUp file could not be read (${text}).`);
+  if (/legacy/i.test(text)) return new SkpReadError(tr('This SketchUp file is in an older layout that cannot be read yet. Opening it in SketchUp and saving it again usually helps.'));
+  return new SkpReadError(tr('This SketchUp file could not be read ({text}).', { text }));
 }

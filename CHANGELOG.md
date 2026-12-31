@@ -4,6 +4,16 @@ What changed in each version of VormCraft. The section for a version is also sho
 update prompt, so it is written for people using the app: plain sentences and "- " bullets, no
 bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 
+## 1.0.3
+
+VormCraft now speaks 14 languages.
+
+- New languages: Indonesian, Spanish, Italian, French, German, Russian, Filipino, Japanese, Chinese (Simplified), Korean, Thai, Malay and Vietnamese, besides English. Menus, tools and their hints, messages, Settings and the Library are all translated.
+- Choose the language with the new globe button at the top, next to Settings. VormCraft changes to it at once, and the design you have open stays open, saved or not. The first time, it starts in the language of your computer or browser if it has it.
+- The new languages are marked Beta until someone who speaks them has checked them. You can help: Help, then Improve This Translation.
+- Search finds tools, commands and Library items by their English names too. Keyboard shortcuts are the same in every language.
+- Release notes, the website and the instructions copied for an AI are still in English.
+
 ## 1.0.2
 
 - Snapping: drawing along the red, green or blue axis now stops exactly where the axis meets an edge or a guide, without pressing an arrow key. The label names both, such as "On Edge, Red Axis". Corners and midpoints nearby still come first.

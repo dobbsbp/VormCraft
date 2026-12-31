@@ -8,9 +8,29 @@
   --button-hover: #e4e5e7;
   --face-default: #f4f2ee;
   --danger: #b3261e;
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --ui-font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: var(--ui-font);
   font-size: 13px;
   color: var(--text);
+}
+
+/* Each language's own shapes of the characters Chinese and Japanese share, and fonts that have its letters. */
+:root:lang(ja) {
+  --ui-font: 'Segoe UI', 'Yu Gothic UI', 'Hiragino Sans', 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif;
+}
+:root:lang(zh) {
+  --ui-font: 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif;
+}
+:root:lang(ko) {
+  --ui-font: 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Noto Sans KR', system-ui, sans-serif;
+}
+:root:lang(th) {
+  --ui-font: 'Segoe UI', 'Leelawadee UI', Thonburi, 'Noto Sans Thai', system-ui, sans-serif;
+}
+
+.translation-choice {
+  display: block;
+  margin-top: 12px;
 }
 
 * {
@@ -427,7 +447,7 @@ body {
 }
 
 .snap-label {
-  font: 12px 'Segoe UI', system-ui, sans-serif;
+  font: 12px var(--ui-font);
   fill: #1d1f23;
   paint-order: stroke;
   stroke: #ffffff;

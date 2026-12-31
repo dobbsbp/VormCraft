@@ -1,4 +1,5 @@
 import type { MaterialId } from '../core/model/Model';
+import { tr } from '../i18n';
 
 /** An image tiled over a face: `width` × `height` millimetres per copy of the image. */
 export interface MaterialTexture {
@@ -34,10 +35,10 @@ const TEXTURE_IMAGE = /^data:image\/(?:png|jpeg|gif|bmp|webp);base64,[A-Za-z0-9+
 
 function check(m: MaterialFields): void {
   if (!/^#[0-9a-f]{6}$/i.test(m.color)) throw new Error(`Bad colour "${m.color}"`);
-  if (!(m.opacity >= 0 && m.opacity <= 1)) throw new Error('Opacity must be between 0 and 1');
-  if (!m.name.trim()) throw new Error('A material needs a name');
-  if (m.texture && !(m.texture.width > 0 && m.texture.height > 0)) throw new Error('A texture needs a size');
-  if (m.texture && !TEXTURE_IMAGE.test(m.texture.image)) throw new Error('A texture must be an image');
+  if (!(m.opacity >= 0 && m.opacity <= 1)) throw new Error(tr('Opacity must be between 0 and 1'));
+  if (!m.name.trim()) throw new Error(tr('A material needs a name'));
+  if (m.texture && !(m.texture.width > 0 && m.texture.height > 0)) throw new Error(tr('A texture needs a size'));
+  if (m.texture && !TEXTURE_IMAGE.test(m.texture.image)) throw new Error(tr('A texture must be an image'));
 }
 
 /** The materials defined in a document (saved and undoable, like guides and labels). */
@@ -62,7 +63,7 @@ export class Materials {
   /** Change some fields; `texture: null` removes the texture. */
   update(id: MaterialId, changes: Partial<Omit<MaterialFields, 'texture'>> & { texture?: MaterialTexture | null }): void {
     const old = this.items.get(id);
-    if (!old) throw new Error('That material no longer exists');
+    if (!old) throw new Error(tr('That material no longer exists'));
     const { texture, ...rest } = changes;
     const next: { -readonly [K in keyof Material]: Material[K] } = { ...old, ...rest };
     if (texture === null) delete next.texture;

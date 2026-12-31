@@ -8,6 +8,7 @@ import { closestRayLine } from './geom';
 import { sectionGrab } from './sectionPick';
 import type { InferenceHints, Preview, PreviewLines, Tool, ToolContext, ToolEvent, ToolTips } from './types';
 import { formatLength, parseLength } from './units';
+import { tr } from '../i18n';
 
 /** Looking almost straight along a plane's direction, the cursor says nothing about how far. */
 const HEAD_ON = Math.cos((5 * Math.PI) / 180);
@@ -24,7 +25,7 @@ const HEAD_ON = Math.cos((5 * Math.PI) / 180);
  */
 export class SectionTool implements Tool {
   readonly id = 'section';
-  readonly name = 'Section Plane';
+  readonly name = tr('Section Plane');
   private hover: { point: Vec3; normal: Vec3 } | null = null;
   /** The plane outline under the cursor (a press picks it up). */
   private hoverSection: SectionId | null = null;
@@ -36,10 +37,10 @@ export class SectionTool implements Tool {
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    if (this.moving) return 'Move the mouse to slide the section plane (it snaps to points on the model) and click to drop it, or type how far to move it.';
-    if (this.hoverSection !== null) return 'Drag the outline to slide this section plane, or click it, move and click again. Type a distance to move it exactly.';
-    if (this.last) return 'Type how far to move the cut (a minus distance goes into the shape), drag a plane\'s outline to move it, or click another face for a new section plane.';
-    return 'Click a face to cut the model there: what is in front of the face is cut away. Drag a plane\'s outline to move it.';
+    if (this.moving) return tr('Move the mouse to slide the section plane (it snaps to points on the model) and click to drop it, or type how far to move it.');
+    if (this.hoverSection !== null) return tr('Drag the outline to slide this section plane, or click it, move and click again. Type a distance to move it exactly.');
+    if (this.last) return tr('Type how far to move the cut (a minus distance goes into the shape), drag a plane\'s outline to move it, or click another face for a new section plane.');
+    return tr('Click a face to cut the model there: what is in front of the face is cut away. Drag a plane\'s outline to move it.');
   }
 
   tips(): ToolTips {
@@ -47,7 +48,7 @@ export class SectionTool implements Tool {
   }
 
   vcbLabel(): string {
-    return 'Distance';
+    return tr('Distance');
   }
 
   vcbValue(): string {
@@ -93,7 +94,7 @@ export class SectionTool implements Tool {
         s.visible = true;
       },
       undefined,
-      'Section plane',
+      tr('Section plane'),
     );
     this.last = { base, id, point: t.point, normal: t.normal, moved: 0 };
   }
@@ -107,15 +108,15 @@ export class SectionTool implements Tool {
 
   typed(text: string): void {
     const d = parseLength(text);
-    if (d === undefined) throw new Error('Type a distance, e.g. 1200 or -300');
+    if (d === undefined) throw new Error(tr('Type a distance, e.g. 1200 or -300'));
     if (this.moving) {
       this.moving.distance = d;
       this.drop();
       return;
     }
     const last = this.last;
-    if (!last) throw new Error('Click a face to place a section plane, or click a plane\'s outline to move it');
-    this.ctx.apply(() => this.place(last.id, last.point, last.normal, d), last.base, 'Section plane');
+    if (!last) throw new Error(tr('Click a face to place a section plane, or click a plane\'s outline to move it'));
+    this.ctx.apply(() => this.place(last.id, last.point, last.normal, d), last.base, tr('Section plane'));
     last.moved = d;
   }
 
@@ -169,7 +170,7 @@ export class SectionTool implements Tool {
     const m = this.moving!;
     this.moving = null;
     if (Math.abs(m.distance) <= TOL) return; // picked up and put back
-    const base = this.ctx.apply(() => this.place(m.id, m.point, m.normal, m.distance), undefined, 'Move section plane');
+    const base = this.ctx.apply(() => this.place(m.id, m.point, m.normal, m.distance), undefined, tr('Move section plane'));
     this.last = { base, id: m.id, point: m.point, normal: m.normal, moved: m.distance };
   }
 
@@ -199,27 +200,7 @@ export class SectionTool implements Tool {
 
 /** How to place, move and remove section planes. */
 const SECTION_TIPS: ToolTips = {
-  label: 'Section tips',
-  title: 'Section planes',
-  text: `A section plane cuts the model so you can see inside it, as in a floor plan or a cut through a wall.
-
-Placing a cut:
-• Click a face: everything in front of the face is cut away.
-• Click the ground (or empty space) for a level cut, then type a height, such as 1200, for a floor plan.
-• Straight after placing, type a distance to move the cut. A minus distance goes into the shape.
-
-Moving a cut:
-• With the Section Plane tool, point at a plane's outline (it lights up) and drag it. Or click it, move the mouse and click again. It slides straight along its direction, cutting the model as it goes, and snaps to points on the model, so you can line it up with a window sill or a floor.
-• While moving, or straight after, type a distance to move it exactly, such as 300 or -300. Undo puts it back.
-• The Move tool moves a plane too: start Move on its outline, or select the outline first. It moves straight along the plane's direction, up or down. Rotate turns it.
-
-Removing a cut:
-• With Select, click the plane's outline and press Delete. The Eraser works on the outline too.
-• Right-click → Section → Delete Section Plane deletes the cut that is on.
-
-Good to know:
-• Only one plane cuts at a time. Right-click → Section to reverse it, turn it off or on, go to the next plane, or hide the planes.
-• Scenes remember which cut is on, so one scene can show a plan and another a cut through the house.
-• Planes are picked by their outline, so clicking inside one still reaches the model behind it.
-• Hidden planes cannot be picked: right-click → Section → Show Section Planes first.`,
+  label: tr('Section tips'),
+  title: tr('Section planes'),
+  text: tr('A section plane cuts the model so you can see inside it, as in a floor plan or a cut through a wall.\n\nPlacing a cut:\n• Click a face: everything in front of the face is cut away.\n• Click the ground (or empty space) for a level cut, then type a height, such as 1200, for a floor plan.\n• Straight after placing, type a distance to move the cut. A minus distance goes into the shape.\n\nMoving a cut:\n• With the Section Plane tool, point at a plane\'s outline (it lights up) and drag it. Or click it, move the mouse and click again. It slides straight along its direction, cutting the model as it goes, and snaps to points on the model, so you can line it up with a window sill or a floor.\n• While moving, or straight after, type a distance to move it exactly, such as 300 or -300. Undo puts it back.\n• The Move tool moves a plane too: start Move on its outline, or select the outline first. It moves straight along the plane\'s direction, up or down. Rotate turns it.\n\nRemoving a cut:\n• With Select, click the plane\'s outline and press Delete. The Eraser works on the outline too.\n• Right-click → Section → Delete Section Plane deletes the cut that is on.\n\nGood to know:\n• Only one plane cuts at a time. Right-click → Section to reverse it, turn it off or on, go to the next plane, or hide the planes.\n• Scenes remember which cut is on, so one scene can show a plan and another a cut through the house.\n• Planes are picked by their outline, so clicking inside one still reaches the model behind it.\n• Hidden planes cannot be picked: right-click → Section → Show Section Planes first.'),
 };

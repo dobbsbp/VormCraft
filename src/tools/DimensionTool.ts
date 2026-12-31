@@ -3,6 +3,7 @@ import type { LabelId } from '../doc/Labels';
 import { dimensionDragPoint, dimensionLayout } from './dimension';
 import type { Preview, Tool, ToolContext, ToolEvent } from './types';
 import { formatLength, parseLength } from './units';
+import { tr } from '../i18n';
 
 /**
  * Dimension: click a line (or two points), move out from it and click to place a dimension that
@@ -12,7 +13,7 @@ import { formatLength, parseLength } from './units';
  */
 export class DimensionTool implements Tool {
   readonly id = 'dimension';
-  readonly name = 'Dimension';
+  readonly name = tr('Dimension');
   readonly dragIsClick = true;
   /** The first point, while waiting for the second. */
   private first: Vec3 | null = null;
@@ -23,13 +24,13 @@ export class DimensionTool implements Tool {
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    if (this.ends) return 'Move out from the line and click to place the dimension, or type how far out and press Enter.';
-    if (this.first) return 'Click the second point.';
-    return 'Click a line to measure it end to end, or click two points.';
+    if (this.ends) return tr('Move out from the line and click to place the dimension, or type how far out and press Enter.');
+    if (this.first) return tr('Click the second point.');
+    return tr('Click a line to measure it end to end, or click two points.');
   }
 
   vcbLabel(): string {
-    return this.ends ? 'Offset' : 'Length';
+    return this.ends ? tr('Offset') : tr('Length');
   }
 
   vcbValue(): string {
@@ -69,7 +70,7 @@ export class DimensionTool implements Tool {
       this.cursor = p;
       return;
     }
-    if (distance(this.first, p) < 1e-6) throw new Error('Click a second point away from the first');
+    if (distance(this.first, p) < 1e-6) throw new Error(tr('Click a second point away from the first'));
     this.start(this.first, p);
   }
 
@@ -92,12 +93,12 @@ export class DimensionTool implements Tool {
   }
 
   typed(text: string): void {
-    if (!this.ends) throw new Error('Click a line, or two points, first');
+    if (!this.ends) throw new Error(tr('Click a line, or two points, first'));
     const d = parseLength(text);
-    if (d === undefined || d < 0) throw new Error('Type how far out from the line, e.g. 300');
+    if (d === undefined || d < 0) throw new Error(tr('Type how far out from the line, e.g. 300'));
     const { a, b } = this.ends;
     const out = this.cursor ? dimensionLayout(a, b, this.cursor).offset : null;
-    if (!out || length(out) < 1e-6) throw new Error('Move the mouse to the side the dimension goes, then type');
+    if (!out || length(out) < 1e-6) throw new Error(tr('Move the mouse to the side the dimension goes, then type'));
     this.place(add(dimensionLayout(a, b, a).mid, scale(normalize(out), d)));
   }
 

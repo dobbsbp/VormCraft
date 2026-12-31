@@ -5,6 +5,7 @@ import { distance, dot, newellNormal, scale, type Vec3 } from '../math/vec3';
 import type { CurveId, FaceId, Model } from '../model/Model';
 import { drawEdges } from './edges';
 import { imprintSegments, loopSegments } from './imprint';
+import { tr } from '../../i18n';
 
 export interface DrawResult {
   /** Every face created or reshaped by the drawing. */
@@ -68,9 +69,9 @@ function facesInPlane(model: Model, plane: Plane, poly2: readonly Vec2[]): { sam
  * face of its own as before.
  */
 export function drawPolygon(model: Model, plane: Plane, points: readonly Vec3[], opts: { hostFace?: FaceId; curve?: CurveId; through?: boolean } = {}): DrawResult {
-  if (points.length < 3) throw new Error('A polygon needs at least 3 points');
+  if (points.length < 3) throw new Error(tr('A polygon needs at least 3 points'));
   const poly2 = points.map((p) => toPlane2D(plane, p));
-  if (Math.abs(signedArea(poly2)) <= TOL * TOL) throw new Error('Polygon has no area');
+  if (Math.abs(signedArea(poly2)) <= TOL * TOL) throw new Error(tr('Polygon has no area'));
   if (opts.through) {
     const near = facesInPlane(model, plane, poly2);
     if (near.same.length && !near.opposite) {
@@ -160,8 +161,8 @@ export function drawRectangle(model: Model, plane: Plane, corner: Vec3, width: n
 export const DEFAULT_CIRCLE_SEGMENTS = 24;
 
 export function drawCircle(model: Model, plane: Plane, center: Vec3, radius: number, segments = DEFAULT_CIRCLE_SEGMENTS, hostFace?: FaceId, through = false): DrawResult {
-  if (radius <= TOL) throw new Error('Circle radius must be positive');
-  if (segments < 3) throw new Error('A circle needs at least 3 segments');
+  if (radius <= TOL) throw new Error(tr('Circle radius must be positive'));
+  if (segments < 3) throw new Error(tr('A circle needs at least 3 segments'));
   const curve = model.addCurve({ kind: 'circle', center, normal: plane.normal, radius, segments });
   return drawPolygon(model, plane, circlePoints(plane, center, radius, segments), { hostFace, curve, through });
 }
@@ -173,7 +174,7 @@ export const DEFAULT_POLYGON_SIDES = 6;
  * first corner `startAngle` radians from the plane's u axis.
  */
 export function drawRegularPolygon(model: Model, plane: Plane, center: Vec3, radius: number, sides: number, startAngle = 0, hostFace?: FaceId, through = false): DrawResult {
-  if (radius <= TOL) throw new Error('Polygon radius must be positive');
-  if (sides < 3) throw new Error('A polygon needs at least 3 sides');
+  if (radius <= TOL) throw new Error(tr('Polygon radius must be positive'));
+  if (sides < 3) throw new Error(tr('A polygon needs at least 3 sides'));
   return drawPolygon(model, plane, circlePoints(plane, center, radius, sides, startAngle), { hostFace, through });
 }

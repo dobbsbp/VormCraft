@@ -1,0 +1,50 @@
+name: Translation checked
+description: You speak the language and have checked VormCraft in it
+title: "Translation checked: "
+labels: [translation, translation-checked]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: "One of: Indonesian, Spanish, Italian, French, German, Russian, Filipino, Japanese, Chinese (Simplified), Korean, Thai, Malay, Vietnamese"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: VormCraft version
+      description: Help → About VormCraft
+  - type: dropdown
+    id: level
+    attributes:
+      label: How well do you speak it?
+      options: [It is my first language, Fluently, Well enough to read it]
+    validations:
+      required: true
+  - type: checkboxes
+    id: parts
+    attributes:
+      label: What did you check?
+      options:
+        - label: The names of the tools and menus
+        - label: The hints in the status bar while drawing
+        - label: Settings and other windows
+        - label: The Library
+        - label: Error messages I came across
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: Is it ready to lose its Beta mark?
+      options: ["Yes, it reads well", "Yes, after the changes below", "No, it needs more work"]
+    validations:
+      required: true
+  - type: textarea
+    id: changes
+    attributes:
+      label: Changes to make
+      description: What it says now, and what it should say.
+  - type: input
+    id: thanks
+    attributes:
+      label: Name to thank in the release notes (optional)

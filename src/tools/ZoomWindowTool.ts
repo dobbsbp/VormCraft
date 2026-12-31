@@ -1,4 +1,5 @@
 import type { Preview, Tool, ToolEvent } from './types';
+import { tr } from '../i18n';
 
 type P2 = [number, number];
 
@@ -8,7 +9,7 @@ type P2 = [number, number];
  */
 export class ZoomWindowTool implements Tool {
   readonly id = 'zoomWindow';
-  readonly name = 'Zoom Window';
+  readonly name = tr('Zoom Window');
   private start: P2 | null = null;
   private cursor: P2 | null = null;
 
@@ -16,7 +17,7 @@ export class ZoomWindowTool implements Tool {
   constructor(private readonly zoom: (from: P2, to: P2) => void) {}
 
   hint(): string {
-    return this.start ? 'Release (or click) at the opposite corner of the area to zoom to.' : 'Drag a box around the area to zoom to. Space returns to Select.';
+    return this.start ? tr('Release (or click) at the opposite corner of the area to zoom to.') : tr('Drag a box around the area to zoom to. Space returns to Select.');
   }
 
   vcbLabel(): string {
@@ -51,12 +52,12 @@ export class ZoomWindowTool implements Tool {
   private finish(to: P2): void {
     const from = this.start!;
     this.start = null;
-    if (Math.abs(to[0] - from[0]) < 4 && Math.abs(to[1] - from[1]) < 4) throw new Error('Drag a bigger box to zoom to');
+    if (Math.abs(to[0] - from[0]) < 4 && Math.abs(to[1] - from[1]) < 4) throw new Error(tr('Drag a bigger box to zoom to'));
     this.zoom(from, to);
   }
 
   typed(): void {
-    throw new Error('Zoom Window has no typed input');
+    throw new Error(tr('Zoom Window has no typed input'));
   }
 
   cancel(): void {

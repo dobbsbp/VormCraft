@@ -4,6 +4,7 @@ import { contextGroups } from './groupModels';
 import { guideFirst } from './SelectTool';
 import { edgeId } from './Selection';
 import type { Preview, Tool, ToolContext, ToolEvent } from './types';
+import { tr } from '../i18n';
 
 /**
  * Lasso Select: hold the button and draw a loop around what you want. Drawn clockwise it takes
@@ -12,13 +13,13 @@ import type { Preview, Tool, ToolContext, ToolEvent } from './types';
  */
 export class LassoTool implements Tool {
   readonly id = 'lasso';
-  readonly name = 'Lasso Select';
+  readonly name = tr('Lasso Select');
   private path: [number, number][] | null = null;
 
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    return 'Drag a loop around what to select: clockwise = fully inside, counter-clockwise = touching. Shift adds/removes.';
+    return tr('Drag a loop around what to select: clockwise = fully inside, counter-clockwise = touching. Shift adds/removes.');
   }
 
   vcbLabel(): string {
@@ -75,7 +76,7 @@ export class LassoTool implements Tool {
   }
 
   typed(): void {
-    throw new Error('Lasso Select has no typed input');
+    throw new Error(tr('Lasso Select has no typed input'));
   }
 
   cancel(): void {

@@ -8,10 +8,11 @@ import { placementAt, type Placement } from './placement';
 import { closedSegments } from './RectangleTool';
 import type { AxisLock, InferenceHints, Preview, Tool, ToolContext, ToolEvent, ToolId } from './types';
 import { formatLength, parseLength, parseSegments } from './units';
+import { axisName } from '../i18n/counts';
+import { tr } from '../i18n';
 
 export type RoundShape = 'circle' | 'polygon';
 
-const AXIS_NAMES = ['red', 'green', 'blue'];
 
 /**
  * Circle and Polygon: click the centre, click to set the radius (or type it + Enter). Type "32s"
@@ -44,7 +45,7 @@ export class CircleTool implements Tool {
     private readonly ctx: ToolContext,
     readonly shape: RoundShape = 'circle',
   ) {
-    this.name = shape === 'circle' ? 'Circle' : 'Polygon';
+    this.name = shape === 'circle' ? tr('Circle') : tr('Polygon');
     this.segments = shape === 'circle' ? DEFAULT_CIRCLE_SEGMENTS : DEFAULT_POLYGON_SIDES;
   }
 
@@ -54,21 +55,21 @@ export class CircleTool implements Tool {
 
   hint(): string {
     const example = this.shape === 'circle' ? '32s' : '8s';
-    if (this.askingSides) return `Type the number of sides and press Enter (Enter keeps ${this.segments}), or click to set the radius.`;
-    if (this.center) return `Click to set the radius, or type it and press Enter. Type ${example} to change the sides. Hold Shift to keep it on the face it starts on instead of drawing through other shapes.`;
+    if (this.askingSides) return tr('Type the number of sides and press Enter (Enter keeps {segments}), or click to set the radius.', { segments: this.segments });
+    if (this.center) return tr('Click to set the radius, or type it and press Enter. Type {example} to change the sides. Hold Shift to keep it on the face it starts on instead of drawing through other shapes.', { example });
     // A lock stays on for the next shape too, so say so before the centre is clicked.
     const i = AXES.findIndex((a) => a === this.axisLock);
     const locked = this.lineLock
-      ? 'Standing square across the line you pointed at (↓ again to unlock). '
+      ? tr('Standing square across the line you pointed at (↓ again to unlock). ')
       : i >= 0
-        ? `${i === 2 ? 'Flat' : 'Upright'}, facing the ${AXIS_NAMES[i]} axis (press the same arrow again to unlock). `
+        ? tr('{extra}, facing the {axis} axis (press the same arrow again to unlock). ', { extra: i === 2 ? tr('Flat') : tr('Upright'), axis: axisName(i) })
         : '';
-    return `${locked}Click the centre on a face or on the ground. Sides: ${this.segments} (type e.g. ${example} to change). Arrow keys stand it upright (→ ←) or lay it flat (↑); ↓ stands it square across the last line pointed at.`;
+    return tr('{locked}Click the centre on a face or on the ground. Sides: {segments} (type e.g. {example} to change). Arrow keys stand it upright (→ ←) or lay it flat (↑); ↓ stands it square across the last line pointed at.', { locked, segments: this.segments, example });
   }
 
   vcbLabel(): string {
-    if (this.askingSides) return 'Sides';
-    return this.center || this.last ? 'Radius' : 'Sides';
+    if (this.askingSides) return tr('Sides');
+    return this.center || this.last ? tr('Radius') : tr('Sides');
   }
 
   vcbValue(): string {
@@ -112,17 +113,17 @@ export class CircleTool implements Tool {
     // Not a whole number while the sides are asked for (a radius with a unit, a decimal): the radius.
     if (segs === undefined) this.askingSides = false;
     if (segs !== undefined) {
-      if (segs < 3 || segs > 999) throw new Error('Sides must be between 3 and 999');
+      if (segs < 3 || segs > 999) throw new Error(tr('Sides must be between 3 and 999'));
       this.segments = segs;
       this.askingSides = false;
       if (!this.center && this.last) this.commit(this.last.at, this.last.radius, segs, this.last.angle, this.last.base, this.last.keep);
       return;
     }
     const r = parseLength(text);
-    if (r === undefined || r <= TOL) throw new Error(`Type a radius (e.g. 25) or a number of sides (e.g. ${this.shape === 'circle' ? '32s' : '8s'})`);
+    if (r === undefined || r <= TOL) throw new Error(tr('Type a radius (e.g. 25) or a number of sides (e.g. {extra})', { extra: this.shape === 'circle' ? '32s' : '8s' }));
     if (this.center) this.commit(this.center, r, this.segments, this.angle);
     else if (this.last) this.commit(this.last.at, r, this.last.segments, this.last.angle, this.last.base, this.last.keep);
-    else throw new Error('Click the centre first, then type the radius');
+    else throw new Error(tr('Click the centre first, then type the radius'));
   }
 
   enter(): void {
@@ -137,20 +138,22 @@ export class CircleTool implements Tool {
         this.lineLock = false;
         this.axisLock = null;
       } else {
-        if (!edgeDir) return `${this.name}: point at a line first, then press ↓ to stand it square across that line`;
+        if (!edgeDir) return tr('{name}: point at a line first, then press ↓ to stand it square across that line', { name: this.name });
         this.lineLock = true;
         this.axisLock = edgeDir;
       }
       if (this.center) this.center = this.locked(this.center);
-      return this.lineLock ? `${this.name}: standing square across the line you pointed at (press ↓ again to unlock)` : `${this.name}: plane unlocked (it lies on the face you click)`;
+      return this.lineLock ? tr('{name}: standing square across the line you pointed at (press ↓ again to unlock)', { name: this.name }) : tr('{name}: plane unlocked (it lies on the face you click)', { name: this.name });
     }
     const i = { x: 0, y: 1, z: 2 }[lock];
     const same = this.axisLock === AXES[i];
     this.lineLock = false;
     this.axisLock = same ? null : AXES[i];
     if (this.center) this.center = this.locked(this.center);
-    if (same) return `${this.name}: plane unlocked (it lies on the face you click)`;
-    return `${this.name}: drawn ${i === 2 ? 'flat' : 'upright'}, facing the ${AXIS_NAMES[i]} axis (press the arrow again to unlock)`;
+    if (same) return tr('{name}: plane unlocked (it lies on the face you click)', { name: this.name });
+    return i === 2
+      ? tr('{name}: drawn flat, facing the {axis} axis (press the arrow again to unlock)', { name: this.name, axis: axisName(i) })
+      : tr('{name}: drawn upright, facing the {axis} axis (press the arrow again to unlock)', { name: this.name, axis: axisName(i) });
   }
 
   /** The placement turned to face the locked direction; it splits the face clicked only if it lies on it. */

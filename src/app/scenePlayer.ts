@@ -1,4 +1,5 @@
 import type { ToolController } from '../tools/ToolController';
+import { tr } from '../i18n';
 
 /**
  * Scene slideshow: goes to each scene in turn (the camera gliding for the transition time), stays
@@ -17,7 +18,7 @@ export class ScenePlayer {
   play(): void {
     if (this.playing) return;
     if (this.controller.doc.scenes.items.length < 1) {
-      this.controller.notify('Add scenes first, then play them as a slideshow');
+      this.controller.notify(tr('Add scenes first, then play them as a slideshow'));
       return;
     }
     this.step();
@@ -28,7 +29,7 @@ export class ScenePlayer {
     if (this.timer === null) return;
     clearTimeout(this.timer);
     this.timer = null;
-    this.controller.notify('Slideshow stopped');
+    this.controller.notify(tr('Slideshow stopped'));
     this.onChange();
   }
 
@@ -41,7 +42,7 @@ export class ScenePlayer {
     const { transition, delay } = this.controller.doc.scenes;
     this.controller.stepScene(1);
     const name = this.controller.currentScene !== null ? this.controller.doc.scenes.get(this.controller.currentScene)?.name : undefined;
-    if (name) this.controller.notify(`Slideshow: ${name} (Esc or a click stops it)`);
+    if (name) this.controller.notify(tr('Slideshow: {name} (Esc or a click stops it)', { name }));
     // At least a moment per scene, so a zero transition and delay do not spin.
     this.timer = setTimeout(() => this.step(), Math.max(250, (transition + delay) * 1000));
   }

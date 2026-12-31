@@ -2,6 +2,7 @@ import { SpatialHash } from '../math/spatialHash';
 import type { Vec3 } from '../math/vec3';
 import { Model, type CurveId, type FaceId, type HalfEdgeId, type MaterialId, type VertexId } from '../model/Model';
 import { applyAffine, scaling, transformVertices, type Affine } from './transform';
+import { tr } from '../../i18n';
 
 /**
  * Groups keep their geometry in a model of their own, so it never sticks to anything outside.
@@ -68,7 +69,7 @@ function copyGeometry(src: Model, dst: Model, faces: Iterable<FaceId>, edges: It
     try {
       dst.addFace(rings[0], rings.slice(1), { normal: face.normal, ...(material !== undefined ? { material } : {}), hidden: face.hidden });
     } catch {
-      throw new Error('The group’s faces would overlap faces outside it');
+      throw new Error(tr('The group’s faces would overlap faces outside it'));
     }
   }
   for (const e of edges) if (src.halfEdges.has(e)) copyEdge(e);

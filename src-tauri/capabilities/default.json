@@ -31,7 +31,7 @@
           "url": "https://vormcraft.app/*"
         },
         {
-          "url": "mailto:info@vormcraft.app"
+          "url": "mailto:info@vormcraft.app*"
         }
       ]
     },

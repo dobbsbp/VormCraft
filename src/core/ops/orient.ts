@@ -1,5 +1,6 @@
 import { volume } from '../check/measure';
 import type { FaceId, Model } from '../model/Model';
+import { tr } from '../../i18n';
 
 /**
  * Turn every closed solid of `model` that is inside out (its faces facing in: a negative volume)
@@ -60,6 +61,6 @@ export function reverseFaces(model: Model, faces: Iterable<FaceId>): void {
       const rings = r.rings.map((ring) => [...ring].reverse());
       model.addFace(rings[0], rings.slice(1), back);
     }
-    throw new Error('Those faces are part of a closed solid: select all of its faces to reverse it');
+    throw new Error(tr('Those faces are part of a closed solid: select all of its faces to reverse it'));
   }
 }

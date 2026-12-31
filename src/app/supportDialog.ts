@@ -1,4 +1,5 @@
 import { LINKS, openLink } from './help';
+import { tr, trAttr } from '../i18n';
 
 // The QRIS code (Indonesia's national payment QR), if one is in src/app/assets. Bundled with the
 // app so it also shows offline; without the file the window just offers GitHub Sponsors.
@@ -10,14 +11,14 @@ export function showSupport(): void {
   dlg.className = 'modal support';
   dlg.innerHTML = `
     <form method="dialog">
-      <h2>Support VormCraft</h2>
-      <p>VormCraft is free and always will be. If it is useful to you, a small donation helps pay for the website and upkeep. Thank you!</p>
-      <p><button type="button" class="primary sponsor">♥ Sponsor on GitHub</button></p>
+      <h2>${tr('Support VormCraft')}</h2>
+      <p>${tr('VormCraft is free and always will be. If it is useful to you, a small donation helps pay for the website and upkeep. Thank you!')}</p>
+      <p><button type="button" class="primary sponsor">${tr('♥ Sponsor on GitHub')}</button></p>
       <div class="qris" hidden>
-        <img alt="QRIS payment code for VormCraft" />
-        <p class="note">In Indonesia: scan with any bank or e-wallet app (QRIS).</p>
+        <img alt="${trAttr('QRIS payment code for VormCraft')}" />
+        <p class="note">${tr('In Indonesia: scan with any bank or e-wallet app (QRIS).')}</p>
       </div>
-      <div class="buttons"><button type="submit">Close</button></div>
+      <div class="buttons"><button type="submit">${tr('Close')}</button></div>
     </form>`;
   dlg.querySelector('.sponsor')!.addEventListener('click', () => void openLink(LINKS.support));
   if (qris) {

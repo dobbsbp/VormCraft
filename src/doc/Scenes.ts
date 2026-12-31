@@ -4,6 +4,7 @@ import type { GroupId, Groups } from './Groups';
 import type { Guides } from './Guides';
 import type { SectionId, Sections } from './Sections';
 import type { TagId } from './Tags';
+import { tr } from '../i18n';
 
 export type SceneId = number;
 
@@ -103,13 +104,16 @@ export class Scenes {
 
   /** "Scene 3": the first name of that form not in use. */
   nextName(): string {
-    for (let i = 1; ; i++) if (!this.items.some((s) => s.name === `Scene ${i}`)) return `Scene ${i}`;
+    for (let i = 1; ; i++) {
+      const name = tr('Scene {i}', { i });
+      if (!this.items.some((s) => s.name === name)) return name;
+    }
   }
 
   update(id: SceneId, changes: Partial<Omit<Scene, 'id'>>): void {
     const s = this.get(id);
-    if (!s) throw new Error('That scene no longer exists');
-    if (changes.name !== undefined && !changes.name.trim()) throw new Error('A scene needs a name');
+    if (!s) throw new Error(tr('That scene no longer exists'));
+    if (changes.name !== undefined && !changes.name.trim()) throw new Error(tr('A scene needs a name'));
     Object.assign(s, changes);
   }
 

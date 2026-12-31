@@ -8,8 +8,9 @@ import { AXES, drawingPlane, pointOnPlane } from './geom';
 import { placementAt, type Placement } from './placement';
 import type { AxisLock, InferenceHints, Preview, SnapKind, Tool, ToolContext, ToolEvent } from './types';
 import { formatLength, parseLengths } from './units';
+import { axisName } from '../i18n/counts';
+import { tr } from '../i18n';
 
-const AXIS_NAMES = ['red', 'green', 'blue'];
 /** Snaps on real geometry (not just where the cursor meets a plane). */
 const GEOMETRY: ReadonlySet<SnapKind> = new Set(['endpoint', 'midpoint', 'onEdge', 'origin', 'guidePoint', 'guideIntersection', 'onGuide', 'onFace']);
 
@@ -22,7 +23,7 @@ const GEOMETRY: ReadonlySet<SnapKind> = new Set(['endpoint', 'midpoint', 'onEdge
  */
 export class RectangleTool implements Tool {
   readonly id = 'rectangle';
-  readonly name = 'Rectangle';
+  readonly name = tr('Rectangle');
   readonly dragIsClick = true;
   /** Where the first click landed, and (`start`) the plane the rectangle is being drawn on now. */
   private origin: Placement | null = null;
@@ -38,12 +39,12 @@ export class RectangleTool implements Tool {
 
   hint(): string {
     return this.start
-      ? 'Click the opposite corner, or type width,length and press Enter. Hold Shift to keep it on the face it starts on instead of drawing through other shapes.'
-      : 'Click the first corner on a face or on the ground.';
+      ? tr('Click the opposite corner, or type width,length and press Enter. Hold Shift to keep it on the face it starts on instead of drawing through other shapes.')
+      : tr('Click the first corner on a face or on the ground.');
   }
 
   vcbLabel(): string {
-    return 'Dimensions';
+    return tr('Dimensions');
   }
 
   vcbValue(): string {
@@ -63,8 +64,10 @@ export class RectangleTool implements Tool {
     const same = this.axisLock === AXES[i];
     this.axisLock = same ? null : AXES[i];
     if (this.origin) this.start = this.axisLock ? this.placementOn(drawingPlane(this.origin.point, this.axisLock)) : this.origin;
-    if (same) return `${this.name}: plane unlocked (it follows the faces and points you click)`;
-    return `${this.name}: drawn ${i === 2 ? 'flat' : 'upright'}, facing the ${AXIS_NAMES[i]} axis (press the arrow again to unlock)`;
+    if (same) return tr('{name}: plane unlocked (it follows the faces and points you click)', { name: this.name });
+    return i === 2
+      ? tr('{name}: drawn flat, facing the {axis} axis (press the arrow again to unlock)', { name: this.name, axis: axisName(i) })
+      : tr('{name}: drawn upright, facing the {axis} axis (press the arrow again to unlock)', { name: this.name, axis: axisName(i) });
   }
 
   /** Drawing on `plane` from the first corner: on a face there if there is one (it gets split). */
@@ -123,10 +126,10 @@ export class RectangleTool implements Tool {
 
   typed(text: string): void {
     const v = parseLengths(text);
-    if (!v || v.length > 2 || v.every((x) => x === undefined)) throw new Error('Type width,length (e.g. 300,200)');
+    if (!v || v.length > 2 || v.every((x) => x === undefined)) throw new Error(tr('Type width,length (e.g. 300,200)'));
     const current = this.start ? this.size : this.last?.size;
     const at = this.start ?? this.last?.at;
-    if (!current || !at) throw new Error('Click the first corner, then type width,length');
+    if (!current || !at) throw new Error(tr('Click the first corner, then type width,length'));
     // Typed values are sizes; keep the direction the mouse is drawing in.
     const dim = (i: number) => {
       const typedValue = v[i];
@@ -134,7 +137,7 @@ export class RectangleTool implements Tool {
       return Math.abs(typedValue) * (current[i] < 0 ? -1 : 1) * (typedValue < 0 ? -1 : 1);
     };
     const size: [number, number] = [dim(0), dim(1)];
-    if (Math.abs(size[0]) <= TOL || Math.abs(size[1]) <= TOL) throw new Error('Width and length must be more than zero');
+    if (Math.abs(size[0]) <= TOL || Math.abs(size[1]) <= TOL) throw new Error(tr('Width and length must be more than zero'));
     if (this.start) this.commit(this.start, size);
     else this.commit(this.last!.at, size, this.last!.base, this.last!.keep);
   }

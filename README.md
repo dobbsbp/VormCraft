@@ -17,7 +17,7 @@ VormCraft is a push/pull 3D modeling program for woodworking, architecture sketc
 
 *A spring (Follow Me round a circle, then `5, 30cm` typed for 5 turns climbing 30 cm each), a sphere (an upright circle on the centre of a flat one), and the Scale tool's grips on a box.*
 
-> **Status:** version 1.0.2 (December 2026). The modeling core is well tested (over 950 automated tests run on every change), and new features keep being added as the program gets used.
+> **Status:** version 1.0.3 (December 2026). The modeling core is well tested (over 1,000 automated tests run on every change), and new features keep being added as the program gets used.
 
 ## Download
 
@@ -171,6 +171,10 @@ Right-click anything to select it and get a menu for it:
 - VormCraft asks only for access to the files it creates or that you open with it, never the rest of your Drive. Saving checks first whether the file was changed elsewhere (Replace or Keep both).
 - **Sign in with your phone** (web version): on a TV, or wherever typing is hard, Connect Google Drive shows a QR code. Scan it with your phone, enter the short code shown and allow access there; nothing to type on the TV, and no pop-up window. Tick *Stay signed in on this device* to skip it next time (leave it off on a shared screen).
 - Works with any Google account: VormCraft is verified by Google.
+
+### Languages
+- English, Indonesian, Spanish, Italian, French, German, Russian, Filipino, Japanese, Chinese (Simplified), Korean, Thai, Malay and Vietnamese. Choose with the globe button at the top, or in Settings.
+- Languages marked Beta have not been checked by a speaker yet. **Help → Improve This Translation…** reports a wrong text or tells us you have checked a language; see [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
 ### Graphics and help
 - Uses the graphics card through WebGL (Direct3D 11 on Windows, WebKitGTK on Linux). On laptops with two graphics chips, the Windows app uses the faster one by default; **Settings → Graphics card** switches between High performance, Power saving and Let Windows decide. If a computer can only draw without the graphics card, VormCraft says so.

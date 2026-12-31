@@ -1,4 +1,6 @@
 import type { WatertightReport } from '../core/check/watertight';
+import { counted } from '../i18n/counts';
+import { tr } from '../i18n';
 
 export interface ExportChoice {
   maxDeviation: number | undefined;
@@ -6,9 +8,9 @@ export interface ExportChoice {
 }
 
 const PRESETS: { id: string; label: string; value: number | undefined }[] = [
-  { id: 'model', label: 'As modelled', value: undefined },
-  { id: 'normal', label: 'Normal (0.05 mm)', value: 0.05 },
-  { id: 'fine', label: 'Fine (0.01 mm)', value: 0.01 },
+  { id: 'model', label: tr('As modelled'), value: undefined },
+  { id: 'normal', label: tr('Normal (0.05 mm)'), value: 0.05 },
+  { id: 'fine', label: tr('Fine (0.01 mm)'), value: 0.01 },
 ];
 const STORAGE_KEY = 'vormcraft.export.resolution';
 
@@ -38,36 +40,31 @@ function remember(v: string): void {
   }
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 /** Ask for export settings. STL requires a watertight model unless "Export anyway" is ticked. */
 export function showExportDialog(format: 'STL' | 'OBJ', report: WatertightReport): Promise<ExportChoice | null> {
   const requiresClosed = format === 'STL';
   const dlg = document.createElement('dialog');
   dlg.className = 'modal';
   const status = report.watertight
-    ? `<p class="check ok">Watertight solid · ${plural(report.shells, 'shell')}${report.genus ? ` · ${plural(report.genus, 'through-hole')}` : ''}</p>`
-    : `<p class="check bad">${
-        report.shells === 0
-          ? 'The model is empty.'
-          : `Not watertight: ${[report.openEdges.length ? plural(report.openEdges.length, 'open edge') : '', report.degenerateFaces.length ? plural(report.degenerateFaces.length, 'zero-area face') : ''].filter(Boolean).join(', ')}.`
-      }${requiresClosed ? ' 3D printers and slicers need a closed solid.' : ''}</p>`;
+    ? `<p class="check ok">${[tr('Watertight solid'), counted(report.shells, 'shell'), counted(report.genus, 'throughHole')].filter(Boolean).join(' · ')}</p>`
+    : `<p class="check bad">${report.shells === 0
+          ? tr('The model is empty.')
+          : tr('Not watertight: {problems}.', { problems: [counted(report.openEdges.length, 'openEdge'), counted(report.degenerateFaces.length, 'zeroFace')].filter(Boolean).join(', ') })}${requiresClosed ? tr(' 3D printers and slicers need a closed solid.') : ''}</p>`;
   const choice = remembered();
   dlg.innerHTML = `
     <form method="dialog">
-      <h2>Export ${format}</h2>
+      <h2>${tr('Export {format}', { format })}</h2>
       ${status}
-      ${requiresClosed && !report.watertight && report.shells > 0 ? '<label class="row"><input type="checkbox" name="anyway"> Export anyway</label>' : ''}
+      ${requiresClosed && !report.watertight && report.shells > 0 ? `<label class="row"><input type="checkbox" name="anyway"> ${tr('Export anyway')}</label>` : ''}
       <fieldset>
-        <legend>Curve resolution</legend>
+        <legend>${tr('Curve resolution')}</legend>
         ${PRESETS.map((p) => `<label class="row"><input type="radio" name="res" value="${p.id}" ${choice === p.id ? 'checked' : ''}> ${p.label}</label>`).join('')}
-        <label class="row"><input type="radio" name="res" value="custom" ${choice.startsWith('custom') ? 'checked' : ''}> Custom
-          <input type="number" name="custom" min="0.0001" step="0.001" value="${choice.startsWith('custom:') ? choice.slice(7) : '0.02'}"> mm</label>
-        <p class="note">Maximum distance between the true curves and the exported triangles.</p>
+        <label class="row"><input type="radio" name="res" value="custom" ${choice.startsWith('custom') ? 'checked' : ''}> ${tr('Custom {field2} mm', { field2: `<input type="number" name="custom" min="0.0001" step="0.001" value="${choice.startsWith('custom:') ? choice.slice(7) : '0.02'}">` })}</label>
+        <p class="note">${tr('Maximum distance between the true curves and the exported triangles.')}</p>
       </fieldset>
       <div class="buttons">
-        <button type="button" value="cancel">Cancel</button>
-        <button type="submit" value="export" class="primary">Export</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
+        <button type="submit" value="export" class="primary">${tr('Export')}</button>
       </div>
     </form>`;
   document.body.append(dlg);
@@ -106,7 +103,7 @@ export function showExportDialog(format: 'STL' | 'OBJ', report: WatertightReport
 }
 
 /** A small modal question (our own, not window.confirm). Resolves true for the confirming button. */
-export function confirmDialog(title: string, message: string, confirmLabel: string, cancelLabel = 'Cancel', extra: Node[] = []): Promise<boolean> {
+export function confirmDialog(title: string, message: string, confirmLabel: string, cancelLabel = tr('Cancel'), extra: Node[] = []): Promise<boolean> {
   const dlg = document.createElement('dialog');
   dlg.className = 'modal';
   dlg.innerHTML = `
@@ -114,7 +111,7 @@ export function confirmDialog(title: string, message: string, confirmLabel: stri
       <h2></h2>
       <p></p>
       <div class="buttons">
-        <button type="button" value="cancel">Cancel</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
         <button type="submit" value="ok" class="primary"></button>
       </div>
     </form>`;
@@ -151,7 +148,7 @@ export function messageDialog(title: string, body: string | Node[], extra: Node[
     <form method="dialog">
       <h2></h2>
       <p class="pre"></p>
-      <div class="buttons"><button type="submit" class="primary" autofocus>OK</button></div>
+      <div class="buttons"><button type="submit" class="primary" autofocus>${tr('OK')}</button></div>
     </form>`;
   dlg.querySelector('h2')!.textContent = title;
   if (typeof body === 'string') dlg.querySelector('p')!.textContent = body;
@@ -206,7 +203,7 @@ export function promptDialog(title: string, label: string, value: string, okLabe
       <h2></h2>
       <label class="field"><span></span><input type="text" required spellcheck="false" /></label>
       <div class="buttons">
-        <button type="button" value="cancel">Cancel</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
         <button type="submit" value="ok" class="primary"></button>
       </div>
     </form>`;
@@ -238,7 +235,7 @@ export function promptDialog(title: string, label: string, value: string, okLabe
 export function choiceDialog<T extends string>(title: string, message: string, choices: { label: string; value: T }[]): Promise<T | null> {
   const dlg = document.createElement('dialog');
   dlg.className = 'modal';
-  dlg.innerHTML = `<form method="dialog"><h2></h2><p class="pre"></p><div class="buttons"><button type="button" value="">Cancel</button></div></form>`;
+  dlg.innerHTML = `<form method="dialog"><h2></h2><p class="pre"></p><div class="buttons"><button type="button" value="">${tr('Cancel')}</button></div></form>`;
   dlg.querySelector('h2')!.textContent = title;
   dlg.querySelector('p')!.textContent = message;
   const row = dlg.querySelector('.buttons')!;

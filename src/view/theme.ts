@@ -1,4 +1,5 @@
 import type { SnapKind } from '../tools/types';
+import { tr } from '../i18n';
 
 /** Viewport colours (our own palette; front faces warm white, back faces blue-grey as a cue). */
 export const THEME = {
@@ -24,15 +25,15 @@ export const THEME = {
 
 /** Tooltip text for the snap cue. */
 export const SNAP_LABELS: Partial<Record<SnapKind, string>> = {
-  endpoint: 'Endpoint',
-  origin: 'Origin',
-  midpoint: 'Midpoint',
-  centre: 'Centre',
-  onEdge: 'On Edge',
-  onFace: 'On Face',
-  guidePoint: 'Guide Point',
-  guideIntersection: 'Intersection',
-  onGuide: 'On Guide',
-  parallel: 'Parallel to Edge',
-  perpendicular: 'Perpendicular to Edge',
+  endpoint: tr('Endpoint'),
+  origin: tr('Origin'),
+  midpoint: tr('Midpoint'),
+  centre: tr('Centre'),
+  onEdge: tr('On Edge'),
+  onFace: tr('On Face'),
+  guidePoint: tr('Guide Point'),
+  guideIntersection: tr('Intersection'),
+  onGuide: tr('On Guide'),
+  parallel: tr('Parallel to Edge'),
+  perpendicular: tr('Perpendicular to Edge'),
 };

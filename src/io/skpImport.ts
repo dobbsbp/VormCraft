@@ -3,6 +3,7 @@ import { cross, dot, length, newellNormal, normalize, scale, type Vec3 } from '.
 import { Model, type VertexId } from '../core/model/Model';
 import type { MaterialFields } from '../doc/Materials';
 import { DEFAULT_STYLE, type Scene } from '../doc/Scenes';
+import { tr } from '../i18n';
 
 /**
  * SketchUp (.skp) files, read by OpenSKP (an independent, open-source reader; VormCraft is not
@@ -187,7 +188,7 @@ export function summarizeSkp(skp: SkpModel, leaveOut: readonly number[] = []): S
   for (const [def, n] of copies) {
     const id = ids.get(def);
     if (id === undefined || n < HEAVY_COPIES || def.faces.length * n < HEAVY_FACES) continue;
-    heavy.push({ id, name: def.name || (def.isGroup ? 'Group' : 'Component'), copies: n, faces: def.faces.length * n });
+    heavy.push({ id, name: def.name || (def.isGroup ? tr('Group') : tr('Component')), copies: n, faces: def.faces.length * n });
   }
   heavy.sort((a, b) => b.faces - a.faces);
   return {
@@ -346,7 +347,7 @@ export function convertSkp(skp: SkpModel, opts: SkpConvertOptions): SkpImport {
         const cdef = definitionOf(skp, child);
         if (!cdef) missing++;
         if (!cdef || skip.has(ids.get(cdef) ?? -1)) continue;
-        const part = visit(cdef, mul(m, placementMatrix(child.matrix)), child.name || cdef.name || (cdef.isGroup ? 'Group' : 'Component'), child, depth + 1);
+        const part = visit(cdef, mul(m, placementMatrix(child.matrix)), child.name || cdef.name || (cdef.isGroup ? tr('Group') : tr('Component')), child, depth + 1);
         if (part) children.push(part);
       }
     }
@@ -379,7 +380,7 @@ export function convertSkp(skp: SkpModel, opts: SkpConvertOptions): SkpImport {
       const dist = length([target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]]);
       const height = p.parallel && p.orthoHeight > 0 ? p.orthoHeight * INCH : 2 * Math.max(dist, 1) * Math.tan((fov * Math.PI) / 360);
       scenes.push({
-        name: p.name || `Scene ${scenes.length + 1}`,
+        name: p.name || tr('Scene {scenes}', { scenes: scenes.length + 1 }),
         parts: { camera: true, hidden: scenesHideTags, style: false },
         camera: { position: eye, target, fov, projection: p.parallel ? 'parallel' : 'perspective', height },
         hidden: [],
@@ -435,7 +436,7 @@ function materialFields(mat: SkpModel['materials'][number]): MaterialFields {
   const hex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
   const color = `#${hex(mat.color.r)}${hex(mat.color.g)}${hex(mat.color.b)}`;
   const opacity = Number.isFinite(mat.transparency) ? Math.min(1, Math.max(0.05, mat.transparency)) : 1;
-  const name = (mat.name || 'Material').replace(/^\[|\]$/g, '').slice(0, 60) || 'Material';
+  const name = (mat.name || tr('Material')).replace(/^\[|\]$/g, '').slice(0, 60) || tr('Material');
   const tex = mat.texture;
   if (tex?.data && tex.data.length > 0) {
     const mime = imageMime(tex.data);

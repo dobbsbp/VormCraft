@@ -1,6 +1,7 @@
 import type { DrawingCurve } from '../core/ops/drawingCurves';
 import { add, cross, length, normalize, scale, type Vec3 } from '../core/math/vec3';
 import type { ImportUnit } from './meshFiles';
+import { tr } from '../i18n';
 
 /**
  * Reading DXF drawings (text DXF, any version): the drawing's curves exactly as the file
@@ -59,8 +60,8 @@ export interface DxfDrawing {
 /** The file as text: binary DXF and DWG are refused; old files in a Windows code page are read as such. */
 export function decodeDxf(bytes: Uint8Array): string {
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, 22));
-  if (head.startsWith('AutoCAD Binary DXF')) throw new DxfError('This is a binary DXF file. Save it as a text (ASCII) DXF and import that.');
-  if (/^AC10\d\d/.test(head)) throw new DxfError('This is a DWG file. Save it as DXF from your CAD program and import that.');
+  if (head.startsWith('AutoCAD Binary DXF')) throw new DxfError(tr('This is a binary DXF file. Save it as a text (ASCII) DXF and import that.'));
+  if (/^AC10\d\d/.test(head)) throw new DxfError(tr('This is a DWG file. Save it as DXF from your CAD program and import that.'));
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
@@ -111,10 +112,10 @@ export function parseDxf(text: string): DxfDrawing {
   const pairs: Pair[] = [];
   for (let i = 0; i + 1 < lines.length; i += 2) {
     const code = Number(lines[i].trim());
-    if (!Number.isInteger(code)) throw new DxfError(`This does not look like a DXF file (line ${i + 1}).`);
+    if (!Number.isInteger(code)) throw new DxfError(tr('This does not look like a DXF file (line {i}).', { i: i + 1 }));
     pairs.push([code, lines[i + 1].replace(/\s+$/, '')]);
   }
-  if (!pairs.some(([c, v]) => c === 0 && v.trim() === 'SECTION')) throw new DxfError('This does not look like a DXF file.');
+  if (!pairs.some(([c, v]) => c === 0 && v.trim() === 'SECTION')) throw new DxfError(tr('This does not look like a DXF file.'));
 
   const header = new Map<string, Pair[]>();
   const layerTable = new Map<string, boolean>();
@@ -147,16 +148,16 @@ export function parseDxf(text: string): DxfDrawing {
   const emit = (raw: Raw, xf: Affine, inherited: string | null, depth: number) => {
     // Blocks placed inside blocks multiply: a small file could expand to billions of lines.
     if (++emitted > MAX_DXF_ITEMS)
-      throw new DxfError(`This drawing places its blocks inside one another so many times that it would make more than ${MAX_DXF_ITEMS.toLocaleString()} lines, texts and faces, too many to import.`);
+      throw new DxfError(tr('This drawing places its blocks inside one another so many times that it would make more than {MAX_DXF_ITEMS} lines, texts and faces, too many to import.', { MAX_DXF_ITEMS: MAX_DXF_ITEMS.toLocaleString() }));
     const g = new Fields(raw.codes);
-    if (g.num(67, 0) === 1) return skip('things on paper-space layouts');
+    if (g.num(67, 0) === 1) return skip(tr('things on paper-space layouts'));
     let layer = g.str(8, '0');
     if (inherited !== null && layer === '0') layer = inherited;
     const before = out.curves.length + out.texts.length + out.dimensions.length + out.faces.length;
     convertEntity(raw, g, xf, layer, out, skip, (name, place) => {
       const block = blocks.get(name);
-      if (!block) return skip('blocks missing from the file');
-      if (depth > 16) return skip('blocks placed inside themselves');
+      if (!block) return skip(tr('blocks missing from the file'));
+      if (depth > 16) return skip(tr('blocks placed inside themselves'));
       for (const e of block.entities) emit(e, place(block.base), layer, depth + 1);
     });
     const added = out.curves.length + out.texts.length + out.dimensions.length + out.faces.length - before;
@@ -274,16 +275,16 @@ const SKIP_NAMES: Record<string, string> = {
   BODY: '3D solids (ACIS)',
   REGION: 'regions (ACIS)',
   SURFACE: 'surfaces (ACIS)',
-  MESH: 'subdivision meshes',
+  MESH: tr('subdivision meshes'),
   LEADER: 'leaders',
   MULTILEADER: 'leaders',
   MLEADER: 'leaders',
-  TOLERANCE: 'tolerance frames',
-  XLINE: 'construction lines',
-  RAY: 'construction lines',
-  ATTDEF: 'attribute definitions',
-  OLE2FRAME: 'embedded objects',
-  ACAD_PROXY_ENTITY: 'proxy objects',
+  TOLERANCE: tr('tolerance frames'),
+  XLINE: tr('construction lines'),
+  RAY: tr('construction lines'),
+  ATTDEF: tr('attribute definitions'),
+  OLE2FRAME: tr('embedded objects'),
+  ACAD_PROXY_ENTITY: tr('proxy objects'),
   POINT: 'points',
 };
 
@@ -355,7 +356,7 @@ function convertEntity(raw: Raw, g: Fields, xf: Affine, layer: string, out: DxfD
         const m = g.num(71, 0);
         const n = g.num(72, 0);
         const p = vs.map((v) => pointOf(xf, v.g.point(10)));
-        if (m * n !== p.length || m < 2 || n < 2) return skip('broken polygon meshes');
+        if (m * n !== p.length || m < 2 || n < 2) return skip(tr('broken polygon meshes'));
         const closedM = (flags & 1) === 1;
         const closedN = (flags & 32) === 32;
         for (let a = 0; a < (closedM ? m : m - 1); a++)
@@ -382,7 +383,7 @@ function convertEntity(raw: Raw, g: Fields, xf: Affine, layer: string, out: DxfD
       // Lists of numbers are read as they are (single values fall back to a default instead), so
       // leave out a curve with a damaged one rather than bring in a NaN point.
       const [control, knots, weights, fit] = [g.points(10), g.all(40), g.all(41), g.points(11)];
-      if (![...control.flat(), ...knots, ...weights, ...fit.flat()].every(Number.isFinite)) return skip('curves with damaged numbers');
+      if (![...control.flat(), ...knots, ...weights, ...fit.flat()].every(Number.isFinite)) return skip(tr('curves with damaged numbers'));
       const points = control.map((p) => pointOf(xf, p));
       if (points.length >= 2) {
         curve({ kind: 'spline', degree: g.num(71, 3), knots, points, ...(weights.length === points.length ? { weights } : {}) });
@@ -435,7 +436,7 @@ function convertEntity(raw: Raw, g: Fields, xf: Affine, layer: string, out: DxfD
         const angle = g.num(50, 0) * RAD;
         const local = ocs(g.extrusion());
         const dir = type === 0 ? dirOf(compose(xf, local), [Math.cos(angle), Math.sin(angle), 0]) : ([b[0] - a[0], b[1] - a[1], b[2] - a[2]] as Vec3);
-        if (length(dir) <= 1e-12) return skip('dimensions of zero length');
+        if (length(dir) <= 1e-12) return skip(tr('dimensions of zero length'));
         out.dimensions.push({ layer, kind: 'linear', a, b, line: pointOf(xf, g.point(10)), dir: normalize(dir), text, measured: Number.isFinite(measured) ? measured : NaN });
       } else {
         out.dimensions.push({ layer, kind: 'other', type, point: pointOf(compose(xf, ocs(g.extrusion())), g.point(11)), text, measured });
@@ -474,7 +475,7 @@ function convertEntity(raw: Raw, g: Fields, xf: Affine, layer: string, out: DxfD
     }
 
     default:
-      skip(SKIP_NAMES[raw.type] ?? `${raw.type.toLowerCase()} entities`);
+      skip(SKIP_NAMES[raw.type] ?? tr('{type} entities', { type: raw.type.toLowerCase() }));
   }
 
   /** A 2D polyline in object coordinates: straight runs, and arcs where a vertex has a bulge. */

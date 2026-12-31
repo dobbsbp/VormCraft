@@ -1,3 +1,5 @@
+import { tr } from '../i18n';
+
 export type TagId = number;
 
 /** A tag (a layer, in other programs): a name groups can carry, to show or hide them together. */
@@ -20,7 +22,7 @@ export class Tags {
   add(name: string, opts: { id?: TagId; hidden?: boolean } = {}): TagId {
     const id = opts.id ?? this.nextId;
     if (this.get(id)) throw new Error(`Tag id ${id} is in use`);
-    if (!name.trim()) throw new Error('A tag needs a name');
+    if (!name.trim()) throw new Error(tr('A tag needs a name'));
     this.nextId = Math.max(this.nextId, id + 1);
     this.items.push({ id, name: name.trim(), ...(opts.hidden ? { hidden: true } : {}) });
     return id;
@@ -43,17 +45,17 @@ export class Tags {
 
   setHidden(id: TagId, hidden: boolean): void {
     const t = this.get(id);
-    if (!t) throw new Error('That tag no longer exists');
+    if (!t) throw new Error(tr('That tag no longer exists'));
     if (hidden) t.hidden = true;
     else delete t.hidden;
   }
 
   rename(id: TagId, name: string): void {
     const t = this.get(id);
-    if (!t) throw new Error('That tag no longer exists');
-    if (!name.trim()) throw new Error('A tag needs a name');
+    if (!t) throw new Error(tr('That tag no longer exists'));
+    if (!name.trim()) throw new Error(tr('A tag needs a name'));
     const other = this.byName(name);
-    if (other && other.id !== id) throw new Error(`There is already a tag called ${other.name}`);
+    if (other && other.id !== id) throw new Error(tr('There is already a tag called {name}', { name: other.name }));
     t.name = name.trim();
   }
 
@@ -64,7 +66,7 @@ export class Tags {
 
   /** "Tag 3": the first name of that form not in use. */
   nextName(): string {
-    for (let i = 1; ; i++) if (!this.byName(`Tag ${i}`)) return `Tag ${i}`;
+    for (let i = 1; ; i++) if (!this.byName(tr('Tag {i}', { i }))) return tr('Tag {i}', { i });
   }
 
   clone(): Tags {

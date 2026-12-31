@@ -7,11 +7,12 @@ import type { DocumentSnapshot } from '../doc/Document';
 import { AXES, pointOnPlane } from './geom';
 import { applyToTargets, parseArray, previewLines, targetsAt, type Targets } from './targets';
 import type { AxisLock, InferenceHints, Preview, PreviewLines, Tool, ToolContext, ToolEvent } from './types';
+import { axisName } from '../i18n/counts';
+import { tr } from '../i18n';
 
 const SNAP_STEP = Math.PI / 12; // 15°
 const SNAP_WITHIN = (2 * Math.PI) / 180; // 2°
 const deg = (rad: number) => Math.round(((rad * 180) / Math.PI) * 10) / 10 + 0;
-const AXIS_NAMES = ['red', 'green', 'blue'];
 
 /**
  * Rotate: click the centre (the face you click on sets the rotation axis, else the blue axis;
@@ -22,7 +23,7 @@ const AXIS_NAMES = ['red', 'green', 'blue'];
  */
 export class RotateTool implements Tool {
   readonly id = 'rotate';
-  readonly name = 'Rotate';
+  readonly name = tr('Rotate');
   readonly dragIsClick = true;
   private copy = false;
   private axisLock: Vec3 | null = null;
@@ -41,14 +42,14 @@ export class RotateTool implements Tool {
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    const mode = this.copy ? 'Copy mode (Ctrl to switch off). ' : '';
-    if (!this.center) return `${mode}Click the centre of rotation (arrow keys pick the axis; ↓ rotates about the last line pointed at). Press Ctrl to copy.`;
-    if (!this.ref) return `${mode}Click a point to measure the angle from.`;
-    return `${mode}Move and click to rotate, or type the angle in degrees.`;
+    const mode = this.copy ? tr('Copy mode (Ctrl to switch off). ') : '';
+    if (!this.center) return tr('{mode}Click the centre of rotation (arrow keys pick the axis; ↓ rotates about the last line pointed at). Press Ctrl to copy.', { mode });
+    if (!this.ref) return tr('{mode}Click a point to measure the angle from.', { mode });
+    return tr('{mode}Move and click to rotate, or type the angle in degrees.', { mode });
   }
 
   vcbLabel(): string {
-    return 'Angle';
+    return tr('Angle');
   }
 
   vcbValue(): string {
@@ -76,18 +77,18 @@ export class RotateTool implements Tool {
     if (lock === 'parallel') {
       // ↓: about the last line pointed at, at whatever angle it runs.
       const was = this.lineLock;
-      if (!was && !edgeDir) return 'Point at a line first, then press ↓ to rotate about it';
+      if (!was && !edgeDir) return tr('Point at a line first, then press ↓ to rotate about it');
       this.lineLock = !was;
       this.axisLock = was ? null : edgeDir!;
       if (this.center) this.plane = makePlane(this.center, this.axisLock ?? this.plane!.normal);
-      return was ? 'Rotation axis unlocked' : 'Rotating about the line you pointed at (press ↓ again to unlock)';
+      return was ? tr('Rotation axis unlocked') : tr('Rotating about the line you pointed at (press ↓ again to unlock)');
     }
     const i = { x: 0, y: 1, z: 2 }[lock];
     const same = this.axisLock === AXES[i];
     this.lineLock = false;
     this.axisLock = same ? null : AXES[i];
     if (this.center) this.plane = makePlane(this.center, this.axisLock ?? this.plane!.normal);
-    return same ? 'Rotation axis unlocked' : `Rotating about the ${AXIS_NAMES[i]} axis`;
+    return same ? tr('Rotation axis unlocked') : tr('Rotating about the {axis} axis', { axis: axisName(i) });
   }
 
   private angleOf(p: Vec3): number {
@@ -150,18 +151,18 @@ export class RotateTool implements Tool {
   typed(text: string): void {
     const array = parseArray(text);
     if (array) {
-      if (!this.last?.copy || this.center) throw new Error('Make a copy first (press Ctrl, then rotate), then type 4x or /4');
+      if (!this.last?.copy || this.center) throw new Error(tr('Make a copy first (press Ctrl, then rotate), then type 4x or /4'));
       const l = this.last;
       this.commit(l.targets, l.center, l.axis, l.angle, true, array.count, array.divide, l.base);
       return;
     }
     const d = Number(text.replace(/°|deg$/i, '').trim());
-    if (!Number.isFinite(d) || d === 0) throw new Error('Type the angle in degrees (e.g. 90, or -45)');
+    if (!Number.isFinite(d) || d === 0) throw new Error(tr('Type the angle in degrees (e.g. 90, or -45)'));
     const angle = (d * Math.PI) / 180;
     if (this.center && this.ref) this.commit(this.targets!, this.center, this.plane!.normal, angle, this.copy, 1, false);
-    else if (this.center) throw new Error('Click a point to measure the angle from, then type the angle');
+    else if (this.center) throw new Error(tr('Click a point to measure the angle from, then type the angle'));
     else if (this.last) this.commit(this.last.targets, this.last.center, this.last.axis, angle, this.last.copy, this.last.count, this.last.divide, this.last.base);
-    else throw new Error('Click the centre of rotation first');
+    else throw new Error(tr('Click the centre of rotation first'));
   }
 
   cancel(): void {

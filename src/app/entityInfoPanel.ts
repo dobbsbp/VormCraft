@@ -4,6 +4,8 @@ import { distance } from '../core/math/vec3';
 import { modelBounds } from '../core/ops/group';
 import type { ToolController } from '../tools/ToolController';
 import { formatArea, formatLength, formatLengths, formatVolume } from '../tools/units';
+import { counted } from '../i18n/counts';
+import { tr } from '../i18n';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const e = Object.assign(document.createElement(tag), props);
@@ -11,7 +13,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   return e;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * Entity Info: facts about the selection (a group's name, contents, size and paint; faces' area
@@ -45,9 +46,9 @@ export class EntityInfoPanel {
     if (this.shown && this.root.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return;
     this.shown = key;
 
-    const close = el('button', { type: 'button', className: 'panel-close', title: 'Close', ariaLabel: 'Close entity info' }, '×');
+    const close = el('button', { type: 'button', className: 'panel-close', title: tr('Close'), ariaLabel: tr('Close entity info') }, '×');
     close.addEventListener('click', () => this.toggle(false));
-    this.root.replaceChildren(el('div', { className: 'panel-head' }, el('h2', {}, 'Entity Info'), close), ...this.body());
+    this.root.replaceChildren(el('div', { className: 'panel-head' }, el('h2', {}, tr('Entity Info')), close), ...this.body());
   }
 
   private row(label: string, value: string | Node): HTMLElement {
@@ -67,10 +68,10 @@ export class EntityInfoPanel {
   private solidRows(r: SolidReport): HTMLElement[] {
     const text = describeSolid(r);
     if (!text) return [];
-    const row = this.row('Solid', text);
+    const row = this.row(tr('Solid'), text);
     row.classList.toggle('problem', r.open + r.insideOut + r.pressed + r.unfilled.length > 0);
     if (!r.openEdges.length) return [row];
-    const show = el('button', { type: 'button', className: 'panel-button' }, 'Select open edges');
+    const show = el('button', { type: 'button', className: 'panel-button' }, tr('Select open edges'));
     show.addEventListener('click', () => this.controller.selectOpenEdges());
     return [row, el('div', { className: 'panel-row' }, show)];
   }
@@ -78,8 +79,8 @@ export class EntityInfoPanel {
   /** The selected group's tag, to change (or a new tag to make for it). */
   private tagRow(current: number | undefined): HTMLElement {
     const c = this.controller;
-    const select = el('select', { title: 'The group’s tag: hide a tag in the Tags panel to hide every group carrying it' });
-    select.append(el('option', { value: '' }, 'Untagged'), ...c.doc.groups.tags.items.map((t) => el('option', { value: String(t.id), selected: t.id === current }, t.hidden ? `${t.name} (hidden)` : t.name)), el('option', { value: 'new' }, 'New tag…'));
+    const select = el('select', { title: tr('The group’s tag: hide a tag in the Tags panel to hide every group carrying it') });
+    select.append(el('option', { value: '' }, tr('Untagged')), ...c.doc.groups.tags.items.map((t) => el('option', { value: String(t.id), selected: t.id === current }, t.hidden ? tr('{name} (hidden)', { name: t.name }) : t.name)), el('option', { value: 'new' }, tr('New tag…')));
     if (current === undefined) select.value = '';
     select.addEventListener('change', () => {
       if (select.value === 'new') {
@@ -87,11 +88,11 @@ export class EntityInfoPanel {
         if (id !== null) c.tagSelection(id);
       } else c.tagSelection(select.value === '' ? undefined : Number(select.value));
     });
-    return el('label', { className: 'panel-field' }, el('span', {}, 'Tag'), select);
+    return el('label', { className: 'panel-field' }, el('span', {}, tr('Tag')), select);
   }
 
   private materialName(id: string | undefined): string {
-    return id === undefined ? 'Default' : (this.controller.doc.materials.get(id)?.name ?? 'Default');
+    return id === undefined ? tr('Default') : (this.controller.doc.materials.get(id)?.name ?? tr('Default'));
   }
 
   private body(): HTMLElement[] {
@@ -115,21 +116,21 @@ export class EntityInfoPanel {
       const edges = sub.reduce((n, x) => n + [...x.model.edges()].length, 0);
       const b = modelBounds(sub.map((x) => x.model));
       const copies = g.component ? doc.groups.instances(g.component.id).length : 0;
-      const edit = el('button', { type: 'button', className: 'panel-button' }, g.component ? 'Edit component' : 'Edit group');
+      const edit = el('button', { type: 'button', className: 'panel-button' }, g.component ? tr('Edit component') : tr('Edit group'));
       edit.addEventListener('click', () => c.enterGroup(id));
       const buttons = [edit];
       if (g.component && copies > 1) {
-        const unique = el('button', { type: 'button', className: 'panel-button' }, 'Make unique');
+        const unique = el('button', { type: 'button', className: 'panel-button' }, tr('Make unique'));
         unique.addEventListener('click', () => c.makeUnique());
         buttons.push(unique);
       }
       out.push(
-        el('p', { className: 'panel-note' }, g.component ? `Component: ${copies === 1 ? 'the only copy' : `${copies} linked copies (editing one changes them all)`}` : 'Group'),
-        el('label', { className: 'panel-field' }, el('span', {}, 'Name'), name),
-        this.row('Contents', [plural(faces, 'face'), plural(edges, 'edge'), sub.length > 1 ? plural(sub.length - 1, 'group') + ' inside' : ''].filter(Boolean).join(', ')),
-        this.row('Size', b ? formatLengths(b.max.map((x, i) => x - b.min[i]), ' × ') : 'empty'),
+        el('p', { className: 'panel-note' }, g.component ? tr('Component: {copies|the only copy|# linked copies (editing one changes them all)}', { copies }) : tr('Group')),
+        el('label', { className: 'panel-field' }, el('span', {}, tr('Name')), name),
+        this.row(tr('Contents'), [tr('{n|# face|# faces}', { n: faces }), tr('{n|# edge|# edges}', { n: edges }), sub.length > 1 ? tr('{n|# group|# groups} inside', { n: sub.length - 1 }) : ''].filter(Boolean).join(', ')),
+        this.row(tr('Size'), b ? formatLengths(b.max.map((x, i) => x - b.min[i]), ' × ') : tr('empty')),
         ...this.volumeRows([{ name: g.name, volume: this.groupVolume(id) }]),
-        this.row('Paint', this.materialName(g.material)),
+        this.row(tr('Paint'), this.materialName(g.material)),
         this.tagRow(g.tag),
         ...this.solidRows(solidReport(g.model)),
         el('div', { className: 'panel-row' }, ...buttons),
@@ -139,10 +140,10 @@ export class EntityInfoPanel {
 
     if (sel.size === 0) {
       out.push(
-        el('p', { className: 'panel-note' }, 'Nothing selected. Click something to see its details.'),
-        this.row('Editing', doc.editing === null ? 'Top level' : (doc.groups.get(doc.editing)?.name ?? '')),
-        this.row('Faces', String(model.faces.size)),
-        this.row('Groups', String(doc.groups.children(doc.editing).length)),
+        el('p', { className: 'panel-note' }, tr('Nothing selected. Click something to see its details.')),
+        this.row(tr('Editing'), doc.editing === null ? tr('Top level') : (doc.groups.get(doc.editing)?.name ?? '')),
+        this.row(tr('Faces'), String(model.faces.size)),
+        this.row(tr('Groups'), String(doc.groups.children(doc.editing).length)),
       );
       return out;
     }
@@ -150,31 +151,31 @@ export class EntityInfoPanel {
     const faces = [...sel.faces].filter((f) => model.faces.has(f));
     const edges = [...sel.edges].filter((e) => model.halfEdges.has(e));
     const points = [...sel.points].filter((v) => model.vertices.has(v));
-    const parts = [plural(sel.groups.size, 'group'), plural(faces.length, 'face'), plural(edges.length, 'edge'), plural(points.length, 'point'), plural(sel.guides.size, 'guide'), plural(sel.labels.size, 'label')].filter((p) => !p.startsWith('0 '));
+    const parts = [counted(sel.groups.size, 'group'), counted(faces.length, 'face'), counted(edges.length, 'edge'), counted(points.length, 'point'), counted(sel.guides.size, 'guide'), counted(sel.labels.size, 'label')].filter(Boolean);
     out.push(el('p', { className: 'panel-note' }, parts.join(', ')));
-    if (points.length === 1) out.push(this.row('Position', formatLengths(model.pos(points[0]), ', ')));
+    if (points.length === 1) out.push(this.row(tr('Position'), formatLengths(model.pos(points[0]), ', ')));
     const report = faces.length ? solidReport(model, faces) : null;
     // Each selected group, and each solid the selected faces belong to, with its volume.
     out.push(
       ...this.volumeRows([
-        ...[...sel.groups].map((id) => ({ name: doc.groups.get(id)?.name ?? 'Group', volume: this.groupVolume(id) })),
-        ...(report?.volumes.map((volume, i) => ({ name: `Solid ${i + 1}`, volume })) ?? []),
+        ...[...sel.groups].map((id) => ({ name: doc.groups.get(id)?.name ?? tr('Group'), volume: this.groupVolume(id) })),
+        ...(report?.volumes.map((volume, i) => ({ name: tr('Solid {i}', { i: i + 1 }), volume })) ?? []),
       ]),
     );
     if (report) {
       const paints = new Set(faces.map((f) => model.face(f).material));
       out.push(
-        this.row(faces.length === 1 ? 'Area' : 'Total area', formatArea(faces.reduce((a, f) => a + faceArea(model, f), 0))),
-        this.row('Paint', paints.size === 1 ? this.materialName([...paints][0]) : 'Mixed'),
+        this.row(faces.length === 1 ? tr('Area') : tr('Total area'), formatArea(faces.reduce((a, f) => a + faceArea(model, f), 0))),
+        this.row(tr('Paint'), paints.size === 1 ? this.materialName([...paints][0]) : tr('Mixed')),
         ...this.solidRows(report),
       );
     }
     if (edges.length) {
       const len = edges.reduce((a, e) => a + distance(model.pos(model.he(e).origin), model.pos(model.dest(e))), 0);
-      out.push(this.row(edges.length === 1 ? 'Length' : 'Total length', formatLength(len)));
+      out.push(this.row(edges.length === 1 ? tr('Length') : tr('Total length'), formatLength(len)));
       if (edges.length === 1) {
         const soft = model.he(edges[0]).soft;
-        out.push(this.row('Smoothing', soft === undefined ? 'Automatic' : soft ? 'Soft (hidden)' : 'Always shown'));
+        out.push(this.row(tr('Smoothing'), soft === undefined ? tr('Automatic') : soft ? tr('Soft (hidden)') : tr('Always shown')));
       }
     }
     return out;

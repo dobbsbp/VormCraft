@@ -11,6 +11,7 @@ import { groupModels } from './groupModels';
 import { makePlane } from '../core/math/plane';
 import { parseLength, parseLengths } from './units';
 import type { InferenceHints, Preview, SnapKind, Tool, ToolContext, ToolEvent } from './types';
+import { tr } from '../i18n';
 
 type Targets = { vertices: Set<VertexId>; groups: GroupId[] };
 type Axes = [boolean, boolean, boolean];
@@ -81,7 +82,7 @@ function anchorOf(box: { min: Vec3; max: Vec3 }, grip: Grip, fromCentre: boolean
  */
 export class ScaleTool implements Tool {
   readonly id = 'scale';
-  readonly name = 'Scale';
+  readonly name = tr('Scale');
   readonly dragIsClick = true;
   private targets: Targets | null = null;
   private base: Vec3 | null = null;
@@ -99,20 +100,20 @@ export class ScaleTool implements Tool {
     if (this.dragging) {
       const g = this.dragging.grip;
       const n = g.axes.filter(Boolean).length;
-      const how = n === 1 ? 'Stretching one way' : this.dragging.free ? 'Stretching each way on its own (Shift)' : 'Scaling in proportion (Shift: each way on its own)';
-      return `${how}. Ctrl: about the centre. Click to finish, or type a factor or a new size (300mm).`;
+      const how = n === 1 ? tr('Stretching one way') : this.dragging.free ? tr('Stretching each way on its own (Shift)') : tr('Scaling in proportion (Shift: each way on its own)');
+      return tr('{how}. Ctrl: about the centre. Click to finish, or type a factor or a new size (300mm).', { how });
     }
-    if (this.base) return this.ref ? 'Move and click to scale, or type a factor (2 or 2,1,1) or a new length (300mm). Negative mirrors.' : 'Click a reference point, or type a factor (2 or 2,1,1).';
+    if (this.base) return this.ref ? tr('Move and click to scale, or type a factor (2 or 2,1,1) or a new length (300mm). Negative mirrors.') : tr('Click a reference point, or type a factor (2 or 2,1,1).');
     if (this.hovered) {
       const n = this.hovered.axes.filter(Boolean).length;
-      return this.hovered.corner && n > 1 ? 'Corner: drag to scale in proportion (Shift: each way on its own; Ctrl: about the centre).' : n === 2 ? 'Edge: drag to scale this side in proportion (Shift: each way on its own; Ctrl: about the centre).' : 'Side: drag to stretch one way (Ctrl: about the centre).';
+      return this.hovered.corner && n > 1 ? tr('Corner: drag to scale in proportion (Shift: each way on its own; Ctrl: about the centre).') : n === 2 ? tr('Edge: drag to scale this side in proportion (Shift: each way on its own; Ctrl: about the centre).') : tr('Side: drag to stretch one way (Ctrl: about the centre).');
     }
-    if (this.boxTargets) return 'Drag a grip on the yellow box: corners scale in proportion, sides stretch one way. Or click a base point.';
-    return 'Select what to scale, or point at an object: a yellow box with grips appears round it.';
+    if (this.boxTargets) return tr('Drag a grip on the yellow box: corners scale in proportion, sides stretch one way. Or click a base point.');
+    return tr('Select what to scale, or point at an object: a yellow box with grips appears round it.');
   }
 
   vcbLabel(): string {
-    return 'Scale';
+    return tr('Scale');
   }
 
   vcbValue(): string {
@@ -235,7 +236,7 @@ export class ScaleTool implements Tool {
     if (!p) return;
     if (!this.base) {
       const targets = this.selected() ?? this.under(e);
-      if (!targets) throw new Error('Select something to scale, or click on the object to scale');
+      if (!targets) throw new Error(tr('Select something to scale, or click on the object to scale'));
       this.targets = targets;
       this.base = p;
       this.hovered = null;
@@ -275,14 +276,14 @@ export class ScaleTool implements Tool {
     const only = (f: number) => perAxis((a) => (axes[a] ? f : 1));
     if (/[a-z'"]/i.test(text)) {
       const len = parseLength(text);
-      if (len === undefined || refLength <= TOL) throw new Error('Click a reference point before typing a length');
+      if (len === undefined || refLength <= TOL) throw new Error(tr('Click a reference point before typing a length'));
       return only(len / refLength);
     }
     const v = parseLengths(text);
-    if (!v || v.some((x) => x === undefined || x === 0)) throw new Error('Type a factor (e.g. 2) or factors per axis (e.g. 2,1,1)');
+    if (!v || v.some((x) => x === undefined || x === 0)) throw new Error(tr('Type a factor (e.g. 2) or factors per axis (e.g. 2,1,1)'));
     if (v.length === 1) return only(v[0]!);
     if (v.length === 3) return [v[0]!, v[1]!, v[2]!];
-    throw new Error('Type one factor, or three (red, green, blue)');
+    throw new Error(tr('Type one factor, or three (red, green, blue)'));
   }
 
   typed(text: string): void {
@@ -295,7 +296,7 @@ export class ScaleTool implements Tool {
       this.commit(this.parse(text, refLength, [true, true, true]));
     } else if (this.last) {
       this.commit(this.parse(text, this.last.refLength, this.last.axes), this.last.snapshot);
-    } else throw new Error('Drag a grip or click the base point first');
+    } else throw new Error(tr('Drag a grip or click the base point first'));
   }
 
   cancel(): void {

@@ -1,3 +1,5 @@
+import { originalOf } from '../i18n';
+
 /** A runnable command for the Search box (tools and app actions). */
 export interface Command {
   id: string;
@@ -19,19 +21,24 @@ export function searchCommands(commands: readonly Command[], query: string): Com
   const scored: { c: Command; score: number; i: number }[] = [];
   commands.forEach((c, i) => {
     const name = c.name.toLowerCase();
-    const nameWords = name.split(/[^a-z0-9]+/).filter(Boolean);
-    const extra = (c.keywords ?? []).flatMap((k) => k.toLowerCase().split(/[^a-z0-9]+/)).filter(Boolean);
+    // In another language the English name finds it too.
+    const english = originalOf(c.name).toLowerCase();
+    const nameWords = [...new Set([...name.split(NOT_LETTERS), ...english.split(NOT_LETTERS)])].filter(Boolean);
+    const extra = (c.keywords ?? []).flatMap((k) => k.toLowerCase().split(NOT_LETTERS)).filter(Boolean);
     let score = 0;
     for (const w of words) {
       if (nameWords.some((n) => n.startsWith(w))) score += name.startsWith(w) ? 4 : 3;
-      else if (name.includes(w) || extra.some((k) => k.startsWith(w))) score += 2;
-      else if (isSubsequence(w, name)) score += 1;
+      else if (name.includes(w) || english.includes(w) || extra.some((k) => k.startsWith(w))) score += 2;
+      else if (isSubsequence(w, name) || isSubsequence(w, english)) score += 1;
       else return;
     }
     scored.push({ c, score, i });
   });
   return scored.sort((a, b) => b.score - a.score || a.i - b.i).map((s) => s.c);
 }
+
+/** Whatever is between words, in any script (marks belong to the letter before them, as in Thai). */
+const NOT_LETTERS = /[^\p{L}\p{N}\p{M}]+/u;
 
 function isSubsequence(needle: string, hay: string): boolean {
   let j = 0;

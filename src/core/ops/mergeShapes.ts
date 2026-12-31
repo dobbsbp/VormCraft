@@ -8,6 +8,7 @@ import { assembleFaces, traceLoops } from '../model/region';
 import { mergeCoplanarFaces, removeCollinearVertices, retagCurves, type CurveCandidate } from './cleanup';
 import { extractGeometry } from './group';
 import { orientSolidsOutward } from './orient';
+import { tr } from '../../i18n';
 
 /** Thrown when the selected shapes cannot be merged (the message says why). */
 export class MergeError extends Error {}
@@ -46,7 +47,7 @@ export function shapesOf(model: Model, faces: Iterable<FaceId>): { solids: Set<F
  * merged. Returns the faces of the result.
  */
 export function unifySolids(model: Model, solids: readonly Set<FaceId>[]): FaceId[] {
-  if (solids.length < 2) throw new MergeError('Select at least two solids to unify');
+  if (solids.length < 2) throw new MergeError(tr('Select at least two solids to unify'));
   const curves = new Map<number, CurveCandidate>();
   for (const shell of solids) {
     for (const f of shell) {
@@ -91,7 +92,7 @@ function curvesOf(model: Model, faces: Iterable<FaceId>): CurveCandidate[] {
 function solidFaces(model: Model, what: string): FaceId[] {
   const faces = [...model.faces.keys()];
   const { solids, flat } = shapesOf(model, faces);
-  if (solids.length === 0 || flat.length) throw new MergeError(`The ${what} is not a closed solid (it has open edges or loose faces), so it cannot be cut. Run the watertight check to find the gaps.`);
+  if (solids.length === 0 || flat.length) throw new MergeError(tr('The {what} is not a closed solid (it has open edges or loose faces), so it cannot be cut. Run the watertight check to find the gaps.', { what }));
   return faces;
 }
 
@@ -103,8 +104,8 @@ function solidFaces(model: Model, what: string): FaceId[] {
  * MergeError when the shapes do not overlap or nothing would be left. Returns the result's faces.
  */
 export function cutSolids(target: Model, tool: Model, op: 'subtract' | 'intersect'): FaceId[] {
-  const targetFaces = solidFaces(target, op === 'subtract' ? 'shape to cut from' : 'first shape');
-  const toolFaces = solidFaces(tool, op === 'subtract' ? 'shape to cut away' : 'second shape');
+  const targetFaces = solidFaces(target, op === 'subtract' ? tr('shape to cut from') : tr('first shape'));
+  const toolFaces = solidFaces(tool, op === 'subtract' ? tr('shape to cut away') : tr('second shape'));
   // An inside-out solid would count as a hole: turn it the right way first (face ids are kept).
   orientSolidsOutward(target);
   orientSolidsOutward(tool);
@@ -118,11 +119,11 @@ export function cutSolids(target: Model, tool: Model, op: 'subtract' | 'intersec
   if (common <= tiny) {
     throw new MergeError(
       op === 'subtract'
-        ? 'Those shapes do not overlap, so there is nothing to cut away. Move the shape to cut away into the other shape first.'
-        : 'Those shapes do not overlap, so they have no space in common to keep.',
+        ? tr('Those shapes do not overlap, so there is nothing to cut away. Move the shape to cut away into the other shape first.')
+        : tr('Those shapes do not overlap, so they have no space in common to keep.'),
     );
   }
-  if (op === 'subtract' && volA - common <= tiny) throw new MergeError('The shape to cut away covers the whole other shape, so nothing would be left.');
+  if (op === 'subtract' && volA - common <= tiny) throw new MergeError(tr('The shape to cut away covers the whole other shape, so nothing would be left.'));
 
   // Circles of the target keep their ids; the tool's come from another model, so they are added
   // as new curves where an edge still matches them.
@@ -133,7 +134,7 @@ export function cutSolids(target: Model, tool: Model, op: 'subtract' | 'intersec
   mergeCoplanarFaces(target, fromTool, touched);
   removeCollinearVertices(target, touched);
   const faces = new Set([...target.faces.keys()]);
-  if (faces.size === 0) throw new MergeError('Nothing would be left of the shapes.');
+  if (faces.size === 0) throw new MergeError(tr('Nothing would be left of the shapes.'));
   const known = candidates.map((c) => (c.scratch || target.curves.has(c.id) ? c : { ...c, scratch: true as const }));
   retagCurves(target, faces, [...known, ...slidCircles(target, faces, known)]);
   return [...faces];
@@ -166,12 +167,12 @@ function slidCircles(model: Model, faces: Iterable<FaceId>, circles: readonly Cu
  * The result faces the way the first face does and takes its paint. Returns the new faces.
  */
 export function mergeFlatFaces(model: Model, faces: readonly FaceId[]): FaceId[] {
-  if (faces.length < 2) throw new MergeError('Select at least two flat faces to merge');
+  if (faces.length < 2) throw new MergeError(tr('Select at least two flat faces to merge'));
   const plane = model.facePlane(faces[0]);
   const { normal, material } = model.face(faces[0]);
   const hidden = faces.every((f) => model.face(f).hidden) ? model.face(faces[0]).hidden : undefined;
   for (const f of faces) {
-    if (!planesCoincide(plane, model.facePlane(f))) throw new MergeError('Flat faces can only be merged when they lie in one plane');
+    if (!planesCoincide(plane, model.facePlane(f))) throw new MergeError(tr('Flat faces can only be merged when they lie in one plane'));
   }
 
   // Each face's region in the plane, wound counter-clockwise (outer) about the first face's normal.
@@ -210,7 +211,7 @@ export function mergeFlatFaces(model: Model, faces: readonly FaceId[]): FaceId[]
       boundary.set(`${key(piece[0])}>${key(piece[1])}`, piece);
     }
   }
-  if (boundary.size === 0) throw new MergeError('Those faces cover no area together');
+  if (boundary.size === 0) throw new MergeError(tr('Those faces cover no area together'));
 
   const released: HalfEdgeId[] = faces.flatMap((f) => model.faceHalfEdges(f));
   for (const f of faces) model.removeFace(f);

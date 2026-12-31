@@ -1,4 +1,5 @@
 import { normalize, type Vec3 } from '../core/math/vec3';
+import { tr } from '../i18n';
 
 export type GuideId = number;
 
@@ -45,7 +46,7 @@ export class Guides {
 
   /** Put a guide in a new place (Move/Rotate). Line directions are re-normalised. */
   update(guide: Guide): void {
-    if (!this.items.has(guide.id)) throw new Error('That guide no longer exists');
+    if (!this.items.has(guide.id)) throw new Error(tr('That guide no longer exists'));
     this.items.set(guide.id, guide.kind === 'line' ? { ...guide, dir: normalize(guide.dir) } : guide);
   }
 

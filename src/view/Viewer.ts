@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import * as THREE from 'three';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
@@ -1008,12 +1009,12 @@ export class Viewer implements SceneView {
       const s = proj.toScreen(snap.point);
       if (s) {
         parts.push(marker(snap, s));
-        const axis = ['Red Axis', 'Green Axis', 'Blue Axis'][snap.axis ?? 0];
-        const label = snap.kind === 'axis' ? `On ${axis}` : SNAP_LABELS[snap.kind];
+        const axis = [tr('Red Axis'), tr('Green Axis'), tr('Blue Axis')][snap.axis ?? 0];
+        const label = snap.kind === 'axis' ? [tr('On Red Axis'), tr('On Green Axis'), tr('On Blue Axis')][snap.axis ?? 0] : SNAP_LABELS[snap.kind];
         // On an edge or a guide where the axis crosses it: both are named.
         const both = snap.axis !== undefined && snap.kind !== 'axis' && label ? `${label}, ${axis}` : label;
-        const text = snap.locked && label ? `${label} (locked)` : both;
-        if (text) parts.push(`<text x="${s[0] + 12}" y="${s[1] + 22}" class="snap-label">${text}</text>`);
+        const text = snap.locked && label ? tr('{label} (locked)', { label }) : both;
+        if (text) parts.push(`<text x="${s[0] + 12}" y="${s[1] + 22}" class="snap-label">${escapeXml(text)}</text>`);
       }
     }
     // Points: selected ones filled, the one under the cursor outlined.

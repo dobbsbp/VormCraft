@@ -7,6 +7,7 @@ import { lineColor } from './LineTool';
 import { applyToTargets, parseArray, previewLines, targetsAt, type Targets } from './targets';
 import type { InferenceHints, Preview, Snap, Tool, ToolContext, ToolEvent } from './types';
 import { formatLength, parseLength, parseLengths } from './units';
+import { tr } from '../i18n';
 
 /**
  * Move: click a start point on the selection (or on an object, with nothing selected), then the
@@ -26,7 +27,7 @@ import { formatLength, parseLength, parseLengths } from './units';
 const HEAD_ON = Math.cos((5 * Math.PI) / 180);
 export class MoveTool implements Tool {
   readonly id = 'move';
-  readonly name = 'Move';
+  readonly name = tr('Move');
   readonly dragIsClick = true;
   private copy = false;
   private targets: Targets | null = null;
@@ -38,14 +39,14 @@ export class MoveTool implements Tool {
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    const mode = this.copy ? 'Copy mode (Ctrl to switch off). ' : '';
-    if (!this.from) return `${mode}Click the point to move from (on the selection, or on an object). Press Ctrl to copy.`;
-    if (this.planeNormal()) return `${mode}Click where the section plane goes (it moves straight along its direction), or type a distance.`;
-    return `${mode}Click where it goes, or type a distance or dx,dy,dz. Arrow keys lock an axis.`;
+    const mode = this.copy ? tr('Copy mode (Ctrl to switch off). ') : '';
+    if (!this.from) return tr('{mode}Click the point to move from (on the selection, or on an object). Press Ctrl to copy.', { mode });
+    if (this.planeNormal()) return tr('{mode}Click where the section plane goes (it moves straight along its direction), or type a distance.', { mode });
+    return tr('{mode}Click where it goes, or type a distance or dx,dy,dz. Arrow keys lock an axis.', { mode });
   }
 
   vcbLabel(): string {
-    return 'Distance';
+    return tr('Distance');
   }
 
   vcbValue(): string {
@@ -123,17 +124,17 @@ export class MoveTool implements Tool {
   typed(text: string): void {
     const array = parseArray(text);
     if (array) {
-      if (!this.last?.copy || this.from) throw new Error('Make a copy first (press Ctrl, then move), then type 3x or /3');
+      if (!this.last?.copy || this.from) throw new Error(tr('Make a copy first (press Ctrl, then move), then type 3x or /3'));
       const l = this.last;
       this.commit(l.targets, l.vector, true, array.count, array.divide, l.base);
       return;
     }
     const vector = this.parseVector(text);
     // A copy at no distance would sit exactly on the original (faces back to back, lines doubled).
-    if (length(vector) <= TOL) throw new Error('Type a distance other than 0');
+    if (length(vector) <= TOL) throw new Error(tr('Type a distance other than 0'));
     if (this.from) this.commit(this.targets!, vector, this.copy, 1, false);
     else if (this.last) this.commit(this.last.targets, vector, this.last.copy, this.last.count, this.last.divide, this.last.base);
-    else throw new Error('Click the point to move from first');
+    else throw new Error(tr('Click the point to move from first'));
   }
 
   /** "dx,dy,dz" → that vector; a single length → along the current (or last) direction. */
@@ -141,9 +142,9 @@ export class MoveTool implements Tool {
     const parts = parseLengths(text);
     if (parts && parts.length === 3 && parts.every((x) => x !== undefined)) return [parts[0]!, parts[1]!, parts[2]!];
     const len = parseLength(text);
-    if (len === undefined) throw new Error('Type a distance (e.g. 100) or a vector (e.g. 100,0,50)');
+    if (len === undefined) throw new Error(tr('Type a distance (e.g. 100) or a vector (e.g. 100,0,50)'));
     const dir = this.from && this.to && distance(this.from, this.to) > TOL ? sub(this.to, this.from) : this.last?.vector;
-    if (!dir || length(dir) <= TOL) throw new Error('Move the mouse in the direction to move first');
+    if (!dir || length(dir) <= TOL) throw new Error(tr('Move the mouse in the direction to move first'));
     return scale(normalize(dir), len);
   }
 

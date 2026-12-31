@@ -5,6 +5,7 @@ import { formatLengths } from '../tools/units';
 import { renderThumbnail } from '../view/thumbnails';
 import { showCustomiseDialog } from './customiseDialog';
 import { showAiImportDialog, showAiTemplateDialog } from './aiDesignDialog';
+import { inSentence, tr, trName } from '../i18n';
 
 type LibraryModule = typeof import('../library');
 
@@ -104,7 +105,7 @@ export class LibraryPanel {
 
   private load(): Promise<void> {
     this.loading ??= (async () => {
-      this.root.replaceChildren(el('p', { className: 'panel-note' }, 'Loading the library…'));
+      this.root.replaceChildren(el('p', { className: 'panel-note' }, tr('Loading the library…')));
       await this.loadLibrary();
       this.build();
     })();
@@ -115,10 +116,10 @@ export class LibraryPanel {
     const lib = this.lib!;
     if (this.built) return;
     this.built = true;
-    const close = el('button', { type: 'button', className: 'panel-close', title: 'Close', ariaLabel: 'Close library' }, '×');
+    const close = el('button', { type: 'button', className: 'panel-close', title: tr('Close'), ariaLabel: tr('Close library') }, '×');
     close.addEventListener('click', () => this.toggle(false));
 
-    const search = el('input', { type: 'search', className: 'library-search', placeholder: 'Search: sofa, fridge, lamp…', ariaLabel: 'Search the library' });
+    const search = el('input', { type: 'search', className: 'library-search', placeholder: tr('Search: sofa, fridge, lamp…'), ariaLabel: tr('Search the library') });
     search.addEventListener('input', () => {
       this.query = search.value;
       this.showResults();
@@ -131,14 +132,14 @@ export class LibraryPanel {
       }
     });
 
-    const room = el('select', { className: 'library-room', ariaLabel: 'Room' }, el('option', { value: '' }, 'All rooms'), ...lib.ROOMS.map((r) => el('option', { value: r }, r)));
+    const room = el('select', { className: 'library-room', ariaLabel: tr('Room') }, el('option', { value: '' }, tr('All rooms')), ...lib.ROOMS.map((r) => el('option', { value: r }, trName(r))));
     room.addEventListener('change', () => {
       this.room = room.value as Room | '';
       this.showResults();
     });
 
     const kinds = [...new Set(lib.LIBRARY.map((i) => i.subcategory))];
-    const chips = el('div', { className: 'library-kinds', role: 'group', ariaLabel: 'Kind' });
+    const chips = el('div', { className: 'library-kinds', role: 'group', ariaLabel: tr('Kind') });
     const chip = (value: string, label: string) => {
       const b = el('button', { type: 'button', className: 'library-kind' }, label);
       b.setAttribute('aria-pressed', String(this.kind === value));
@@ -149,20 +150,20 @@ export class LibraryPanel {
       });
       return b;
     };
-    chips.append(chip('', 'All'), ...kinds.map((k) => chip(k, k)));
+    chips.append(chip('', tr('All')), ...kinds.map((k) => chip(k, trName(k))));
 
     const ai = el('div', { className: 'library-ai' });
-    const design = el('button', { type: 'button', className: 'library-customise', title: 'Describe something, copy the instructions into your own AI chat, and import the design it writes' }, 'Design with AI…');
+    const design = el('button', { type: 'button', className: 'library-customise', title: tr('Describe something, copy the instructions into your own AI chat, and import the design it writes') }, tr('Design with AI…'));
     design.addEventListener('click', () => void this.designWithAi());
-    const importAi = el('button', { type: 'button', className: 'library-customise', title: 'Paste a design an AI wrote for VormCraft, and place it' }, 'Import AI design…');
+    const importAi = el('button', { type: 'button', className: 'library-customise', title: tr('Paste a design an AI wrote for VormCraft, and place it') }, tr('Import AI design…'));
     importAi.addEventListener('click', () => void this.importAiDesign());
     ai.append(design, importAi);
 
     this.count = el('p', { className: 'panel-note library-count' });
     this.results = el('div', { className: 'library-grid' });
     this.root.replaceChildren(
-      el('div', { className: 'panel-head' }, el('h2', {}, 'Library'), close),
-      el('p', { className: 'panel-note' }, 'Objects at real sizes. Click one, then click in the model to place it (arrow keys turn it). Doors and windows go into the wall you click. Customise… makes an item to your own sizes.'),
+      el('div', { className: 'panel-head' }, el('h2', {}, tr('Library')), close),
+      el('p', { className: 'panel-note' }, tr('Objects at real sizes. Click one, then click in the model to place it (arrow keys turn it). Doors and windows go into the wall you click. Customise… makes an item to your own sizes.')),
       ai,
       search,
       room,
@@ -186,7 +187,7 @@ export class LibraryPanel {
     const lib = this.lib;
     if (!lib || !this.results || !this.count) return;
     const hits = lib.searchLibrary(lib.LIBRARY, this.query, { room: this.room || undefined, subcategory: this.kind || undefined });
-    this.count.textContent = hits.length ? `${hits.length} item${hits.length === 1 ? '' : 's'}` : 'Nothing found. Try another word, or All rooms.';
+    this.count.textContent = hits.length ? tr('{hits} item{hits||s}', { hits: hits.length }) : tr('Nothing found. Try another word, or All rooms.');
     this.observer?.disconnect();
     this.queue = [];
     this.results.replaceChildren(...hits.map(({ item }) => this.card(item)));
@@ -199,16 +200,16 @@ export class LibraryPanel {
     if (cached) img.src = cached;
     else this.observer?.observe(img);
     const size = el('span', { className: 'library-size' });
-    const pick = el('button', { type: 'button', className: 'library-pick', title: `Place ${item.name.toLowerCase()}: click here, then click in the model` }, img, el('span', { className: 'library-name' }, item.name), size);
+    const pick = el('button', { type: 'button', className: 'library-pick', title: tr('Place {name}: click here, then click in the model', { name: inSentence(trName(item.name)) }) }, img, el('span', { className: 'library-name' }, trName(item.name)), size);
     pick.addEventListener('click', () => this.place(item));
     const card = el('div', { className: 'library-card' }, pick);
     if (item.params?.length) {
-      const customise = el('button', { type: 'button', className: 'library-customise', title: `Choose the ${item.name.toLowerCase()}'s sizes and settings, then place it` }, 'Customise…');
+      const customise = el('button', { type: 'button', className: 'library-customise', title: tr('Choose the {name}\'s sizes and settings, then place it', { name: inSentence(trName(item.name)) }) }, tr('Customise…'));
       customise.addEventListener('click', () => void this.customise(item));
       card.append(customise);
     }
     if (item.variants?.length) {
-      const select = el('select', { className: 'library-variant', ariaLabel: `${item.name} size` }, ...item.variants.map((v) => el('option', { value: v.id }, v.name)));
+      const select = el('select', { className: 'library-variant', ariaLabel: tr('{name} size', { name: trName(item.name) }) }, ...item.variants.map((v) => el('option', { value: v.id }, trName(v.name))));
       select.value = this.variant.get(item.id) ?? item.variants[0].id;
       select.addEventListener('change', () => {
         this.variant.set(item.id, select.value);
@@ -319,7 +320,7 @@ export class LibraryPanel {
     }
     const b = modelBounds(chosen.parts.map((p) => p.model));
     const dims = b ? formatLengths([0, 1, 2].map((i) => Math.round((b.max[i] - b.min[i]) * 10) / 10), ' × ') : '';
-    this.place(item, { name: dims ? `${item.name}, ${dims}` : item.name, parts: chosen.parts, source: lib.itemSource(item, chosen.variant, chosen.values), values: chosen.values });
+    this.place(item, { name: dims ? `${trName(item.name)}, ${dims}` : trName(item.name), parts: chosen.parts, source: lib.itemSource(item, chosen.variant, chosen.values), values: chosen.values });
   }
 
   private place(item: LibraryItem, custom?: { name: string; parts: LibraryPart[]; source: string; values: Record<string, number> }): void {
@@ -330,16 +331,16 @@ export class LibraryPanel {
     try {
       parts = custom?.parts ?? this.partsOf(item, variantId);
     } catch (err) {
-      this.controller.notify(`Could not make the ${item.name.toLowerCase()}: ${err instanceof Error ? err.message : String(err)}`);
+      this.controller.notify(tr('Could not make the {name}: {reason}', { name: inSentence(trName(item.name)), reason: err instanceof Error ? err.message : String(err) }));
       return;
     }
     this.controller.place({
-      name: custom?.name ?? (variant ? `${item.name}, ${variant.name}` : item.name),
+      name: custom?.name ?? (variant ? `${trName(item.name)}, ${trName(variant.name)}` : trName(item.name)),
       hangs: item.hangs,
       source: custom?.source ?? `library:${item.id}${variantId ? `:${variantId}` : ''}`,
       opening: item.opening?.(variantId, custom?.values),
       parts: parts.map((p) => {
-        return { name: p.name, model: p.model, paint: lib.paintFields(p) };
+        return { name: trName(p.name), model: p.model, paint: { ...lib.paintFields(p), name: trName(lib.paintFields(p).name) } };
       }),
     });
     // On small screens the panel covers the view: get it out of the way.

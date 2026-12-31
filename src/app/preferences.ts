@@ -1,3 +1,5 @@
+import { tr } from '../i18n';
+
 /**
  * Every preference VormCraft keeps on a device (localStorage keys), and which of them travel to
  * Google Drive when the person saves this device's settings there. Things tied to this one device
@@ -13,6 +15,9 @@ export interface Preference {
 export const PREFERENCES: readonly Preference[] = [
   { key: 'vormcraft.backdrop', synced: true },
   { key: 'vormcraft.settings', synced: true, local: ['backupFolder'] },
+  { key: 'vormcraft.language', synced: true },
+  { key: 'vormcraft.language.betaTold', synced: false },
+  { key: 'vormcraft.language.handover', synced: false },
   { key: 'vormcraft.units.default', synced: true },
   { key: 'vormcraft.palette.order', synced: true },
   { key: 'vormcraft.palette.tools', synced: true },
@@ -123,8 +128,8 @@ export const emptySettingsFile = (): SettingsFile => ({ format: 'vormcraft-setti
 /** Read the settings file; entries that are damaged are left out, a file that is not one is an error. */
 export function parseSettingsFile(text: string): SettingsFile {
   const raw = parseObject(text);
-  if (!raw || raw.format !== 'vormcraft-settings') throw new Error(`${SETTINGS_FILE_NAME} in Google Drive is not a VormCraft settings file.`);
-  if (typeof raw.version !== 'number' || raw.version > 1) throw new Error(`${SETTINGS_FILE_NAME} was saved by a newer version of VormCraft; please update the app.`);
+  if (!raw || raw.format !== 'vormcraft-settings') throw new Error(tr('{SETTINGS_FILE_NAME} in Google Drive is not a VormCraft settings file.', { SETTINGS_FILE_NAME }));
+  if (typeof raw.version !== 'number' || raw.version > 1) throw new Error(tr('{SETTINGS_FILE_NAME} was saved by a newer version of VormCraft; please update the app.', { SETTINGS_FILE_NAME }));
   const out = emptySettingsFile();
   const devices = raw.devices && typeof raw.devices === 'object' ? (raw.devices as Record<string, unknown>) : {};
   for (const [id, d] of Object.entries(devices)) {
@@ -146,10 +151,10 @@ const DEVICE_KEY = 'vormcraft.device';
 
 /** A first guess at a name for this device ("Windows app", "Linux app", "Chrome on Android"). */
 export function guessDeviceName(userAgent: string, desktopApp: boolean): string {
-  if (desktopApp) return /Linux/.test(userAgent) && !/Windows/.test(userAgent) ? 'Linux app' : 'Windows app';
-  const browser = /Edg\//.test(userAgent) ? 'Edge' : /Firefox\//.test(userAgent) ? 'Firefox' : /Chrome\//.test(userAgent) ? 'Chrome' : /Safari\//.test(userAgent) ? 'Safari' : 'Browser';
-  const os = /Android/.test(userAgent) ? 'Android' : /iPhone|iPad/.test(userAgent) ? 'iPhone or iPad' : /Windows/.test(userAgent) ? 'Windows' : /Mac OS/.test(userAgent) ? 'Mac' : /Linux/.test(userAgent) ? 'Linux' : '';
-  return os ? `${browser} on ${os}` : browser;
+  if (desktopApp) return /Linux/.test(userAgent) && !/Windows/.test(userAgent) ? tr('Linux app') : tr('Windows app');
+  const browser = /Edg\//.test(userAgent) ? 'Edge' : /Firefox\//.test(userAgent) ? 'Firefox' : /Chrome\//.test(userAgent) ? 'Chrome' : /Safari\//.test(userAgent) ? 'Safari' : tr('Browser');
+  const os = /Android/.test(userAgent) ? 'Android' : /iPhone|iPad/.test(userAgent) ? tr('iPhone or iPad') : /Windows/.test(userAgent) ? 'Windows' : /Mac OS/.test(userAgent) ? 'Mac' : /Linux/.test(userAgent) ? 'Linux' : '';
+  return os ? tr('{browser} on {os}', { browser, os }) : browser;
 }
 
 export function deviceIdentity(store: PreferenceStore, guess: () => string, newId: () => string): DeviceIdentity {

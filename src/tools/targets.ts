@@ -12,6 +12,7 @@ import type { LabelId } from '../doc/Labels';
 import type { SectionId } from '../doc/Sections';
 import { sectionFrames } from './sectionPick';
 import type { PreviewLines, ToolContext, ToolEvent, Vec3Pair } from './types';
+import { tr } from '../i18n';
 
 /** What Move / Rotate act on. Groups move whole. */
 export interface Targets {
@@ -47,7 +48,7 @@ export function targetsAt(ctx: ToolContext, e: ToolEvent): Targets {
   if (e.edge !== null) return { vertices: connectedVertices(doc.model, [], [e.edge]), labels: [], guides: [], groups: [], sections: [] };
   if (e.group !== null) return { vertices: new Set(), labels: [], guides: [], groups: [e.group], sections: [] };
   if (e.face !== null) return { vertices: connectedVertices(doc.model, [e.face], []), labels: [], guides: [], groups: [], sections: [] };
-  throw new Error('Select something first, or click on the object');
+  throw new Error(tr('Select something first, or click on the object'));
 }
 
 /**
@@ -179,6 +180,6 @@ export function parseArray(text: string): { count: number; divide: boolean } | u
   const m = /^\s*(?:(\d+)\s*[x*]|[x*]\s*(\d+)|\/\s*(\d+))\s*$/i.exec(text);
   if (!m) return undefined;
   const n = Number(m[1] ?? m[2] ?? m[3]);
-  if (!(n >= 1 && n <= 500)) throw new Error('Use between 1 and 500 copies');
+  if (!(n >= 1 && n <= 500)) throw new Error(tr('Use between 1 and 500 copies'));
   return { count: n, divide: m[3] !== undefined };
 }

@@ -1,4 +1,5 @@
 import { searchCommands, type Command } from './commands';
+import { tr } from '../i18n';
 
 const MAX_RESULTS = 8;
 
@@ -22,8 +23,8 @@ export class SearchBox {
     this.root.hidden = true;
     this.input = document.createElement('input');
     this.input.type = 'text';
-    this.input.placeholder = 'Search tools and commands…';
-    this.input.setAttribute('aria-label', 'Search tools and commands');
+    this.input.placeholder = tr('Search tools and commands…');
+    this.input.setAttribute('aria-label', tr('Search tools and commands'));
     this.input.spellcheck = false;
     this.list = document.createElement('ul');
     this.list.setAttribute('role', 'listbox');
@@ -85,7 +86,7 @@ export class SearchBox {
         return li;
       }),
     );
-    if (!this.results.length) this.list.append(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'No matching commands' }));
+    if (!this.results.length) this.list.append(Object.assign(document.createElement('li'), { className: 'empty', textContent: tr('No matching commands') }));
   }
 
   private runActive(): void {

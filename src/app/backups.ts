@@ -1,4 +1,5 @@
 import { isTauri } from './files';
+import { tr } from '../i18n';
 
 /** An autosaved copy in the backup folder. */
 export interface BackupEntry {
@@ -78,7 +79,7 @@ function browserStore(): BackupStore {
     });
   };
   return {
-    describe: async () => 'This browser’s storage',
+    describe: async () => tr('This browser’s storage'),
     write: async (name, text) => void (await run('readwrite', (s) => s.put({ text, modified: Date.now() }, name))),
     read: async (name) => ((await run('readonly', (s) => s.get(name))) as { text: string }).text,
     remove: async (name) => void (await run('readwrite', (s) => s.delete(name))),

@@ -9,6 +9,7 @@ import { placementAt } from './placement';
 import { closedSegments } from './RectangleTool';
 import type { InferenceHints, Preview, Snap, Tool, ToolContext, ToolEvent } from './types';
 import { formatLength, parseLength } from './units';
+import { tr } from '../i18n';
 
 /** A rectangle by its first edge (a → b) and the side from b to the third corner. */
 interface Rect {
@@ -28,7 +29,7 @@ const corners = (r: Rect): Vec3[] => [r.a, r.b, add(r.b, r.side), add(r.a, r.sid
  */
 export class RotatedRectangleTool implements Tool {
   readonly id = 'rectangle3';
-  readonly name = 'Rotated Rectangle';
+  readonly name = tr('Rotated Rectangle');
   readonly dragIsClick = true;
   private plane: Plane | null = null;
   private points: Vec3[] = [];
@@ -40,14 +41,14 @@ export class RotatedRectangleTool implements Tool {
 
   hint(): string {
     return [
-      'Click the first corner on a face or on the ground.',
-      'Click the second corner (the first edge), or type its length.',
-      'Swing the rectangle around the first edge and click, or type length or length,angle.',
+      tr('Click the first corner on a face or on the ground.'),
+      tr('Click the second corner (the first edge), or type its length.'),
+      tr('Swing the rectangle around the first edge and click, or type length or length,angle.'),
     ][this.points.length];
   }
 
   vcbLabel(): string {
-    return this.points.length === 1 ? 'Length' : this.points.length === 2 || this.last ? 'Length, Angle' : 'Length';
+    return this.points.length === 1 ? tr('Length') : this.points.length === 2 || this.last ? tr('Length, Angle') : tr('Length');
   }
 
   vcbValue(): string {
@@ -111,7 +112,7 @@ export class RotatedRectangleTool implements Tool {
     const n = this.points.length;
     if (n === 1) {
       const len = parseLength(text);
-      if (len === undefined || len <= TOL) throw new Error('Type the length of the first edge');
+      if (len === undefined || len <= TOL) throw new Error(tr('Type the length of the first edge'));
       const dir = this.cursor && distance(this.cursor, this.points[0]) > TOL ? normalize(sub(this.cursor, this.points[0])) : this.plane!.u;
       this.points.push(add(this.points[0], scale(dir, len)));
       this.cursor = this.points[1];
@@ -121,13 +122,13 @@ export class RotatedRectangleTool implements Tool {
     const len = parts[0] ? parseLength(parts[0]) : undefined;
     const typedAngle = parts[1] ? Number(parts[1].replace(/°|deg$/i, '').trim()) : undefined;
     if (parts.length > 2 || (parts[0] && len === undefined) || (typedAngle !== undefined && !Number.isFinite(typedAngle)) || (len === undefined && typedAngle === undefined)) {
-      throw new Error('Type length, or length,angle (e.g. 200,45)');
+      throw new Error(tr('Type length, or length,angle (e.g. 200,45)'));
     }
     const current = n === 2 ? this.rectAt() : n === 0 ? this.last?.rect : null;
     const plane = n === 2 ? this.plane : this.last?.plane;
-    if (!current || !plane) throw new Error('Click the first two corners, then type length,angle');
+    if (!current || !plane) throw new Error(tr('Click the first two corners, then type length,angle'));
     const side = len ?? length(current.side);
-    if (Math.abs(side) <= TOL) throw new Error('The length must be more than zero');
+    if (Math.abs(side) <= TOL) throw new Error(tr('The length must be more than zero'));
     const angle = typedAngle ?? angleOf(current, plane);
     const rect = withSide(current, plane, side, angle);
     if (n === 2) this.commit(rect);

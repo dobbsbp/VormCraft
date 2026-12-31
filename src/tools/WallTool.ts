@@ -5,8 +5,9 @@ import type { GroupId } from '../doc/Groups';
 import { lineColor } from './LineTool';
 import type { InferenceHints, Preview, Snap, Tool, ToolContext, ToolEvent } from './types';
 import { formatLength, parseLength } from './units';
+import { tr } from '../i18n';
 
-const ALIGN_NAMES: Record<WallAlign, string> = { centre: 'centred on the line', left: 'to the left of the line', right: 'to the right of the line' };
+const ALIGN_NAMES: Record<WallAlign, string> = { centre: tr('centred on the line'), left: tr('to the left of the line'), right: tr('to the right of the line') };
 const NEXT_ALIGN: Record<WallAlign, WallAlign> = { centre: 'left', left: 'right', right: 'centre' };
 
 /**
@@ -18,7 +19,7 @@ const NEXT_ALIGN: Record<WallAlign, WallAlign> = { centre: 'left', left: 'right'
  */
 export class WallTool implements Tool {
   readonly id = 'wall';
-  readonly name = 'Wall';
+  readonly name = tr('Wall');
   readonly dragIsClick = true;
   thickness = 150;
   height = 2700;
@@ -31,13 +32,13 @@ export class WallTool implements Tool {
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    const size = `${formatLength(this.thickness)} thick, ${formatLength(this.height)} high, ${ALIGN_NAMES[this.align]}`;
-    if (!this.points.length) return `Click to start the walls (${size}). Type thickness and height, e.g. 150, 2700. Ctrl: which side of the line.`;
-    return `Click each corner, or type a length. Click the first corner to close a room; double-click or Enter to finish (Esc cancels). Walls ${size}.`;
+    const size = tr('{formatLength} thick, {formatLength2} high, {align}', { formatLength: formatLength(this.thickness), formatLength2: formatLength(this.height), align: ALIGN_NAMES[this.align] });
+    if (!this.points.length) return tr('Click to start the walls ({size}). Type thickness and height, e.g. 150, 2700. Ctrl: which side of the line.', { size });
+    return tr('Click each corner, or type a length. Click the first corner to close a room; double-click or Enter to finish (Esc cancels). Walls {size}.', { size });
   }
 
   vcbLabel(): string {
-    return this.points.length ? 'Length' : 'Thickness, height';
+    return this.points.length ? tr('Length') : tr('Thickness, height');
   }
 
   vcbValue(): string {
@@ -81,24 +82,24 @@ export class WallTool implements Tool {
     if (parts.length === 2) {
       const t = parseLength(parts[0]);
       const h = parseLength(parts[1]);
-      if (t === undefined || h === undefined || !(t > TOL) || !(h > TOL)) throw new Error('Type the wall thickness and height, e.g. 150, 2700');
+      if (t === undefined || h === undefined || !(t > TOL) || !(h > TOL)) throw new Error(tr('Type the wall thickness and height, e.g. 150, 2700'));
       this.thickness = t;
       this.height = h;
       return;
     }
     const last = this.points[this.points.length - 1];
-    if (!last) throw new Error('Type the wall thickness and height, e.g. 150, 2700, or click to start the walls');
+    if (!last) throw new Error(tr('Type the wall thickness and height, e.g. 150, 2700, or click to start the walls'));
     const d = parseLength(text);
-    if (d === undefined || !(d > TOL)) throw new Error('Type a length for this wall, or thickness and height (e.g. 150, 2700)');
+    if (d === undefined || !(d > TOL)) throw new Error(tr('Type a length for this wall, or thickness and height (e.g. 150, 2700)'));
     const to = this.current ? this.flat(this.current) : null;
-    if (!to || distance(to, last) <= TOL) throw new Error('Point the way the wall goes first, then type its length');
+    if (!to || distance(to, last) <= TOL) throw new Error(tr('Point the way the wall goes first, then type its length'));
     this.addPoint(add(last, scale(normalize(sub(to, last)), d)));
   }
 
   /** Ctrl: the walls go centred on the line, to its left, then to its right. */
   toggleCopy(): boolean {
     this.align = NEXT_ALIGN[this.align];
-    this.message = `Walls ${ALIGN_NAMES[this.align]}`;
+    this.message = tr('Walls {align}', { align: ALIGN_NAMES[this.align] });
     return false;
   }
 
@@ -154,10 +155,10 @@ export class WallTool implements Tool {
     this.ctx.apply(
       () => {
         const { model } = buildWalls(pts, this.thickness, this.height, this.align, closed);
-        id = this.ctx.doc.groups.add(model, this.ctx.doc.editing, { name: 'Walls' });
+        id = this.ctx.doc.groups.add(model, this.ctx.doc.editing, { name: tr('Walls') });
       },
       undefined,
-      'Walls',
+      tr('Walls'),
     );
     // The new walls are selected, so they can be moved or opened at once.
     if (id !== null) this.ctx.selection.set([], [], [], [id]);

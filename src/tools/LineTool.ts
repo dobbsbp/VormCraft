@@ -4,6 +4,7 @@ import { drawEdges } from '../core/ops/edges';
 import type { DocumentSnapshot } from '../doc/Document';
 import type { InferenceHints, Preview, PreviewColor, Snap, Tool, ToolContext, ToolEvent } from './types';
 import { formatLength, parseLength } from './units';
+import { tr } from '../i18n';
 
 /**
  * Colour of the rubber-band line: the axis it is inferred along, if any, also when it ends where
@@ -24,7 +25,7 @@ export function lineColor(snap: Snap | null): PreviewColor {
  */
 export class LineTool implements Tool {
   readonly id = 'line';
-  readonly name = 'Line';
+  readonly name = tr('Line');
   readonly dragIsClick = true;
   private first: Vec3 | null = null;
   private start: Vec3 | null = null;
@@ -36,12 +37,12 @@ export class LineTool implements Tool {
 
   hint(): string {
     return this.start
-      ? 'Click the next point, or type a length and press Enter. Arrow keys lock an axis. Double-click or Esc to finish.'
-      : 'Click to start a line.';
+      ? tr('Click the next point, or type a length and press Enter. Arrow keys lock an axis. Double-click or Esc to finish.')
+      : tr('Click to start a line.');
   }
 
   vcbLabel(): string {
-    return 'Length';
+    return tr('Length');
   }
 
   vcbValue(): string {
@@ -86,14 +87,14 @@ export class LineTool implements Tool {
 
   typed(text: string): void {
     const len = parseLength(text);
-    if (len === undefined || Math.abs(len) <= TOL) throw new Error('Type a length (e.g. 250)');
+    if (len === undefined || Math.abs(len) <= TOL) throw new Error(tr('Type a length (e.g. 250)'));
     if (this.start && this.current && distance(this.current, this.start) > TOL) {
       const dir = normalize(sub(this.current, this.start));
       this.commit(this.start, add(this.start, scale(dir, len)), this.first ?? this.start);
     } else if (this.last) {
       const dir = normalize(sub(this.last.to, this.last.from));
       this.commit(this.last.from, add(this.last.from, scale(dir, len)), this.last.first, this.last.base);
-    } else throw new Error('Click a start point and move the mouse in the direction of the line first');
+    } else throw new Error(tr('Click a start point and move the mouse in the direction of the line first'));
   }
 
   doubleClick(): void {

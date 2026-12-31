@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import { DRIVE_SCOPE, type TokenSource } from './driveApi';
 import { SignInNeeded, type GoogleAuth } from './googleAuth';
 import { accessDeniedMessage } from './preview';
@@ -42,7 +43,7 @@ export async function postForm<T = TokenReply>(http: typeof fetch, url: string, 
   try {
     r = await http(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString() });
   } catch {
-    throw new Error('Google could not be reached. Check the internet connection.');
+    throw new Error(tr('Google could not be reached. Check the internet connection.'));
   }
   return ((await r.json().catch(() => null)) as T | null) ?? ({} as T);
 }
@@ -86,7 +87,7 @@ export class DesktopGoogleAuth implements GoogleAuth {
 
   private async client(): Promise<{ id: string; secret: string }> {
     const c = await this.native.client();
-    if (!c) throw new Error('This copy of VormCraft was built without Google Drive.');
+    if (!c) throw new Error(tr('This copy of VormCraft was built without Google Drive.'));
     return c;
   }
 
@@ -137,11 +138,11 @@ export class DesktopGoogleAuth implements GoogleAuth {
     if (!chooseAccount && this.hint) params.set('login_hint', this.hint);
     const reply = await this.native.authorize(`${AUTH_URL}?${params}`);
     const answer = new URLSearchParams(reply.query);
-    if (answer.get('state') !== state) throw new Error('Google sign-in did not finish (the answer did not match). Try again.');
+    if (answer.get('state') !== state) throw new Error(tr('Google sign-in did not finish (the answer did not match). Try again.'));
     const error = answer.get('error');
-    if (error) throw new Error(error === 'access_denied' ? accessDeniedMessage() : `Google sign-in failed: ${error}`);
+    if (error) throw new Error(error === 'access_denied' ? accessDeniedMessage() : tr('Google sign-in failed{why}', { why: `: ${error}` }));
     const r = await this.post(TOKEN_URL, { code: answer.get('code') ?? '', client_id: c.id, client_secret: c.secret, redirect_uri: reply.redirect_uri, grant_type: 'authorization_code', code_verifier: verifier });
-    if (!r.access_token) throw new Error(`Google sign-in failed${r.error_description ? `: ${r.error_description}` : r.error ? `: ${r.error}` : ''}`);
+    if (!r.access_token) throw new Error(tr('Google sign-in failed{why}', { why: r.error_description ? `: ${r.error_description}` : r.error ? `: ${r.error}` : '' }));
     if (r.refresh_token) {
       const refresh = r.refresh_token;
       this.unkept = null;

@@ -1,5 +1,6 @@
 import { BACKDROP_PRESETS, DEFAULT_BACKDROP, GROUND_KINDS, SKY_KINDS, validBackdrop, type Backdrop, type GroundKind, type SkyKind } from '../doc/Backdrop';
 import { DEFAULT_STYLE } from '../doc/Scenes';
+import { tr, trAttr } from '../i18n';
 
 const KEY = 'vormcraft.backdrop';
 
@@ -36,20 +37,20 @@ export function showBackdropDialog(start: BackdropChoice, preview: (choice: Back
   dlg.className = 'modal backdrop-dialog';
   dlg.innerHTML = `
     <form method="dialog">
-      <h2>Sky and ground</h2>
+      <h2>${tr('Sky and ground')}</h2>
       <div class="presets"></div>
-      <label class="row"><input type="checkbox" name="on"> Show sky and ground</label>
+      <label class="row"><input type="checkbox" name="on"> ${tr('Show sky and ground')}</label>
       <fieldset class="sky-ground">
-        <label class="row">Sky <select name="sky">${SKY_KINDS.map((s) => `<option value="${s.kind}">${s.label}</option>`).join('')}</select>
-          <input type="color" name="skyColor" title="The sky overhead"> <input type="color" name="horizonColor" title="The sky at the horizon"></label>
-        <label class="row">Ground <select name="ground">${GROUND_KINDS.map((g) => `<option value="${g.kind}">${g.label}</option>`).join('')}</select>
-          <input type="color" name="groundColor" title="The ground's colour"></label>
+        <label class="row">${tr('Sky')} <select name="sky">${SKY_KINDS.map((s) => `<option value="${s.kind}">${s.label}</option>`).join('')}</select>
+          <input type="color" name="skyColor" title="${trAttr('The sky overhead')}"> <input type="color" name="horizonColor" title="${trAttr('The sky at the horizon')}"></label>
+        <label class="row">${tr('Ground')} <select name="ground">${GROUND_KINDS.map((g) => `<option value="${g.kind}">${g.label}</option>`).join('')}</select>
+          <input type="color" name="groundColor" title="${trAttr('The ground\'s colour')}"></label>
       </fieldset>
-      <label class="row plain">Background colour <input type="color" name="background"></label>
-      <p class="note">Kept on this device for every design. Scenes can keep their own.</p>
+      <label class="row plain">${tr('Background colour')} <input type="color" name="background"></label>
+      <p class="note">${tr('Kept on this device for every design. Scenes can keep their own.')}</p>
       <div class="buttons">
-        <button type="button" value="cancel">Cancel</button>
-        <button type="submit" value="ok" class="primary">OK</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
+        <button type="submit" value="ok" class="primary">${tr('OK')}</button>
       </div>
     </form>`;
   const form = dlg.querySelector('form')!;

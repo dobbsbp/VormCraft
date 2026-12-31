@@ -3,6 +3,7 @@ import { transformModel } from '../core/ops/group';
 import { nestOutlines, simplifyRing, textModel, traceOutlines } from '../core/ops/text3d';
 import type { Placeable } from '../tools/PlaceTool';
 import { formatLength, parseLength } from '../tools/units';
+import { tr } from '../i18n';
 
 export interface Text3DChoice {
   text: string;
@@ -62,23 +63,23 @@ export function showText3DDialog(): Promise<Text3DChoice | null> {
   dlg.className = 'modal';
   dlg.innerHTML = `
     <form method="dialog">
-      <h2>3D Text</h2>
-      <label class="row stacked">Text<textarea name="text" rows="2" required></textarea></label>
-      <label class="row">Font <select name="font">${FONTS.map((f) => `<option value="${f}">${f}${missing.has(f) ? ' (not on this computer)' : ''}</option>`).join('')}</select></label>
+      <h2>${tr('3D Text')}</h2>
+      <label class="row stacked">${tr('Text')}<textarea name="text" rows="2" required></textarea></label>
+      <label class="row">${tr('Font')} <select name="font">${FONTS.map((f) => `<option value="${f}">${f}${missing.has(f) ? tr(' (not on this computer)') : ''}</option>`).join('')}</select></label>
       <p class="note font-missing" hidden></p>
-      <label class="row"><input type="checkbox" name="bold"> Bold</label>
-      <label class="row"><input type="checkbox" name="italic"> Italic</label>
-      <label class="row">Letter height <input name="height" size="8"></label>
-      <label class="row">Push out by <input name="depth" size="8"> <span class="note">0 leaves flat letters</span></label>
+      <label class="row"><input type="checkbox" name="bold"> ${tr('Bold')}</label>
+      <label class="row"><input type="checkbox" name="italic"> ${tr('Italic')}</label>
+      <label class="row">${tr('Letter height')} <input name="height" size="8"></label>
+      <label class="row">${tr('Push out by')} <input name="depth" size="8"> <span class="note">${tr('0 leaves flat letters')}</span></label>
       <fieldset>
-        <legend>Letters</legend>
-        <label class="row"><input type="radio" name="upright" value="1"> Stand up, facing the front</label>
-        <label class="row"><input type="radio" name="upright" value="0"> Lie flat on the ground</label>
+        <legend>${tr('Letters')}</legend>
+        <label class="row"><input type="radio" name="upright" value="1"> ${tr('Stand up, facing the front')}</label>
+        <label class="row"><input type="radio" name="upright" value="0"> ${tr('Lie flat on the ground')}</label>
       </fieldset>
       <p class="note error" hidden></p>
       <div class="buttons">
-        <button type="button" value="cancel">Cancel</button>
-        <button type="submit" value="ok" class="primary">Place</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
+        <button type="submit" value="ok" class="primary">${tr('Place')}</button>
       </div>
     </form>`;
   const form = dlg.querySelector('form')!;
@@ -95,7 +96,7 @@ export function showText3DDialog(): Promise<Text3DChoice | null> {
   const fontNote = form.querySelector<HTMLElement>('.font-missing')!;
   const showFontNote = () => {
     const f = field<HTMLSelectElement>('font').value;
-    fontNote.textContent = `${f} is not installed on this computer, so the letters would be drawn in its standard sans-serif font instead. Choose another font, or install ${f}.`;
+    fontNote.textContent = tr('{f} is not installed on this computer, so the letters would be drawn in its standard sans-serif font instead. Choose another font, or install {f}.', { f });
     fontNote.hidden = !missing.has(f);
   };
   field<HTMLSelectElement>('font').addEventListener('change', showFontNote);
@@ -115,7 +116,7 @@ export function showText3DDialog(): Promise<Text3DChoice | null> {
       const height = parseLength(field<HTMLInputElement>('height').value);
       const depth = parseLength(field<HTMLInputElement>('depth').value);
       const text = field<HTMLTextAreaElement>('text').value.replace(/\s+$/, '');
-      const problem = !text.trim() ? 'Type some text' : !(height && height > 0) ? 'Type a letter height, e.g. 100 or 10cm' : depth === undefined || depth < 0 ? 'Type how far to push the letters out (0 for flat letters)' : null;
+      const problem = !text.trim() ? tr('Type some text') : !(height && height > 0) ? tr('Type a letter height, e.g. 100 or 10cm') : depth === undefined || depth < 0 ? tr('Type how far to push the letters out (0 for flat letters)') : null;
       if (problem) {
         error.textContent = problem;
         error.hidden = false;
@@ -157,7 +158,7 @@ export function text3dPlaceable(c: Text3DChoice): Placeable {
   const pad = Math.ceil(px * 0.25);
   const width = Math.ceil(Math.max(...lines.map((l) => g.measureText(l).width))) + pad * 2;
   const height = Math.ceil(lineHeight * lines.length) + pad * 2;
-  if (width * height > 40_000_000) throw new Error('That text is too long for 3D Text: try fewer words or lines');
+  if (width * height > 40_000_000) throw new Error(tr('That text is too long for 3D Text: try fewer words or lines'));
   canvas.width = width;
   canvas.height = height;
   g.font = font;
@@ -171,10 +172,10 @@ export function text3dPlaceable(c: Text3DChoice): Placeable {
     traceOutlines({ width, height, data: alpha }).map((r) => simplifyRing(r, 0.35)),
     2,
   );
-  if (!regions.length) throw new Error('Nothing to make: the text has no letters that can be drawn');
+  if (!regions.length) throw new Error(tr('Nothing to make: the text has no letters that can be drawn'));
   const model = textModel(regions, c.height / capPx, c.depth);
   // Stand up: the letters' "up" becomes blue (Z) and they are pushed out towards the front (-Y).
   if (c.upright) transformModel(model, rotation([0, 0, 0], [1, 0, 0], Math.PI / 2));
   const short = c.text.replace(/\s+/g, ' ').trim();
-  return { name: `Text "${short.length > 30 ? `${short.slice(0, 29)}…` : short}"`, parts: [{ name: 'Text', model }] };
+  return { name: tr('Text "{extra}"', { extra: short.length > 30 ? `${short.slice(0, 29)}…` : short }), parts: [{ name: tr('Text'), model }] };
 }

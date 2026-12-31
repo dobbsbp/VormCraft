@@ -4,6 +4,7 @@ import { TOL } from '../math/tolerance';
 import { add, scale, sub, type Vec3 } from '../math/vec3';
 import type { CurveId, FaceId, Model, VertexId } from '../model/Model';
 import { imprintSegments, type ImprintSegment } from './imprint';
+import { tr } from '../../i18n';
 
 /**
  * Offset a closed 2D ring to its left by `d` (negative = to its right), with mitred corners.
@@ -78,7 +79,7 @@ export function offsetFaceRings(model: Model, faceId: FaceId, d: number): Offset
     if (circle) {
       // Moving left shrinks a counter-clockwise circle and grows a clockwise one.
       const radius = circle.radius - Math.sign(signedArea(ring2)) * d;
-      if (radius <= TOL) throw new Error('Offset distance is larger than the circle');
+      if (radius <= TOL) throw new Error(tr('Offset distance is larger than the circle'));
       const k = radius / circle.radius;
       return {
         points: ring.map((v) => add(circle.center, scale(sub(model.pos(v), circle.center), k))),
@@ -86,7 +87,7 @@ export function offsetFaceRings(model: Model, faceId: FaceId, d: number): Offset
       };
     }
     const off = offsetRing2D(ring2, d);
-    if (!offsetRingValid(ring2, off)) throw new Error('Offset distance is too large for this face');
+    if (!offsetRingValid(ring2, off)) throw new Error(tr('Offset distance is too large for this face'));
     return { points: off.map((p) => fromPlane2D(plane, p)), curve: null };
   });
 }
@@ -170,7 +171,7 @@ export function offsetFace(model: Model, faceId: FaceId, d: number): FaceId[] {
       result.push(ringFace);
       return;
     }
-    throw new Error('Offset goes past the edge of the surface');
+    throw new Error(tr('Offset goes past the edge of the surface'));
   });
   return [...new Set(result.filter((f) => model.faces.has(f))), ...(model.faces.has(faceId) ? [faceId] : [])];
 }

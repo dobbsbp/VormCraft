@@ -3,6 +3,7 @@ import { Model } from '../core/model/Model';
 import { modelBounds, transformModel } from '../core/ops/group';
 import { composeAffine, invertAffine, translation, type Affine } from '../core/ops/transform';
 import { Tags, type TagId } from './Tags';
+import { tr } from '../i18n';
 
 export type GroupId = number;
 export type ComponentId = number;
@@ -68,7 +69,7 @@ export class Groups {
     const id = opts.id ?? this.nextId;
     if (this.items.has(id)) throw new Error(`Group id ${id} is in use`);
     this.nextId = Math.max(this.nextId, id + 1);
-    this.items.set(id, { id, name: opts.name ?? `Group ${id}`, parent, model, ...(opts.material !== undefined ? { material: opts.material } : {}), ...(opts.tag !== undefined ? { tag: opts.tag } : {}) });
+    this.items.set(id, { id, name: opts.name ?? tr('Group {id}', { id }), parent, model, ...(opts.material !== undefined ? { material: opts.material } : {}), ...(opts.tag !== undefined ? { tag: opts.tag } : {}) });
     return id;
   }
 
@@ -145,7 +146,7 @@ export class Groups {
   /** Copy a group and everything inside it into `parent`; returns the new group's id. */
   duplicate(id: GroupId, parent: GroupId | null): GroupId {
     const src = this.items.get(id);
-    if (!src) throw new Error('That group no longer exists');
+    if (!src) throw new Error(tr('That group no longer exists'));
     const copy = this.add(src.model.clone(), parent, { name: src.name, material: src.material, tag: src.tag });
     if (src.component) this.items.get(copy)!.component = { ...src.component };
     for (const c of this.children(id)) this.duplicate(c.id, copy);
@@ -181,13 +182,13 @@ export class Groups {
    */
   makeComponent(id: GroupId, opts: { name?: string; source?: string } = {}): ComponentId {
     const g = this.items.get(id);
-    if (!g) throw new Error('That group no longer exists');
-    if (g.parent !== null && this.instanceOf(g.parent)) throw new Error('A component cannot be made inside another component; close the component first');
+    if (!g) throw new Error(tr('That group no longer exists'));
+    if (g.parent !== null && this.instanceOf(g.parent)) throw new Error(tr('A component cannot be made inside another component; close the component first'));
     for (const x of this.subtree(id)) delete x.component;
     const b = modelBounds(this.subtree(id).map((x) => x.model));
     const cid = this.nextComponentId++;
     if (opts.name) g.name = opts.name;
-    else if (/^Group \d+$/.test(g.name)) g.name = `Component ${cid}`;
+    else if ((/^Group \d+$/.test(g.name) || g.name === tr('Group {id}', { id: g.id }))) g.name = tr('Component {cid}', { cid });
     g.component = { id: cid, place: translation(b ? b.min : [0, 0, 0]) };
     this.components.set(cid, { id: cid, name: g.name, parts: this.definitionFrom(id), ...(opts.source ? { source: opts.source } : {}) });
     return cid;
@@ -196,7 +197,7 @@ export class Groups {
   /** Add an instance of a component, placed by `place`, inside `parent`; returns the new group. */
   addInstance(cid: ComponentId, parent: GroupId | null, place: Affine): GroupId {
     const def = this.components.get(cid);
-    if (!def) throw new Error('That component no longer exists');
+    if (!def) throw new Error(tr('That component no longer exists'));
     // A new copy takes the paint the component's own geometry had (each copy can be painted apart).
     const id = this.add(new Model(), parent, { name: def.name, material: def.parts[0].material, tag: def.parts[0].tag });
     this.items.get(id)!.component = { id: cid, place };
@@ -221,9 +222,9 @@ export class Groups {
   /** Give an instance a component of its own, so changing it no longer changes the others. */
   makeUnique(id: GroupId): ComponentId {
     const g = this.items.get(id);
-    if (!g?.component) throw new Error('Select a component to make unique');
+    if (!g?.component) throw new Error(tr('Select a component to make unique'));
     const def = this.components.get(g.component.id);
-    if (!def) throw new Error('That component no longer exists');
+    if (!def) throw new Error(tr('That component no longer exists'));
     const cid = this.nextComponentId++;
     const name = this.uniqueComponentName(def.name);
     this.components.set(cid, { id: cid, name, parts: def.parts.map((p) => ({ ...p, model: p.model.clone() })) });

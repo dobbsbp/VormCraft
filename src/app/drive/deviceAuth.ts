@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import { DRIVE_SCOPE, type TokenSource } from './driveApi';
 import { postForm, type TokenReply } from './desktopAuth';
 import type { KeyValueStore } from './driveSession';
@@ -12,7 +13,7 @@ const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 export const KEPT_KEY = 'vormcraft.drive.deviceSignIn';
 /** New codes offered after one runs out (each lasts about half an hour), before giving up. */
 const MAX_CODES = 3;
-const CLOSED = 'Google sign-in was closed before it finished.';
+const CLOSED = tr('Google sign-in was closed before it finished.');
 
 /**
  * VormCraft's client at Google for TVs and devices without a keyboard, from the build
@@ -56,7 +57,7 @@ interface CodeReply {
   error_description?: string;
 }
 
-const failed = (r: { error?: string; error_description?: string }) => new Error(`Google sign-in failed${r.error_description ? `: ${r.error_description}` : r.error ? `: ${r.error}` : ''}`);
+const failed = (r: { error?: string; error_description?: string }) => new Error(tr('Google sign-in failed{why}', { why: r.error_description ? `: ${r.error_description}` : r.error ? `: ${r.error}` : '' }));
 
 /** Wait `ms`, or less if `signal` aborts. */
 function wait(ms: number, signal: AbortSignal): Promise<void> {
@@ -170,7 +171,7 @@ export class DeviceGoogleAuth implements GoogleAuth {
           throw failed(r);
         }
       }
-      throw new Error('The sign-in code ran out before access was allowed. Try again.');
+      throw new Error(tr('The sign-in code ran out before access was allowed. Try again.'));
     } finally {
       display.close();
     }

@@ -2,8 +2,9 @@ import { DEFAULT_CURVE_DETAIL, type CurveDetail } from '../core/ops/drawingCurve
 import type { DxfDrawing } from '../io/dxfFile';
 import { countSegments, defaultLayers, drawingBounds, type DxfChoice } from '../io/dxfImport';
 import { UNIT_MM, type ImportUnit } from '../io/meshFiles';
+import { inSentence, tr } from '../i18n';
 
-const UNIT_LABELS: Record<ImportUnit, string> = { mm: 'Millimetres', cm: 'Centimetres', m: 'Metres', in: 'Inches', ft: 'Feet' };
+const UNIT_LABELS: Record<ImportUnit, string> = { mm: tr('Millimetres'), cm: tr('Centimetres'), m: tr('Metres'), in: tr('Inches'), ft: tr('Feet') };
 const KEY = 'vormcraft.import.dxf';
 
 interface Remembered {
@@ -32,7 +33,6 @@ function remember(r: Remembered): void {
 
 const fmt = (mm: number) => (mm >= 10000 ? `${Math.round(mm / 10) / 100} m` : `${Math.round(mm * 10) / 10} mm`);
 const n = (x: number) => x.toLocaleString();
-const count = (x: number, one: string, many: string) => `${n(x)} ${x === 1 ? one : many}`;
 
 /**
  * What a DXF drawing holds and how to bring it in: its units (from the file when it says), how
@@ -50,41 +50,41 @@ export function showDxfDialog(fileName: string, d: DxfDrawing): Promise<DxfChoic
       <h2></h2>
       <p class="note summary pre"></p>
       <fieldset>
-        <legend>Units in the file</legend>
-        <label class="row">One unit in the file is <select name="unit">${(Object.keys(UNIT_LABELS) as ImportUnit[]).map((u) => `<option value="${u}">${UNIT_LABELS[u]}</option>`).join('')}</select></label>
+        <legend>${tr('Units in the file')}</legend>
+        <label class="row">${tr('One unit in the file is')} <select name="unit">${(Object.keys(UNIT_LABELS) as ImportUnit[]).map((u) => `<option value="${u}">${UNIT_LABELS[u]}</option>`).join('')}</select></label>
         <p class="row note said"></p>
         <p class="row size"></p>
       </fieldset>
       <fieldset>
-        <legend>Curves</legend>
-        <label class="row"><input type="number" name="segments" min="3" max="720" step="1"> segments for a full circle (arcs get their share)</label>
-        <label class="row"><input type="number" name="tolerance" min="0.001" max="100" step="any"> mm: the largest gap between other curves and their lines</label>
-        <label class="row"><input type="checkbox" name="arcs"> Find arcs and circles drawn as splines (they become true circles)</label>
+        <legend>${tr('Curves')}</legend>
+        <label class="row"><input type="number" name="segments" min="3" max="720" step="1"> ${tr('segments for a full circle (arcs get their share)')}</label>
+        <label class="row"><input type="number" name="tolerance" min="0.001" max="100" step="any"> ${tr('mm: the largest gap between other curves and their lines')}</label>
+        <label class="row"><input type="checkbox" name="arcs"> ${tr('Find arcs and circles drawn as splines (they become true circles)')}</label>
         <p class="row note count"></p>
       </fieldset>
-      <label class="row"><input type="checkbox" name="faces"> Make faces where outlines close, so shapes can be pushed and pulled</label>
+      <label class="row"><input type="checkbox" name="faces"> ${tr('Make faces where outlines close, so shapes can be pushed and pulled')}</label>
       <fieldset class="layers">
-        <legend>Layers</legend>
+        <legend>${tr('Layers')}</legend>
         <div class="layer-list"></div>
       </fieldset>
       <div class="buttons">
-        <button type="button" value="cancel">Cancel</button>
-        <button type="submit" value="ok" class="primary">Import</button>
+        <button type="button" value="cancel">${tr('Cancel')}</button>
+        <button type="submit" value="ok" class="primary">${tr('Import')}</button>
       </div>
     </form>`;
-  dlg.querySelector('h2')!.textContent = `Import ${fileName.split(/[\\/]/).pop()}`;
+  dlg.querySelector('h2')!.textContent = tr('Import {fileName}', { fileName: fileName.split(/[\\/]/).pop() });
   const left = [...d.skipped].map(([what, count]) => `${n(count)} ${what}`);
   dlg.querySelector('.summary')!.textContent = [
-    `${count(d.curves.length, 'line or curve', 'lines and curves')} (${count(kinds.conic, 'arc, circle or ellipse', 'arcs, circles and ellipses')}, ${count(kinds.spline, 'spline', 'splines')}), ${count(d.texts.length, 'text', 'texts')}, ${count(d.dimensions.length, 'dimension', 'dimensions')}${d.faces.length ? `, ${count(d.faces.length, '3D face', '3D faces')}` : ''}.`,
-    'The drawing comes in as a group, with a group for each layer; texts and dimensions become labels.',
-    ...(left.length ? [`Left out: ${left.join(', ')}.`] : []),
+    `${tr('{n} {n2|line or curve|lines and curves}', { n: n(d.curves.length), n2: d.curves.length })} (${tr('{n} {n2|arc, circle or ellipse|arcs, circles and ellipses}', { n: n(kinds.conic), n2: kinds.conic })}, ${tr('{n} {n2|spline|splines}', { n: n(kinds.spline), n2: kinds.spline })}), ${tr('{n} {n2|text|texts}', { n: n(d.texts.length), n2: d.texts.length })}, ${tr('{n} {n2|dimension|dimensions}', { n: n(d.dimensions.length), n2: d.dimensions.length })}${d.faces.length ? `, ${tr('{n} {n2|3D face|3D faces}', { n: n(d.faces.length), n2: d.faces.length })}` : ''}.`,
+    tr('The drawing comes in as a group, with a group for each layer; texts and dimensions become labels.'),
+    ...(left.length ? [tr('Left out: {left}.', { left: left.join(', ') })] : []),
   ].join('\n');
 
   const form = dlg.querySelector('form')!;
   const unit = form.querySelector<HTMLSelectElement>('select[name="unit"]')!;
   const input = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
   unit.value = d.units ?? start.unit;
-  dlg.querySelector('.said')!.textContent = d.units ? `The file says ${UNIT_LABELS[d.units].toLowerCase()}.` : 'The file does not say; check the size below.';
+  dlg.querySelector('.said')!.textContent = d.units ? tr('The file says {units}.', { units: inSentence(UNIT_LABELS[d.units]) }) : tr('The file does not say; check the size below.');
   input('segments').value = String(start.detail.circleSegments);
   input('tolerance').value = String(start.detail.tolerance);
   input('arcs').checked = start.detail.arcs;
@@ -102,7 +102,7 @@ export function showDxfDialog(fileName: string, d: DxfDrawing): Promise<DxfChoic
     row.append(box, ` ${l.name} `);
     const note = document.createElement('span');
     note.className = 'note';
-    note.textContent = `${n(l.count)}${l.off ? ', off in the file' : /hidden/i.test(l.name) ? ', hidden lines' : ''}`;
+    note.textContent = `${n(l.count)}${l.off ? tr(', off in the file') : /hidden/i.test(l.name) ? tr(', hidden lines') : ''}`;
     row.append(note);
     list.append(row);
   }
@@ -116,14 +116,14 @@ export function showDxfDialog(fileName: string, d: DxfDrawing): Promise<DxfChoic
   const showSize = () => {
     const b = drawingBounds(d, layers());
     const k = UNIT_MM[unit.value as ImportUnit];
-    dlg.querySelector('.size')!.textContent = b ? `Size: ${[0, 1, 2].map((i) => fmt((b.max[i] - b.min[i]) * k)).join(' × ')} (width × depth × height)` : 'No layers chosen.';
+    dlg.querySelector('.size')!.textContent = b ? tr('Size: {value} (width × depth × height)', { value: [0, 1, 2].map((i) => fmt((b.max[i] - b.min[i]) * k)).join(' × ') }) : tr('No layers chosen.');
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const showCount = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const segs = countSegments(d, { unit: unit.value as ImportUnit, detail: detail(), layers: layers() });
-      dlg.querySelector('.count')!.textContent = `About ${n(segs)} edges.`;
+      dlg.querySelector('.count')!.textContent = tr('About {segs} edges.', { segs: n(segs) });
     }, 120);
   };
   const update = () => {

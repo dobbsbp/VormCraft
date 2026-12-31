@@ -1,11 +1,12 @@
 import type { Preview, Tool } from './types';
+import { tr } from '../i18n';
 
 export type NavigationMode = 'orbit' | 'pan' | 'zoom';
 
 const HINTS: Record<NavigationMode, string> = {
-  orbit: 'Drag to orbit around the point under the cursor. Space returns to Select.',
-  pan: 'Drag to pan. Space returns to Select.',
-  zoom: 'Drag up to zoom in, down to zoom out (toward where you pressed). Space returns to Select.',
+  orbit: tr('Drag to orbit around the point under the cursor. Space returns to Select.'),
+  pan: tr('Drag to pan. Space returns to Select.'),
+  zoom: tr('Drag up to zoom in, down to zoom out (toward where you pressed). Space returns to Select.'),
 };
 
 /**
@@ -16,7 +17,7 @@ export class NavigationTool implements Tool {
   readonly name: string;
 
   constructor(readonly id: NavigationMode) {
-    this.name = { orbit: 'Orbit', pan: 'Pan', zoom: 'Zoom' }[id];
+    this.name = { orbit: tr('Orbit'), pan: tr('Pan'), zoom: tr('Zoom') }[id];
   }
 
   hint(): string {
@@ -40,7 +41,7 @@ export class NavigationTool implements Tool {
   pointerDown(): void {}
 
   typed(): void {
-    throw new Error(`${this.name} has no typed input`);
+    throw new Error(tr('{name} has no typed input', { name: this.name }));
   }
 
   cancel(): void {}

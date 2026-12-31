@@ -1,6 +1,7 @@
 import type { SceneId, SceneParts } from '../doc/Scenes';
 import type { ToolController } from '../tools/ToolController';
 import type { ScenePlayer } from './scenePlayer';
+import { tr } from '../i18n';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const e = Object.assign(document.createElement(tag), props);
@@ -9,9 +10,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 }
 
 const PART_LABELS: [keyof SceneParts, string][] = [
-  ['camera', 'Camera'],
-  ['hidden', 'Hidden groups and tags'],
-  ['style', 'Style'],
+  ['camera', tr('Camera')],
+  ['hidden', tr('Hidden groups and tags')],
+  ['style', tr('Style')],
 ];
 
 /**
@@ -49,35 +50,35 @@ export class ScenesPanel {
     if (this.shown && this.root.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement && document.activeElement.type !== 'checkbox') return;
     this.shown = key;
 
-    const close = el('button', { type: 'button', className: 'panel-close', title: 'Close', ariaLabel: 'Close scenes' }, '×');
+    const close = el('button', { type: 'button', className: 'panel-close', title: tr('Close'), ariaLabel: tr('Close scenes') }, '×');
     close.addEventListener('click', () => this.toggle(false));
 
     const list = el('ol', { className: 'scene-list' });
     scenes.items.forEach((s, i) => {
-      const name = el('button', { type: 'button', className: 'scene-name', title: 'Click to go to this scene; double-click to rename' }, s.name);
+      const name = el('button', { type: 'button', className: 'scene-name', title: tr('Click to go to this scene; double-click to rename') }, s.name);
       name.setAttribute('aria-pressed', String(s.id === current));
       name.addEventListener('click', () => this.controller.goToScene(s.id));
       name.addEventListener('dblclick', () => this.rename(name, s.id, s.name));
-      const up = this.iconButton('▲', 'Move up', i === 0, () => this.controller.moveScene(s.id, i - 1));
-      const down = this.iconButton('▼', 'Move down', i === scenes.items.length - 1, () => this.controller.moveScene(s.id, i + 1));
-      const del = this.iconButton('✕', `Delete ${s.name}`, false, () => this.controller.deleteScene(s.id));
+      const up = this.iconButton('▲', tr('Move up'), i === 0, () => this.controller.moveScene(s.id, i - 1));
+      const down = this.iconButton('▼', tr('Move down'), i === scenes.items.length - 1, () => this.controller.moveScene(s.id, i + 1));
+      const del = this.iconButton('✕', tr('Delete {name}', { name: s.name }), false, () => this.controller.deleteScene(s.id));
       list.append(el('li', { className: 'scene-row' }, name, up, down, del));
     });
 
-    const add = el('button', { type: 'button', className: 'panel-button' }, '+ Add scene');
-    add.title = 'Save the current view as a new scene';
+    const add = el('button', { type: 'button', className: 'panel-button' }, tr('+ Add scene'));
+    add.title = tr('Save the current view as a new scene');
     add.addEventListener('click', () => this.controller.addScene());
-    const update = el('button', { type: 'button', className: 'panel-button', disabled: current === null }, 'Update');
-    update.title = 'Overwrite the selected scene with the current view';
+    const update = el('button', { type: 'button', className: 'panel-button', disabled: current === null }, tr('Update'));
+    update.title = tr('Overwrite the selected scene with the current view');
     update.addEventListener('click', () => current !== null && this.controller.updateScene(current));
-    const play = el('button', { type: 'button', className: 'panel-button', disabled: scenes.items.length === 0 }, this.player.playing ? '■ Stop' : '▶ Play');
-    play.title = 'Play the scenes in order as a slideshow';
+    const play = el('button', { type: 'button', className: 'panel-button', disabled: scenes.items.length === 0 }, this.player.playing ? tr('■ Stop') : tr('▶ Play'));
+    play.title = tr('Play the scenes in order as a slideshow');
     play.addEventListener('click', () => this.player.toggle());
 
     const parts: HTMLElement[] = [];
     const scene = current !== null ? scenes.get(current) : undefined;
     if (scene) {
-      parts.push(el('h3', {}, `“${scene.name}” restores`));
+      parts.push(el('h3', {}, tr('“{name}” restores', { name: scene.name })));
       for (const [part, label] of PART_LABELS) {
         const box = el('input', { type: 'checkbox', checked: scene.parts[part] });
         box.addEventListener('change', () => this.controller.setSceneParts(scene.id, { [part]: box.checked }));
@@ -90,21 +91,21 @@ export class ScenesPanel {
       input.addEventListener('keydown', (e) => e.key === 'Enter' && input.blur());
       return input;
     };
-    const transition = seconds(scenes.transition, 'How long the camera glides to a scene');
-    const delay = seconds(scenes.delay, 'How long the slideshow stays on each scene');
+    const transition = seconds(scenes.transition, tr('How long the camera glides to a scene'));
+    const delay = seconds(scenes.delay, tr('How long the slideshow stays on each scene'));
     const commit = () => this.controller.setSceneTimings(Number(transition.value), Number(delay.value));
     transition.addEventListener('change', commit);
     delay.addEventListener('change', commit);
 
     this.root.replaceChildren(
-      el('div', { className: 'panel-head' }, el('h2', {}, 'Scenes'), close),
-      scenes.items.length ? list : el('p', { className: 'panel-note' }, 'No scenes yet. Set up a view (camera, style, hidden groups), then add it as a scene.'),
+      el('div', { className: 'panel-head' }, el('h2', {}, tr('Scenes')), close),
+      scenes.items.length ? list : el('p', { className: 'panel-note' }, tr('No scenes yet. Set up a view (camera, style, hidden groups), then add it as a scene.')),
       el('div', { className: 'panel-row' }, add, update, play),
       ...parts,
-      el('h3', {}, 'Timing'),
-      el('label', { className: 'panel-field wide' }, el('span', {}, 'Transition'), transition, 's'),
-      el('label', { className: 'panel-field wide' }, el('span', {}, 'Slideshow delay'), delay, 's'),
-      el('p', { className: 'panel-note' }, 'Page Up / Page Down step through the scenes.'),
+      el('h3', {}, tr('Timing')),
+      el('label', { className: 'panel-field wide' }, el('span', {}, tr('Transition')), transition, 's'),
+      el('label', { className: 'panel-field wide' }, el('span', {}, tr('Slideshow delay')), delay, 's'),
+      el('p', { className: 'panel-note' }, tr('Page Up / Page Down step through the scenes.')),
     );
   }
 

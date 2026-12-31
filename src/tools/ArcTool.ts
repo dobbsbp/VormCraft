@@ -10,11 +10,12 @@ import { lineColor } from './LineTool';
 import { placementAt } from './placement';
 import type { AxisLock, InferenceHints, Preview, PreviewLines, Snap, Tool, ToolContext, ToolEvent, ToolId } from './types';
 import { formatLength, parseLength, parseSegments } from './units';
+import { axisName } from '../i18n/counts';
+import { tr } from '../i18n';
 
 export type ArcMode = 'arc2' | 'arc3' | 'arc' | 'pie';
 
-const NAMES: Record<ArcMode, string> = { arc2: '2-Point Arc', arc3: '3-Point Arc', arc: 'Arc', pie: 'Pie' };
-const AXIS_NAMES = ['red', 'green', 'blue'];
+const NAMES: Record<ArcMode, string> = { arc2: tr('2-Point Arc'), arc3: tr('3-Point Arc'), arc: tr('Arc'), pie: tr('Pie') };
 
 /**
  * The three arc tools.
@@ -66,21 +67,21 @@ export class ArcTool implements Tool {
 
   hint(): string {
     const n = this.points.length;
-    if (this.askingSegments) return `Type the number of sides and press Enter (Enter keeps ${this.segments}), or click the next point.`;
-    const segs = ` Type e.g. ${this.segments}s to change the sides.`;
+    if (this.askingSegments) return tr('Type the number of sides and press Enter (Enter keeps {segments}), or click the next point.', { segments: this.segments });
+    const segs = tr(' Type e.g. {segments}s to change the sides.', { segments: this.segments });
     if (this.mode === 'arc2') {
-      return ['Click the start of the arc.', 'Click the end, or type the chord length.', 'Move to set the bulge and click, or type it.'][n] + segs;
+      return [tr('Click the start of the arc.'), tr('Click the end, or type the chord length.'), tr('Move to set the bulge and click, or type it.')][n] + segs;
     }
-    if (this.mode === 'arc3') return ['Click the start of the arc.', 'Click a point the arc passes through.', 'Click the end of the arc.'][n] + segs;
-    return ['Click the centre.', 'Click the start of the arc, or type the radius.', 'Click the end, or type the angle in degrees.'][n] + segs;
+    if (this.mode === 'arc3') return [tr('Click the start of the arc.'), tr('Click a point the arc passes through.'), tr('Click the end of the arc.')][n] + segs;
+    return [tr('Click the centre.'), tr('Click the start of the arc, or type the radius.'), tr('Click the end, or type the angle in degrees.')][n] + segs;
   }
 
   vcbLabel(): string {
     const n = this.points.length;
-    if (this.askingSegments) return 'Sides';
-    if (this.mode === 'arc2') return n === 2 || (n === 0 && this.last) ? 'Bulge' : n === 1 ? 'Length' : 'Sides';
-    if (this.centred) return n === 2 || (n === 0 && this.last) ? 'Angle' : n === 1 ? 'Radius' : 'Sides';
-    return 'Sides';
+    if (this.askingSegments) return tr('Sides');
+    if (this.mode === 'arc2') return n === 2 || (n === 0 && this.last) ? tr('Bulge') : n === 1 ? tr('Length') : tr('Sides');
+    if (this.centred) return n === 2 || (n === 0 && this.last) ? tr('Angle') : n === 1 ? tr('Radius') : tr('Sides');
+    return tr('Sides');
   }
 
   vcbValue(): string {
@@ -110,8 +111,10 @@ export class ArcTool implements Tool {
     const same = this.axisLock === AXES[i];
     this.axisLock = same ? null : AXES[i];
     if (this.axisLock && this.points.length === 1) this.plane = drawingPlane(this.points[0], this.axisLock);
-    if (same) return `${this.name}: plane unlocked (it follows the faces you click)`;
-    return `${this.name}: drawn ${i === 2 ? 'flat' : 'upright'}, facing the ${AXIS_NAMES[i]} axis (press the arrow again to unlock)`;
+    if (same) return tr('{name}: plane unlocked (it follows the faces you click)', { name: this.name });
+    return i === 2
+      ? tr('{name}: drawn flat, facing the {axis} axis (press the arrow again to unlock)', { name: this.name, axis: axisName(i) })
+      : tr('{name}: drawn upright, facing the {axis} axis (press the arrow again to unlock)', { name: this.name, axis: axisName(i) });
   }
 
   /** Where the cursor is, kept on the arc's plane when it has one (the second point: see `inference`). */
@@ -230,7 +233,7 @@ export class ArcTool implements Tool {
     // other typing) is the sides; "16s" is, at any time.
     const segs = parseSegments(t) ?? ((this.askingSegments || this.mode === 'arc3') && /^\d+$/.test(t) ? Number(t) : undefined);
     if (segs !== undefined) {
-      if (segs < 1 || segs > 999) throw new Error('Sides must be between 1 and 999');
+      if (segs < 1 || segs > 999) throw new Error(tr('Sides must be between 1 and 999'));
       this.segments = segs;
       this.askingSegments = false;
       if (this.points.length === 0 && this.last) this.redo(this.last.value);
@@ -240,11 +243,11 @@ export class ArcTool implements Tool {
     // chord length or the angle.
     this.askingSegments = false;
     const n = this.points.length;
-    if (this.mode === 'arc3') throw new Error('Click the three points; type e.g. 16s to change the segments');
+    if (this.mode === 'arc3') throw new Error(tr('Click the three points; type e.g. 16s to change the segments'));
     if (n === 1) {
       // Chord length (2-point) or radius (centre), in the direction of the mouse.
       const len = parseLength(text);
-      if (len === undefined || len <= TOL) throw new Error(this.mode === 'arc2' ? 'Type the chord length' : 'Type the radius');
+      if (len === undefined || len <= TOL) throw new Error(this.mode === 'arc2' ? tr('Type the chord length') : tr('Type the radius'));
       const toward = this.cursor && projectToPlane(this.plane!, this.cursor);
       const dir = toward && distance(toward, this.points[0]) > TOL ? normalize(sub(toward, this.points[0])) : this.plane!.u;
       this.points.push(add(this.points[0], scale(dir, len)));
@@ -266,17 +269,17 @@ export class ArcTool implements Tool {
       this.redo(this.mode === 'arc2' ? Math.sign(this.last.value) * Math.abs(value) : (Math.sign(this.last.value) * Math.abs(value) * Math.PI) / 180);
       return;
     }
-    throw new Error('Click the first point of the arc');
+    throw new Error(tr('Click the first point of the arc'));
   }
 
   private parseValue(text: string): number {
     if (this.centred) {
       const deg = Number(text.replace(/°|deg$/i, '').trim());
-      if (!Number.isFinite(deg) || deg === 0 || Math.abs(deg) > 360) throw new Error('Type the angle in degrees (e.g. 90)');
+      if (!Number.isFinite(deg) || deg === 0 || Math.abs(deg) > 360) throw new Error(tr('Type the angle in degrees (e.g. 90)'));
       return deg;
     }
     const v = parseLength(text);
-    if (v === undefined || Math.abs(v) <= TOL) throw new Error('Type the bulge (e.g. 20)');
+    if (v === undefined || Math.abs(v) <= TOL) throw new Error(tr('Type the bulge (e.g. 20)'));
     return v;
   }
 

@@ -1,3 +1,5 @@
+import { tr } from '../i18n';
+
 /**
  * What is drawn behind the model: a sky above the horizon and a ground below it, or (when off) the
  * plain background colour. Each device keeps its own (a preference); a scene can carry one too.
@@ -20,17 +22,17 @@ export interface Backdrop {
 }
 
 export const SKY_KINDS: readonly { kind: SkyKind; label: string }[] = [
-  { kind: 'clear', label: 'Clear' },
-  { kind: 'clouds', label: 'Soft clouds' },
+  { kind: 'clear', label: tr('Clear') },
+  { kind: 'clouds', label: tr('Soft clouds') },
 ];
 
 /** Ground kinds, with the colour each starts with when chosen. */
 export const GROUND_KINDS: readonly { kind: GroundKind; label: string; color: string }[] = [
-  { kind: 'plain', label: 'Plain', color: '#b4b1a2' },
-  { kind: 'grass', label: 'Grass', color: '#7f9a5c' },
-  { kind: 'paving', label: 'Paving', color: '#a9a59c' },
-  { kind: 'sand', label: 'Sand', color: '#d3c39b' },
-  { kind: 'none', label: 'None (sky all round)', color: '#b4b1a2' },
+  { kind: 'plain', label: tr('Plain'), color: '#b4b1a2' },
+  { kind: 'grass', label: tr('Grass'), color: '#7f9a5c' },
+  { kind: 'paving', label: tr('Paving'), color: '#a9a59c' },
+  { kind: 'sand', label: tr('Sand'), color: '#d3c39b' },
+  { kind: 'none', label: tr('None (sky all round)'), color: '#b4b1a2' },
 ];
 
 /** A light sky over plain ground: easy on the eyes while modelling. */
@@ -38,10 +40,10 @@ export const DEFAULT_BACKDROP: Backdrop = { on: true, sky: 'clear', skyColor: '#
 
 /** A few ready-made looks (kept few on purpose). */
 export const BACKDROP_PRESETS: readonly { label: string; backdrop: Backdrop }[] = [
-  { label: 'Day', backdrop: DEFAULT_BACKDROP },
-  { label: 'Soft clouds', backdrop: { on: true, sky: 'clouds', skyColor: '#7eaedb', horizonColor: '#e6edf3', ground: 'grass', groundColor: '#7f9a5c' } },
-  { label: 'Evening', backdrop: { on: true, sky: 'clouds', skyColor: '#3d4f7a', horizonColor: '#e8b48a', ground: 'plain', groundColor: '#6e6a62' } },
-  { label: 'Plain', backdrop: { ...DEFAULT_BACKDROP, on: false } },
+  { label: tr('Day'), backdrop: DEFAULT_BACKDROP },
+  { label: tr('Soft clouds'), backdrop: { on: true, sky: 'clouds', skyColor: '#7eaedb', horizonColor: '#e6edf3', ground: 'grass', groundColor: '#7f9a5c' } },
+  { label: tr('Evening'), backdrop: { on: true, sky: 'clouds', skyColor: '#3d4f7a', horizonColor: '#e8b48a', ground: 'plain', groundColor: '#6e6a62' } },
+  { label: tr('Plain'), backdrop: { ...DEFAULT_BACKDROP, on: false } },
 ];
 
 const COLOR = /^#[0-9a-f]{6}$/i;

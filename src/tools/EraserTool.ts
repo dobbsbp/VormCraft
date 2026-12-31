@@ -6,6 +6,7 @@ import type { GuideId } from '../doc/Guides';
 import { guideFirst } from './SelectTool';
 import { edgeId } from './Selection';
 import type { Preview, Tool, ToolContext, ToolEvent } from './types';
+import { tr } from '../i18n';
 
 /**
  * Eraser: click an edge to erase it (faces it bounds go with it, as in SketchUp), or hold the
@@ -14,7 +15,7 @@ import type { Preview, Tool, ToolContext, ToolEvent } from './types';
  */
 export class EraserTool implements Tool {
   readonly id = 'eraser';
-  readonly name = 'Eraser';
+  readonly name = tr('Eraser');
   private hover: HalfEdgeId | null = null;
   private hoverGuide: GuideId | null = null;
   private hoverGroup: GroupId | null = null;
@@ -28,7 +29,7 @@ export class EraserTool implements Tool {
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    return 'Click an edge, group, guide or section plane (its outline) to erase it (an edge takes the faces it bounds with it), or drag across several.';
+    return tr('Click an edge, group, guide or section plane (its outline) to erase it (an edge takes the faces it bounds with it), or drag across several.');
   }
 
   vcbLabel(): string {
@@ -83,7 +84,7 @@ export class EraserTool implements Tool {
   }
 
   typed(): void {
-    throw new Error('The Eraser has no typed input');
+    throw new Error(tr('The Eraser has no typed input'));
   }
 
   cancel(): void {

@@ -1,4 +1,5 @@
 import type { Vec3 } from '../core/math/vec3';
+import { tr } from '../i18n';
 
 export type LabelId = number;
 
@@ -35,20 +36,20 @@ export class Labels {
   /** Move where a label's text sits (for a dimension: the middle of its line). */
   setPosition(id: LabelId, position: Vec3): void {
     const l = this.items.get(id);
-    if (!l) throw new Error('That label no longer exists');
+    if (!l) throw new Error(tr('That label no longer exists'));
     l.position = position;
   }
 
   setText(id: LabelId, text: string): void {
     const l = this.items.get(id);
-    if (!l) throw new Error('That label no longer exists');
+    if (!l) throw new Error(tr('That label no longer exists'));
     l.text = text;
   }
 
   /** Hide a label (as part of hide set `hidden`) or show it again (false). */
   setHidden(id: LabelId, hidden: number | false): void {
     const l = this.items.get(id);
-    if (!l) throw new Error('That label no longer exists');
+    if (!l) throw new Error(tr('That label no longer exists'));
     if (hidden) l.hidden = hidden;
     else delete l.hidden;
   }

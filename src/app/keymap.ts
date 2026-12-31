@@ -1,4 +1,5 @@
 import type { AxisLock, ToolId } from '../tools/types';
+import { tr } from '../i18n';
 
 /** What a key does. Keys for tools that are not built yet say so instead of doing nothing. */
 export type KeyAction =
@@ -20,8 +21,8 @@ export interface KeyBinding {
   action: KeyAction;
 }
 
-const NOT_YET = 'not built yet';
-const OUT_OF_SCOPE = 'planned for a later version (out of scope for v1)';
+const NOT_YET = tr('not built yet');
+const OUT_OF_SCOPE = tr('planned for a later version (out of scope for v1)');
 
 const bind = (label: string, key: string, shift: boolean, name: string, action: KeyAction): KeyBinding => ({ label, key, shift, name, action });
 const tool = (label: string, key: string, name: string, id: ToolId) => bind(label, key, false, name, { type: 'tool', tool: id });
@@ -32,44 +33,44 @@ const missing = (label: string, key: string, shift: boolean, name: string, reaso
 /** The keyboard map (SketchUp-style defaults). */
 export const KEY_BINDINGS: readonly KeyBinding[] = [
   // Drawing & basic tools
-  tool('L', 'l', 'Line', 'line'),
-  tool('R', 'r', 'Rectangle', 'rectangle'),
-  shiftTool('r', 'Rotated Rectangle', 'rectangle3'),
-  tool('C', 'c', 'Circle', 'circle'),
-  shiftTool('c', 'Polygon', 'polygon'),
-  tool('A', 'a', '2-Point Arc', 'arc2'),
-  shiftTool('a', 'Pie', 'pie'),
-  tool('P', 'p', 'Push/Pull', 'pushpull'),
-  tool('M', 'm', 'Move', 'move'),
-  tool('Q', 'q', 'Rotate', 'rotate'),
-  tool('S', 's', 'Scale', 'scale'),
-  tool('F', 'f', 'Offset', 'offset'),
-  shiftTool('p', 'Follow Me', 'followMe'),
+  tool('L', 'l', tr('Line'), 'line'),
+  tool('R', 'r', tr('Rectangle'), 'rectangle'),
+  shiftTool('r', tr('Rotated Rectangle'), 'rectangle3'),
+  tool('C', 'c', tr('Circle'), 'circle'),
+  shiftTool('c', tr('Polygon'), 'polygon'),
+  tool('A', 'a', tr('2-Point Arc'), 'arc2'),
+  shiftTool('a', tr('Pie'), 'pie'),
+  tool('P', 'p', tr('Push/Pull'), 'pushpull'),
+  tool('M', 'm', tr('Move'), 'move'),
+  tool('Q', 'q', tr('Rotate'), 'rotate'),
+  tool('S', 's', tr('Scale'), 'scale'),
+  tool('F', 'f', tr('Offset'), 'offset'),
+  shiftTool('p', tr('Follow Me'), 'followMe'),
   // Not a SketchUp default (its Subtract has no key).
-  tool('X', 'x', 'Subtract', 'subtract'),
-  tool('E', 'e', 'Eraser', 'eraser'),
-  tool('B', 'b', 'Paint Bucket', 'paint'),
-  tool('T', 't', 'Tape Measure', 'tape'),
+  tool('X', 'x', tr('Subtract'), 'subtract'),
+  tool('E', 'e', tr('Eraser'), 'eraser'),
+  tool('B', 'b', tr('Paint Bucket'), 'paint'),
+  tool('T', 't', tr('Tape Measure'), 'tape'),
   // Selection & editing
-  tool('Space', ' ', 'Select', 'select'),
-  bind('Shift+Space', ' ', true, 'Lasso Select', { type: 'tool', tool: 'lasso' }),
-  missing('G', 'g', false, 'Make Component', OUT_OF_SCOPE),
-  bind('Shift+S', 's', true, 'Search', { type: 'search' }),
+  tool('Space', ' ', tr('Select'), 'select'),
+  bind('Shift+Space', ' ', true, tr('Lasso Select'), { type: 'tool', tool: 'lasso' }),
+  missing('G', 'g', false, tr('Make Component'), OUT_OF_SCOPE),
+  bind('Shift+S', 's', true, tr('Search'), { type: 'search' }),
   // View & navigation
-  tool('O', 'o', 'Orbit', 'orbit'),
-  tool('H', 'h', 'Pan', 'pan'),
-  tool('Z', 'z', 'Zoom', 'zoom'),
-  bind('Shift+Z', 'z', true, 'Zoom Extents', { type: 'zoomExtents' }),
+  tool('O', 'o', tr('Orbit'), 'orbit'),
+  tool('H', 'h', tr('Pan'), 'pan'),
+  tool('Z', 'z', tr('Zoom'), 'zoom'),
+  bind('Shift+Z', 'z', true, tr('Zoom Extents'), { type: 'zoomExtents' }),
   // Not SketchUp defaults (it has none for these, and its Ctrl+Shift+W closes a browser window).
-  shiftTool('w', 'Zoom Window', 'zoomWindow'),
-  bind('Shift+V', 'v', true, 'Previous View', { type: 'previousView' }),
-  bind('K', 'k', false, 'Back Edges', { type: 'backEdges' }),
-  missing('I', 'i', false, 'Photo Matching'),
+  shiftTool('w', tr('Zoom Window'), 'zoomWindow'),
+  bind('Shift+V', 'v', true, tr('Previous View'), { type: 'previousView' }),
+  bind('K', 'k', false, tr('Back Edges'), { type: 'backEdges' }),
+  missing('I', 'i', false, tr('Photo Matching')),
   // Axis locking while using a tool
-  bind('→', 'arrowright', false, 'Lock to red axis', { type: 'lock', lock: 'x' }),
-  bind('←', 'arrowleft', false, 'Lock to green axis', { type: 'lock', lock: 'y' }),
-  bind('↑', 'arrowup', false, 'Lock to blue axis', { type: 'lock', lock: 'z' }),
-  bind('↓', 'arrowdown', false, 'Lock parallel, then perpendicular, to the last edge', { type: 'lock', lock: 'parallel' }),
+  bind('→', 'arrowright', false, tr('Lock to red axis'), { type: 'lock', lock: 'x' }),
+  bind('←', 'arrowleft', false, tr('Lock to green axis'), { type: 'lock', lock: 'y' }),
+  bind('↑', 'arrowup', false, tr('Lock to blue axis'), { type: 'lock', lock: 'z' }),
+  bind('↓', 'arrowdown', false, tr('Lock parallel, then perpendicular, to the last edge'), { type: 'lock', lock: 'parallel' }),
 ];
 
 /** The binding for a key press (Ctrl/Cmd/Alt combinations are handled elsewhere). */

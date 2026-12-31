@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import type { LibraryItem, LibraryOpening, LibraryParam, LibraryVariant } from './catalog';
 import { ROOMS } from './catalog';
 import { part, type LibraryPart, type Part } from './kit';
@@ -117,7 +118,7 @@ export const BUILDING: LibraryItem[] = [
       return opening(width, height, sill);
     },
     make: ({ width: w, height: h }) => {
-      need(w > 2 * SIDE + 50 && h > 2 * SIDE + 50, 'Too small for its frame: make it bigger');
+      need(w > 2 * SIDE + 50 && h > 2 * SIDE + 50, tr('Too small for its frame: make it bigger'));
       const frame = part('Frame', 'white');
       box(frame, sym(w / 2), sym(FRAME / 2 - 15), [0, h]);
       cut(frame, sym(w / 2 - SIDE), sym(FRAME), [SIDE, h - SIDE]);

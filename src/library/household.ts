@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { scale, type Vec3 } from '../core/math/vec3';
 import type { LibraryItem, LibraryParam, LibraryVariant, Room } from './catalog';
 import { part, type LibraryPart, type Paint, type Part } from './kit';
@@ -80,13 +81,17 @@ const count = (id: string, name: string, value: number, min: number, max: number
 const whd = (w: [number, number, number], d: [number, number, number], h: [number, number, number]): LibraryParam[] => [length('width', 'Width', ...w), length('depth', 'Depth', ...d), length('height', 'Height', ...h)];
 
 /** Drawers or doors fit: each at least `min` mm in both directions. */
-function fitFronts(span: number, n: number, min: number, what: string): void {
-  need((span - 3 * (n + 1)) / n >= min, `Too many ${what} for this size: use fewer, or make it bigger`);
+function fitFronts(span: number, n: number, min: number, what: 'drawers' | 'doors' | 'columns'): void {
+  need((span - 3 * (n + 1)) / n >= min, {
+    drawers: tr('Too many drawers for this size: use fewer, or make it bigger'),
+    doors: tr('Too many doors for this size: use fewer, or make it bigger'),
+    columns: tr('Too many drawers side by side for this size: use fewer, or make it bigger'),
+  }[what]);
 }
 
 /** Variants from widths: "800 mm" names unless given. */
 const widths = (...ws: (number | [number, string])[]): LibraryVariant[] =>
-  ws.map((w) => (Array.isArray(w) ? { id: String(w[0]), name: w[1] } : { id: String(w), name: `${w} mm wide` }));
+  ws.map((w) => (Array.isArray(w) ? { id: String(w[0]), name: w[1] } : { id: String(w), name: tr('{w} mm wide', { w }) }));
 
 const pick = (variants: readonly LibraryVariant[], id: string | undefined): number => Number(id ?? variants[0].id);
 
@@ -95,7 +100,7 @@ const pick = (variants: readonly LibraryVariant[], id: string | undefined): numb
 const SOFAS = widths([1600, '2-seat (1600 mm)'], [2100, '3-seat (2100 mm)'], [2600, '4-seat (2600 mm)']);
 
 function upholstered(w: number, seats: number, cover: Paint, d = 880): LibraryPart[] {
-  need((w - 260 - (seats - 1) * 10) / seats >= 250, 'Too many seats for this width: use fewer, or make it wider');
+  need((w - 260 - (seats - 1) * 10) / seats >= 250, tr('Too many seats for this width: use fewer, or make it wider'));
   const body = part('Upholstery', cover);
   box(body, sym(w / 2), sym(d / 2), [140, 420]);
   box(body, sym(w / 2), [d / 2 - 180, d / 2], [140, 800]);
@@ -134,7 +139,7 @@ const furniture: LibraryItem[] = [
       length('height', 'Height (top of the back)', 900, 500, 1400),
     ],
     make: ({ width: w, depth: d, seat, height: h }) => {
-      need(h >= seat + 250, 'The back is too low: make the chair taller or the seat lower');
+      need(h >= seat + 250, tr('The back is too low: make the chair taller or the seat lower'));
       const frame = part('Frame', 'oak');
       box(frame, sym(w / 2), sym(d / 2), [seat - 30, seat]);
       for (const sx of [-1, 1]) {
@@ -218,8 +223,8 @@ const furniture: LibraryItem[] = [
       return { width: w, depth: w <= 1200 ? 800 : w <= 1800 ? 900 : 1000 };
     },
     make: ({ width: w, depth: d, height: h, top, leg, inset }) => {
-      need(top <= h - 50, 'The top is too thick for this height');
-      need(2 * (inset + leg) < Math.min(w, d), 'The legs do not fit: make them thinner or move them out towards the edge');
+      need(top <= h - 50, tr('The top is too thick for this height'));
+      need(2 * (inset + leg) < Math.min(w, d), tr('The legs do not fit: make them thinner or move them out towards the edge'));
       const t = part('Table', 'oak');
       box(t, sym(w / 2), sym(d / 2), [h - top, h]);
       squareLegs(t, w, d, leg, h - top / 2, inset);
@@ -258,7 +263,7 @@ const furniture: LibraryItem[] = [
       { id: 'shelf', name: 'Shelf underneath', kind: 'toggle', value: 1 },
     ],
     make: ({ width: w, depth: d, height: h, shelf }) => {
-      need(!shelf || h >= 250, 'Too low for a shelf underneath: make it taller or leave the shelf out');
+      need(!shelf || h >= 250, tr('Too low for a shelf underneath: make it taller or leave the shelf out'));
       const t = part('Table', 'walnut');
       box(t, sym(w / 2), sym(d / 2), [h - 30, h]);
       if (shelf) box(t, sym(w / 2 - 30), sym(d / 2 - 30), [110, 130]);
@@ -409,7 +414,7 @@ const furniture: LibraryItem[] = [
     params: [...whd([800, 300, 2400], [450, 300, 700], [850, 300, 1600]), count('drawers', 'Drawers (top to bottom)', 4, 1, 10), count('columns', 'Drawers side by side', 1, 1, 4)],
     make: ({ width: w, depth: d, height: h, drawers, columns }) => {
       fitFronts(h - 80, drawers, 60, 'drawers');
-      fitFronts(w, columns, 200, 'drawers side by side');
+      fitFronts(w, columns, 200, 'columns');
       const body = part('Body', 'oak');
       box(body, sym(w / 2), [-d / 2 + 18, d / 2], [80, h]);
       squareLegs(body, w, d - 18, 40, 90, 20);
@@ -441,7 +446,7 @@ const furniture: LibraryItem[] = [
     },
     make: ({ width: w, depth: d, height: h, shelves: n }) => {
       const inner = (h - 60 - 20 - (n - 1) * 20) / n;
-      need(inner >= 80, 'Too many shelves for this height: use fewer, or make it taller');
+      need(inner >= 80, tr('Too many shelves for this height: use fewer, or make it taller'));
       const shelf = part('Shelf', 'oak');
       box(shelf, sym(w / 2), sym(d / 2), [0, h]);
       for (let i = 0; i < n; i++) {
@@ -460,7 +465,7 @@ const furniture: LibraryItem[] = [
     params: [...whd([1600, 600, 3000], [400, 250, 600], [500, 300, 900]), count('spaces', 'Open spaces', 3, 1, 6)],
     make: ({ width: w, depth: d, height: h, spaces: n }) => {
       const each = (w - 20 * (n + 1)) / n;
-      need(each >= 150, 'Too many open spaces for this width: use fewer, or make it wider');
+      need(each >= 150, tr('Too many open spaces for this width: use fewer, or make it wider'));
       const body = part('Body', 'walnut');
       box(body, sym(w / 2), sym(d / 2), [150, h]);
       for (let i = 0; i < n; i++) {
@@ -835,7 +840,7 @@ const bathroom: LibraryItem[] = [
       return { width: w, height: w === 600 ? 800 : 1000 };
     },
     make: ({ width: w, height: h, middle }) => {
-      need(middle >= h / 2, 'It would go through the floor: hang it higher, or make it shorter');
+      need(middle >= h / 2, tr('It would go through the floor: hang it higher, or make it shorter'));
       const z: Range = [middle - h / 2, middle + h / 2];
       const frame = part('Frame', 'black');
       box(frame, sym(w / 2), sym(12), z);
@@ -1113,7 +1118,7 @@ const electronics: LibraryItem[] = [
       // The support reaches down into the block under the ledge (to the desk at most), staying
       // behind the block's front.
       const below = Math.min(ledge / s + 1, (slot + t) / c - 0.5);
-      need(!cable || w - cableWidth >= 16, 'The stand is too narrow for a cable slot this wide');
+      need(!cable || w - cableWidth >= 16, tr('The stand is too narrow for a cable slot this wide'));
       const stand = part('Stand', 'darkGrey');
       const y0 = -(front + rear) / 2;
       const side = (pts: [number, number][]): Vec3[] => pts.map(([y, z]) => [-w / 2, y + y0, z]);
@@ -1246,8 +1251,8 @@ const lighting: LibraryItem[] = [
     ],
     make: ({ shape, width, topWidth, height, wall, drop, colour }) => {
       const hole = 8;
-      const tooThin = 'The walls are too thick for this size: make them thinner or the shade bigger';
-      const narrow = 'The top is too narrow for the cord to go through: make it wider';
+      const tooThin = tr('The walls are too thick for this size: make them thinner or the shade bigger');
+      const narrow = tr('The top is too narrow for the cord to go through: make it wider');
       const shade = part('Shade', SHADE_COLOURS[colour][1]);
       const b = width / 2;
       const t = shape === 1 || shape === 3 ? topWidth / 2 : b;
@@ -1359,7 +1364,7 @@ const decor: LibraryItem[] = [
       return { width: w, height: w === 500 ? 700 : w === 1000 ? 700 : 400 };
     },
     make: ({ width: w, height: h, middle }) => {
-      need(middle >= h / 2, 'It would go through the floor: hang it higher, or make it shorter');
+      need(middle >= h / 2, tr('It would go through the floor: hang it higher, or make it shorter'));
       const z: Range = [middle - h / 2, middle + h / 2];
       const frame = part('Frame', 'black');
       box(frame, sym(w / 2), sym(15), z);
@@ -1404,7 +1409,7 @@ const decor: LibraryItem[] = [
     tags: ['clock', 'time', 'watch'],
     params: [length('diameter', 'Diameter', 320, 150, 1200), length('middle', 'Middle above the floor', 1800, 200, 2800)],
     make: ({ diameter, middle: m }) => {
-      need(m >= diameter / 2, 'It would go through the floor: hang it higher, or make it smaller');
+      need(m >= diameter / 2, tr('It would go through the floor: hang it higher, or make it smaller'));
       const r = diameter / 2;
       const k = r / 160;
       // A ring, with the face filling it 4 mm back from its front.

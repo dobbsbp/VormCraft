@@ -1,6 +1,7 @@
 import type { Vec3 } from '../math/vec3';
 import type { FaceId, Model, VertexId } from '../model/Model';
 import { scaling, transformVertices } from './transform';
+import { tr } from '../../i18n';
 
 /**
  * Every vertex of the connected pieces containing the given faces and edges. Scaling works on
@@ -34,6 +35,6 @@ export function connectedVertices(model: Model, faces: Iterable<FaceId>, edges: 
  * otherwise, so their curve tags are dropped).
  */
 export function scalePieces(model: Model, vertices: ReadonlySet<VertexId>, base: Vec3, factors: Vec3): void {
-  if (factors.some((f) => f === 0 || !Number.isFinite(f))) throw new Error('Scale factors must be non-zero numbers');
+  if (factors.some((f) => f === 0 || !Number.isFinite(f))) throw new Error(tr('Scale factors must be non-zero numbers'));
   transformVertices(model, vertices, scaling(base, factors));
 }

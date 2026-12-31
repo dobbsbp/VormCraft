@@ -16,6 +16,7 @@ import { DEFAULT_UNITS, validUnits, type DisplayUnits } from '../doc/Units';
 import type { Version } from '../doc/Versions';
 import { hashText } from './hash';
 import { applyPatch, diffLines, type Patch } from './lineDiff';
+import { tr } from '../i18n';
 
 /** File extension of our own format. */
 export const FILE_EXTENSION = 'vorm';
@@ -396,7 +397,7 @@ export function parseDocument(text: string): Document {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new FileFormatError('This is not a VormCraft file (it is not valid JSON).');
+    throw new FileFormatError(tr('This is not a VormCraft file (it is not valid JSON).'));
   }
   return parseFile(raw);
 }
@@ -412,10 +413,10 @@ export function canRead(version: number, minReaderVersion: unknown): boolean {
 /** Read a file already parsed from JSON (see `parseDocument`). */
 export function parseFile(raw: unknown): Document {
   const f = raw as Partial<FileV3> & { version?: unknown };
-  if (!f || typeof f !== 'object' || (f.format !== 'vormcraft' && f.format !== 'benup')) throw new FileFormatError('This is not a VormCraft file.');
-  if (typeof f.version !== 'number') throw new FileFormatError('The file has no version number.');
-  if (!canRead(f.version, f.minReaderVersion)) throw new NewerFormatError(`This file was saved by a newer version of VormCraft (format ${f.version}); please update the app.`);
-  if (f.units !== 'mm') throw new FileFormatError(`Unsupported units "${String(f.units)}".`);
+  if (!f || typeof f !== 'object' || (f.format !== 'vormcraft' && f.format !== 'benup')) throw new FileFormatError(tr('This is not a VormCraft file.'));
+  if (typeof f.version !== 'number') throw new FileFormatError(tr('The file has no version number.'));
+  if (!canRead(f.version, f.minReaderVersion)) throw new NewerFormatError(tr('This file was saved by a newer version of VormCraft (format {version}); please update the app.', { version: f.version }));
+  if (f.units !== 'mm') throw new FileFormatError(tr('Unsupported units "{units}".', { units: String(f.units) }));
 
   const materials = new Materials();
   const groups = new Groups();
@@ -456,9 +457,9 @@ export function parseFile(raw: unknown): Document {
         if (p.parent !== null && !keys.has(p.parent)) throw new Error(`a part of component ${c.id} is inside a missing part`);
         if (p.material !== undefined && !materials.get(p.material)) throw new Error(`component ${c.id} uses missing material ${p.material}`);
         keys.add(p.key);
-        return { key: p.key, parent: p.parent, name: typeof p.name === 'string' ? p.name : 'Group', ...(p.material !== undefined ? { material: p.material } : {}), ...(p.hidden ? { hidden: true } : {}), ...tag(p.tag), model: readGeometry(p, materials) };
+        return { key: p.key, parent: p.parent, name: typeof p.name === 'string' ? p.name : tr('Group'), ...(p.material !== undefined ? { material: p.material } : {}), ...(p.hidden ? { hidden: true } : {}), ...tag(p.tag), model: readGeometry(p, materials) };
       });
-      groups.components.set(c.id, { id: c.id, name: typeof c.name === 'string' ? c.name : `Component ${c.id}`, parts, ...(typeof c.source === 'string' ? { source: c.source } : {}) });
+      groups.components.set(c.id, { id: c.id, name: typeof c.name === 'string' ? c.name : tr('Component {id}', { id: c.id }), parts, ...(typeof c.source === 'string' ? { source: c.source } : {}) });
       groups.reserveComponentId(c.id);
     }
     for (const g of groups.items.values()) if (g.component && !groups.components.has(g.component.id)) throw new Error(`group ${g.id} uses missing component ${g.component.id}`);
@@ -486,7 +487,7 @@ export function parseFile(raw: unknown): Document {
     // not mistaken for groups a scene hides).
     for (const g of [...groups.items.values()]) if (g.component) groups.rebuild(g.id);
   } catch (err) {
-    throw new FileFormatError(`The file is damaged: ${err instanceof Error ? err.message : String(err)}.`);
+    throw new FileFormatError(tr('The file is damaged: {reason}.', { reason: err instanceof Error ? err.message : String(err) }));
   }
 
   const guides = new Guides();
@@ -495,7 +496,7 @@ export function parseFile(raw: unknown): Document {
   for (const g of f.guides?.points ?? []) guides.addPoint(g.pos);
   const labels = new Labels();
   for (const l of f.labels ?? []) {
-    if (typeof l.text !== 'string') throw new FileFormatError('The file is damaged: a label has no text.');
+    if (typeof l.text !== 'string') throw new FileFormatError(tr('The file is damaged: a label has no text.'));
     const id = labels.add(l.anchor, l.position, l.text, l.end === undefined ? undefined : vec(l.end, 'dimension end'));
     const set = hideSet(l.hidden);
     if (set) labels.setHidden(id, set);
@@ -508,7 +509,7 @@ export function parseFile(raw: unknown): Document {
         sections.add(vec(s.point, 'section point'), vec(s.normal, 'section direction'), s.id);
       }
     } catch (err) {
-      throw new FileFormatError(`The file is damaged: ${err instanceof Error ? err.message : String(err)}.`);
+      throw new FileFormatError(tr('The file is damaged: {reason}.', { reason: err instanceof Error ? err.message : String(err) }));
     }
     sections.active = sections.get(f.sections.active ?? null) ? f.sections.active : null;
     sections.visible = f.sections.visible !== false;

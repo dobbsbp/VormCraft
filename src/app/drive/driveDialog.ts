@@ -5,8 +5,10 @@ import { ContextMenu } from '../contextMenuView';
 import { openLink } from '../help';
 import { choiceDialog, confirmDialog, promptDialog } from '../dialogs';
 import { ICONS } from '../icons';
+import { counted } from '../../i18n/counts';
+import { locale, tr, trAttr } from '../../i18n';
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const when = (iso: string) => new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 const size = (bytes?: string) => {
   const n = Number(bytes ?? 0);
   return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
@@ -54,15 +56,14 @@ export function searchDesigns(all: DesignEverywhere[], query: string): DesignEve
 
 /** The folder line under a design in All designs. */
 export function folderLabel(path: string[] | null): string {
-  if (path === null) return 'outside the VormCraft folder';
+  if (path === null) return tr('outside the VormCraft folder');
   return ['VormCraft', ...path].join(' › ');
 }
 
 /** "3 designs and 1 folder". */
 export function contentsText(c: FolderContents): string {
-  const part = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const parts = [c.designs ? part(c.designs, 'design', 'designs') : '', c.folders ? part(c.folders, 'folder', 'folders') : ''].filter(Boolean);
-  return parts.join(' and ');
+  const parts = [counted(c.designs, 'design'), counted(c.folders, 'folder')].filter(Boolean);
+  return parts.join(tr(' and '));
 }
 
 /**
@@ -72,8 +73,8 @@ export function contentsText(c: FolderContents): string {
  * search. Resolves to what was picked, or null.
  */
 export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserMode, startFolder: string): Promise<DriveBrowserResult | null> {
-  const title = mode.kind === 'open' ? 'Open from Google Drive' : mode.kind === 'save' ? 'Save to Google Drive' : `Move “${shown(mode.item.name)}”`;
-  const okLabel = mode.kind === 'open' ? 'Open' : mode.kind === 'save' ? 'Save here' : 'Move here';
+  const title = mode.kind === 'open' ? tr('Open from Google Drive') : mode.kind === 'save' ? tr('Save to Google Drive') : tr('Move “{name}”', { name: shown(mode.item.name) });
+  const okLabel = mode.kind === 'open' ? tr('Open') : mode.kind === 'save' ? tr('Save here') : tr('Move here');
   const dlg = document.createElement('dialog');
   dlg.className = 'modal drive-open drive-browser';
   dlg.innerHTML = `
@@ -82,18 +83,18 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
       <p class="note account"></p>
       <div class="drive-bar">
         <div class="drive-views" role="tablist">
-          <button type="button" role="tab" value="folders" class="on">Folders</button>
-          <button type="button" role="tab" value="all">All designs</button>
+          <button type="button" role="tab" value="folders" class="on">${tr('Folders')}</button>
+          <button type="button" role="tab" value="all">${tr('All designs')}</button>
         </div>
-        <input type="search" class="drive-search" placeholder="Search designs" aria-label="Search designs" hidden>
-        <button type="button" value="new-folder" class="drive-new">${ICONS.open}<span>New folder</span></button>
+        <input type="search" class="drive-search" placeholder="${trAttr('Search designs')}" aria-label="${trAttr('Search designs')}" hidden>
+        <button type="button" value="new-folder" class="drive-new">${ICONS.open}<span>${tr('New folder')}</span></button>
       </div>
-      <nav class="drive-crumbs" aria-label="Folder"></nav>
+      <nav class="drive-crumbs" aria-label="${trAttr('Folder')}"></nav>
       <ul class="drive-files" role="listbox"></ul>
-      <label class="field drive-name" hidden>Name <input type="text" name="name" autocomplete="off"></label>
+      <label class="field drive-name" hidden>${tr('Name')} <input type="text" name="name" autocomplete="off"></label>
       <p class="drive-error" role="alert" hidden></p>
-      <p class="note">Folders made on the Google Drive website don’t show here: make folders with New folder.</p>
-      <div class="buttons"><button type="button" value="cancel">Cancel</button><button type="submit" class="primary"></button></div>
+      <p class="note">${tr('Folders made on the Google Drive website don’t show here: make folders with New folder.')}</p>
+      <div class="buttons"><button type="button" value="cancel">${tr('Cancel')}</button><button type="submit" class="primary"></button></div>
     </form>`;
   dlg.querySelector('h2')!.textContent = title;
   const account = dlg.querySelector<HTMLElement>('.account')!;
@@ -158,7 +159,7 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
     a.href = source.link(here());
     a.target = '_blank';
     a.rel = 'noopener';
-    a.textContent = 'Show in Google Drive';
+    a.textContent = tr('Show in Google Drive');
     // Through openLink: the desktop app hands the page to the system browser.
     a.addEventListener('click', (e) => {
       e.preventDefault();
@@ -217,8 +218,8 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
       const more = document.createElement('button');
       more.type = 'button';
       more.className = 'more';
-      more.title = 'Rename, move or delete';
-      more.setAttribute('aria-label', `More for ${label}`);
+      more.title = tr('Rename, move or delete');
+      more.setAttribute('aria-label', tr('More for {label}', { label }));
       more.innerHTML = ICONS.more;
       const open = (x: number, y: number) => menu.open(actions, x, y, dlg);
       more.addEventListener('click', (e) => {
@@ -245,10 +246,10 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
   };
 
   const itemActions = (item: DriveFile, folder: boolean): MenuEntry[] => [
-    { label: 'Rename…', run: () => void renameItem(item, folder) },
-    { label: 'Move to…', run: () => void moveItem(item, folder) },
+    { label: tr('Rename…'), run: () => void renameItem(item, folder) },
+    { label: tr('Move to…'), run: () => void moveItem(item, folder) },
     'separator',
-    { label: 'Delete…', run: () => void deleteItem(item, folder) },
+    { label: tr('Delete…'), run: () => void deleteItem(item, folder) },
   ];
 
   /** Show a folder: its folders, then (unless moving) its designs. */
@@ -265,7 +266,7 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
     const [folders, designs] = found;
     designsHere = designs;
     for (const f of folders) {
-      const li = row(ICONS.open, f.name, 'Folder', () => (picked = null), () => (blocked(f) ? undefined : void go([...path, f])), mode.kind === 'move' ? null : itemActions(f, true), true);
+      const li = row(ICONS.open, f.name, tr('Folder'), () => (picked = null), () => (blocked(f) ? undefined : void go([...path, f])), mode.kind === 'move' ? null : itemActions(f, true), true);
       if (blocked(f)) li.classList.add('disabled');
     }
     for (const d of designs) {
@@ -283,7 +284,7 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
       );
     }
     if (!folders.length && !designs.length) {
-      empty(mode.kind === 'open' ? 'Nothing here yet. Use “Save to Google Drive” to put a design here, or New folder.' : 'No folders here.');
+      empty(mode.kind === 'open' ? tr('Nothing here yet. Use “Save to Google Drive” to put a design here, or New folder.') : tr('No folders here.'));
     }
     updateOk();
   };
@@ -312,7 +313,7 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
       where.textContent = folderLabel(e.path);
       li.querySelector('.name')!.append(where);
     }
-    if (!found.length) empty(search.value.trim() ? 'No design has that in its name.' : 'No designs in Google Drive yet.');
+    if (!found.length) empty(search.value.trim() ? tr('No design has that in its name.') : tr('No designs in Google Drive yet.'));
     updateOk();
   };
 
@@ -334,14 +335,14 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
   search.addEventListener('input', () => void showAll());
 
   newFolder.addEventListener('click', async () => {
-    const name = await promptDialog('New folder', 'Folder name', '', 'Make folder');
+    const name = await promptDialog(tr('New folder'), tr('Folder name'), '', tr('Make folder'));
     if (!name?.trim()) return;
     const made = await run(() => source.makeFolder(name, here()));
     if (made) await go([...path, made]);
   });
 
   const renameItem = async (item: DriveFile, folder: boolean) => {
-    const name = await promptDialog(folder ? 'Rename folder' : 'Rename design', 'Name', folder ? item.name : shown(item.name), 'Rename');
+    const name = await promptDialog(folder ? tr('Rename folder') : tr('Rename design'), tr('Name'), folder ? item.name : shown(item.name), tr('Rename'));
     if (!name?.trim()) return;
     const renamed = await run(() => source.rename(item, name, folder));
     if (!renamed) return;
@@ -360,21 +361,21 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
 
   const deleteItem = async (item: DriveFile, folder: boolean) => {
     if (!folder) {
-      if (!(await confirmDialog('Delete design', `Move “${shown(item.name)}” to the Google Drive bin? It can be restored from the bin on the Google Drive website for 30 days.`, 'Move to bin'))) return;
+      if (!(await confirmDialog(tr('Delete design'), tr('Move “{name}” to the Google Drive bin? It can be restored from the bin on the Google Drive website for 30 days.', { name: shown(item.name) }), tr('Move to bin')))) return;
     } else {
       const inside = await run(() => source.contents(item.id));
       if (!inside) return;
       const holds = contentsText(inside);
       if (!holds) {
-        if (!(await confirmDialog('Delete folder', `Move the empty folder “${item.name}” to the Google Drive bin?`, 'Move to bin'))) return;
+        if (!(await confirmDialog(tr('Delete folder'), tr('Move the empty folder “{name}” to the Google Drive bin?', { name: item.name }), tr('Move to bin')))) return;
       } else {
         // A folder with designs in it: say so plainly, and ask a second time.
-        if (!(await confirmDialog('This folder is not empty', `“${item.name}” holds ${holds}. Deleting the folder moves all of it to the Google Drive bin.`, 'Continue…'))) return;
+        if (!(await confirmDialog(tr('This folder is not empty'), tr('“{name}” holds {holds}. Deleting the folder moves all of it to the Google Drive bin.', { name: item.name, holds }), tr('Continue…')))) return;
         if (
           !(await confirmDialog(
-            'Delete the folder and everything in it?',
-            `“${item.name}” and the ${holds} in it go to the Google Drive bin. They can be restored from the bin on the Google Drive website for 30 days, after which they are gone for good.`,
-            `Delete folder and ${holds}`,
+            tr('Delete the folder and everything in it?'),
+            tr('“{name}” and the {holds} in it go to the Google Drive bin. They can be restored from the bin on the Google Drive website for 30 days, after which they are gone for good.', { name: item.name, holds }),
+            tr('Delete folder and {holds}', { holds }),
           ))
         )
           return;
@@ -394,9 +395,9 @@ export function showDriveBrowser(source: DriveBrowserSource, mode: DriveBrowserM
     const name = nameInput.value.trim().replace(/\.(vorm|benup)$/i, '');
     const same = designsHere.find((d) => shown(d.name).toLowerCase() === name.toLowerCase());
     if (!same) return finish({ kind: 'save', name, folderId: here() });
-    const choice = await choiceDialog('That name is taken', `There is already a design called “${shown(same.name)}” in this folder.\n\nReplace: your design takes its place (Google Drive keeps the old one in its version history).\nKeep both: yours is saved as a new file next to it, with a number added to the name.`, [
-      { label: 'Replace', value: 'replace' },
-      { label: 'Keep both', value: 'both' },
+    const choice = await choiceDialog(tr('That name is taken'), tr('There is already a design called “{name}” in this folder.\n\nReplace: your design takes its place (Google Drive keeps the old one in its version history).\nKeep both: yours is saved as a new file next to it, with a number added to the name.', { name: shown(same.name) }), [
+      { label: tr('Replace'), value: 'replace' },
+      { label: tr('Keep both'), value: 'both' },
     ]);
     if (choice === 'replace') finish({ kind: 'save', name, folderId: here(), replace: same });
     else if (choice === 'both') finish({ kind: 'save', name, folderId: here() });

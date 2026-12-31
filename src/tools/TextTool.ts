@@ -5,6 +5,7 @@ import type { LabelId } from '../doc/Labels';
 import { rayPlane } from './geom';
 import type { Preview, Tool, ToolContext, ToolEvent } from './types';
 import { formatArea, formatLength } from './units';
+import { tr } from '../i18n';
 
 
 /**
@@ -14,7 +15,7 @@ import { formatArea, formatLength } from './units';
  */
 export class TextTool implements Tool {
   readonly id = 'text';
-  readonly name = 'Text';
+  readonly name = tr('Text');
   readonly dragIsClick = true;
   private anchor: { point: Vec3; text: string } | null = null;
   private cursor: Vec3 | null = null;
@@ -24,13 +25,13 @@ export class TextTool implements Tool {
   constructor(private readonly ctx: ToolContext) {}
 
   hint(): string {
-    if (this.anchor) return 'Click where the label goes.';
-    if (this.editing !== null) return 'Type the label text and press Enter, Delete to erase the label, Esc to stop editing; or click to start another label.';
-    return 'Click a point, edge or face to label it, or click a label to edit it (Delete erases a clicked label).';
+    if (this.anchor) return tr('Click where the label goes.');
+    if (this.editing !== null) return tr('Type the label text and press Enter, Delete to erase the label, Esc to stop editing; or click to start another label.');
+    return tr('Click a point, edge or face to label it, or click a label to edit it (Delete erases a clicked label).');
   }
 
   vcbLabel(): string {
-    return 'Text';
+    return tr('Text');
   }
 
   vcbValue(): string {
@@ -96,7 +97,7 @@ export class TextTool implements Tool {
   }
 
   typed(text: string): void {
-    if (this.editing === null || !this.ctx.doc.labels.items.has(this.editing)) throw new Error('Place or click a label first, then type its text');
+    if (this.editing === null || !this.ctx.doc.labels.items.has(this.editing)) throw new Error(tr('Place or click a label first, then type its text'));
     const id = this.editing;
     this.ctx.apply(() => this.ctx.doc.labels.setText(id, text));
   }

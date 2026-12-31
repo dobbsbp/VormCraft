@@ -18,9 +18,10 @@ import { askSignInWay, showDeviceCode } from './deviceSignInDialog';
 import { SignInNeeded, WebGoogleAuth, type GoogleAuth } from './googleAuth';
 import { DRIVE_IN_TESTING, DRIVE_TESTING_NOTE, driveShown } from './preview';
 import { openLink } from '../help';
+import { isUntitled, locale, tr } from '../../i18n';
 
 const AUTOSAVE_KEY = 'vormcraft.drive.autosave';
-const time = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const time = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 function storage(): KeyValueStore | null {
   try {
@@ -108,9 +109,9 @@ export class DriveCommands {
 
   /** For the status bar: the autosaved copy, or what needs attention. */
   statusText(): string {
-    if (this.problem) return `Google Drive: ${this.problem}`;
-    if (this.uploading) return 'Google Drive: uploading…';
-    if (this.autosaveOn && this.session.connected && this.lastCopy) return `Copy in Google Drive ${time(this.lastCopy)}`;
+    if (this.problem) return tr('Google Drive: {problem}', { problem: this.problem });
+    if (this.uploading) return tr('Google Drive: uploading…');
+    if (this.autosaveOn && this.session.connected && this.lastCopy) return tr('Copy in Google Drive {lastCopy}', { lastCopy: time(this.lastCopy) });
     return '';
   }
 
@@ -137,7 +138,7 @@ export class DriveCommands {
       this.lastCopy = Date.now();
       this.problem = null;
     } catch (err) {
-      this.problem = err instanceof SignInNeeded ? 'sign in again to keep the copy up to date (click the Drive button)' : `copy not uploaded (${err instanceof Error ? err.message : String(err)}); trying again`;
+      this.problem = err instanceof SignInNeeded ? tr('sign in again to keep the copy up to date (click the Drive button)') : tr('copy not uploaded ({reason}); trying again', { reason: err instanceof Error ? err.message : String(err) });
       throw err;
     } finally {
       this.uploading = false;
@@ -147,13 +148,13 @@ export class DriveCommands {
 
   /** Sign in (choosing the account) and set up VormCraft's folder. */
   async connect(): Promise<boolean> {
-    if (DRIVE_IN_TESTING && !(await confirmDialog('Google Drive is in testing', DRIVE_TESTING_NOTE, 'Continue'))) return false;
+    if (DRIVE_IN_TESTING && !(await confirmDialog(tr('Google Drive is in testing'), DRIVE_TESTING_NOTE, tr('Continue')))) return false;
     try {
       await this.auth.signIn(true);
       await this.session.connect();
       this.auth.remember(this.session.email);
       this.problem = null;
-      this.controller.notify(`Google Drive connected: ${this.session.email}. Designs go in the VormCraft folder.`);
+      this.controller.notify(tr('Google Drive connected: {email}. Designs go in the VormCraft folder.', { email: this.session.email }));
       return true;
     } catch (err) {
       this.fail(err);
@@ -162,7 +163,7 @@ export class DriveCommands {
   }
 
   async disconnect(): Promise<void> {
-    const ok = await confirmDialog('Disconnect Google Drive', `VormCraft will stop using ${this.session.email}'s Google Drive and give back its permission. Your files stay in Google Drive.`, 'Disconnect');
+    const ok = await confirmDialog(tr('Disconnect Google Drive'), tr('VormCraft will stop using {email}\'s Google Drive and give back its permission. Your files stay in Google Drive.', { email: this.session.email }), tr('Disconnect'));
     if (!ok) return;
     this.scheduler.stop();
     await this.auth.signOut();
@@ -170,7 +171,7 @@ export class DriveCommands {
     this.problem = null;
     this.lastCopy = null;
     this.files.drive = undefined;
-    this.controller.notify('Google Drive disconnected');
+    this.controller.notify(tr('Google Drive disconnected'));
   }
 
   private async ready(): Promise<boolean> {
@@ -213,11 +214,11 @@ export class DriveCommands {
   async saveAs(): Promise<void> {
     if (!(await this.ready())) return;
     const start = this.files.drive ? (this.files.drive.folderId ?? this.session.folderId) : this.session.lastFolderId;
-    const picked = await this.browse({ kind: 'save', name: this.files.name === 'Untitled' ? '' : this.files.name }, start);
+    const picked = await this.browse({ kind: 'save', name: isUntitled(this.files.name) ? '' : this.files.name }, start);
     if (picked?.kind !== 'save') return;
     const name = picked.name;
     await this.files.guard(async () => {
-      const progress = progressDialog('Saving to Google Drive', `Uploading ${name}…`);
+      const progress = progressDialog(tr('Saving to Google Drive'), tr('Uploading {name}…', { name }));
       try {
         const bytes = this.files.bytesForSave();
         const fileName = `${name}.${FILE_EXTENSION}`;
@@ -240,7 +241,7 @@ export class DriveCommands {
     this.controller.endPreview();
     let clash: DriveClash | null = null;
     await this.files.guard(async () => {
-      const progress = progressDialog('Saving to Google Drive', `Uploading ${this.files.name}…`);
+      const progress = progressDialog(tr('Saving to Google Drive'), tr('Uploading {name}…', { name: this.files.name }));
       try {
         const bytes = this.files.bytesForSave();
         const { file, location: next } = await this.session.update(location, `${this.files.name}.${FILE_EXTENSION}`, bytes, replace);
@@ -257,13 +258,13 @@ export class DriveCommands {
   }
 
   private async resolveClash(clash: DriveClash): Promise<void> {
-    const changed = new Date(clash.current.modifiedTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const changed = new Date(clash.current.modifiedTime).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
     const choice = await choiceDialog(
-      'Changed in Google Drive',
-      `“${clash.current.name}” in Google Drive was changed somewhere else (${changed}) since you opened it here.\n\nKeep both: your version is saved as a new file next to it.\nReplace: your version replaces the one in Drive (Drive keeps the old one in its version history).`,
+      tr('Changed in Google Drive'),
+      tr('“{name}” in Google Drive was changed somewhere else ({changed}) since you opened it here.\n\nKeep both: your version is saved as a new file next to it.\nReplace: your version replaces the one in Drive (Drive keeps the old one in its version history).', { name: clash.current.name, changed }),
       [
-        { label: 'Replace', value: 'replace' },
-        { label: 'Keep both', value: 'both' },
+        { label: tr('Replace'), value: 'replace' },
+        { label: tr('Keep both'), value: 'both' },
       ],
     );
     if (choice === 'replace') await this.save(true);
@@ -281,7 +282,7 @@ export class DriveCommands {
     this.problem = null;
     this.scheduler.settled(this.controller.revision);
     await this.describeFolder();
-    this.files.announceSaved(`Saved to ${this.files.whereText()}`);
+    this.files.announceSaved(tr('Saved to {whereText}', { whereText: this.files.whereText() }));
   }
 
   /** Look up the folders the open design's Drive file is in, to show where it is saved. */
@@ -314,7 +315,7 @@ export class DriveCommands {
       const chosen = await this.browse({ kind: 'open' }, start);
       if (chosen?.kind !== 'open') return;
       const picked = chosen.file;
-      const loading = progressDialog('Opening from Google Drive', `Downloading ${picked.name}…`);
+      const loading = progressDialog(tr('Opening from Google Drive'), tr('Downloading {name}…', { name: picked.name }));
       try {
         const { bytes, location } = await this.session.open(picked);
         await this.files.openFromDrive(picked.name, bytes, location);
@@ -335,11 +336,11 @@ export class DriveCommands {
       // Just for this session.
     }
     if (this.autosaveOn) {
-      this.controller.notify('Autosaving a copy to Google Drive (VormCraft/Autosave) after each pause in your work. Your own file only changes when you save.');
+      this.controller.notify(tr('Autosaving a copy to Google Drive (VormCraft/Autosave) after each pause in your work. Your own file only changes when you save.'));
       this.changed();
     } else {
       this.scheduler.stop();
-      this.controller.notify('No longer autosaving a copy to Google Drive');
+      this.controller.notify(tr('No longer autosaving a copy to Google Drive'));
     }
   }
 
@@ -355,11 +356,11 @@ export class DriveCommands {
   async saveSettings(): Promise<void> {
     const store = storage();
     if (!store || !(await this.ready())) return;
-    const name = (await promptDialog('Save settings to Google Drive', 'Name for this device', this.device(store).name, 'Save'))?.trim();
+    const name = (await promptDialog(tr('Save settings to Google Drive'), tr('Name for this device'), this.device(store).name, tr('Save')))?.trim();
     if (!name) return;
     const device = renameDevice(store, this.device(store), name);
     await this.files.guard(async () => {
-      const progress = progressDialog('Google Drive', 'Saving this device’s settings…');
+      const progress = progressDialog(tr('Google Drive'), tr('Saving this device’s settings…'));
       try {
         const { file, settings } = await readSettingsFile(this.session);
         settings.devices[device.id] = { name, saved: Date.now(), app: APP_VERSION, settings: collectPreferences(store) };
@@ -367,7 +368,7 @@ export class DriveCommands {
       } finally {
         progress.close();
       }
-      this.controller.notify(`Settings saved to Google Drive as “${name}”`);
+      this.controller.notify(tr('Settings saved to Google Drive as “{name}”', { name }));
     });
   }
 
@@ -380,7 +381,7 @@ export class DriveCommands {
     if (!store || !(await this.ready())) return;
     const device = this.device(store);
     await this.files.guard(async () => {
-      const progress = progressDialog('Google Drive', 'Looking for saved settings…');
+      const progress = progressDialog(tr('Google Drive'), tr('Looking for saved settings…'));
       let found;
       try {
         found = await readSettingsFile(this.session);
@@ -391,19 +392,19 @@ export class DriveCommands {
       if (!choice) return;
       if ('delete' in choice) {
         const d = found.settings.devices[choice.delete];
-        if (!(await confirmDialog('Delete saved settings', `Delete the settings saved for “${d.name}” from Google Drive? That device keeps its own settings.`, 'Delete'))) return;
+        if (!(await confirmDialog(tr('Delete saved settings'), tr('Delete the settings saved for “{name}” from Google Drive? That device keeps its own settings.', { name: d.name }), tr('Delete')))) return;
         delete found.settings.devices[choice.delete];
         await writeSettingsFile(this.session, found.file, found.settings);
-        this.controller.notify(`Saved settings for “${d.name}” deleted from Google Drive`);
+        this.controller.notify(tr('Saved settings for “{name}” deleted from Google Drive', { name: d.name }));
         return;
       }
       const d = found.settings.devices[choice.load];
       const failed = applyPreferences(store, d.settings);
       if (failed.length) {
-        this.controller.error = `Some settings from “${d.name}” could not be stored on this device (${failed.length} of them): the browser refused them, perhaps because its storage is full.`;
+        this.controller.error = tr('Some settings from “{name}” could not be stored on this device ({failed} of them): the browser refused them, perhaps because its storage is full.', { name: d.name, failed: failed.length });
         this.controller.onUpdate();
-      } else this.controller.notify(`Settings from “${d.name}” loaded`);
-      const restart = await confirmDialog('Settings loaded', `The settings from “${d.name}” are on this device now. Restart VormCraft to use them all?`, 'Restart now', 'Later');
+      } else this.controller.notify(tr('Settings from “{name}” loaded', { name: d.name }));
+      const restart = await confirmDialog(tr('Settings loaded'), tr('The settings from “{name}” are on this device now. Restart VormCraft to use them all?', { name: d.name }), tr('Restart now'), tr('Later'));
       if (restart && (await this.files.confirmLeave())) location.reload();
     });
   }
@@ -412,30 +413,30 @@ export class DriveCommands {
   menu(): MenuEntry[] {
     if (!this.session.connected) {
       return [
-        { label: 'Connect Google Drive…', run: () => void this.connect() },
+        { label: tr('Connect Google Drive…'), run: () => void this.connect() },
         'separator',
-        { label: 'Save to Google Drive…', run: () => void this.saveAs() },
-        { label: 'Open from Google Drive…', run: () => void this.open() },
+        { label: tr('Save to Google Drive…'), run: () => void this.saveAs() },
+        { label: tr('Open from Google Drive…'), run: () => void this.open() },
         'separator',
-        { label: 'Save This Device’s Settings to Google Drive…', run: () => void this.saveSettings() },
-        { label: 'Load Settings from Google Drive…', run: () => void this.loadSettings() },
+        { label: tr('Save This Device’s Settings to Google Drive…'), run: () => void this.saveSettings() },
+        { label: tr('Load Settings from Google Drive…'), run: () => void this.loadSettings() },
       ];
     }
     const inDrive = this.files.drive !== undefined;
     const folder = this.session.folderUrl;
     return [
-      ...(this.problem ? [{ label: 'Sign in again', run: () => void this.reauthorize() } as MenuEntry, 'separator' as const] : []),
-      ...(inDrive ? [{ label: 'Save to Google Drive', shortcut: 'Ctrl+S', run: () => void this.save() } as MenuEntry] : []),
-      { label: inDrive ? 'Save as a New File in Google Drive…' : 'Save to Google Drive…', run: () => void this.saveAs() },
-      { label: 'Open from Google Drive…', run: () => void this.open() },
+      ...(this.problem ? [{ label: tr('Sign in again'), run: () => void this.reauthorize() } as MenuEntry, 'separator' as const] : []),
+      ...(inDrive ? [{ label: tr('Save to Google Drive'), shortcut: 'Ctrl+S', run: () => void this.save() } as MenuEntry] : []),
+      { label: inDrive ? tr('Save as a New File in Google Drive…') : tr('Save to Google Drive…'), run: () => void this.saveAs() },
+      { label: tr('Open from Google Drive…'), run: () => void this.open() },
       'separator',
-      { label: `${this.autosaveOn ? '✓ ' : ''}Autosave a Copy to Google Drive`, run: () => void this.toggleAutosave() },
-      ...(folder ? [{ label: 'Show the VormCraft Folder in Google Drive', run: () => void openLink(folder) } as MenuEntry] : []),
+      { label: tr('{extra}Autosave a Copy to Google Drive', { extra: this.autosaveOn ? '✓ ' : '' }), run: () => void this.toggleAutosave() },
+      ...(folder ? [{ label: tr('Show the VormCraft Folder in Google Drive'), run: () => void openLink(folder) } as MenuEntry] : []),
       'separator',
-      { label: 'Save This Device’s Settings to Google Drive…', run: () => void this.saveSettings() },
-      { label: 'Load Settings from Google Drive…', run: () => void this.loadSettings() },
+      { label: tr('Save This Device’s Settings to Google Drive…'), run: () => void this.saveSettings() },
+      { label: tr('Load Settings from Google Drive…'), run: () => void this.loadSettings() },
       'separator',
-      { label: `Disconnect ${this.session.email}`, run: () => void this.disconnect() },
+      { label: tr('Disconnect {email}', { email: this.session.email }), run: () => void this.disconnect() },
     ];
   }
 
