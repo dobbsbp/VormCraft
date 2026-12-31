@@ -238,7 +238,7 @@ Unfinished work and known bugs live in `TODO.md`.
 
 ## Releases and compatibility
 - **Steps:**
-  1. `npm run version:set -- x.y.z` (writes package.json, Cargo.toml and tauri.conf.json; `x.y.z-beta.N`
+  1. `npm run version:set -- x.y.z` (writes package.json, Cargo.toml, their lock files and tauri.conf.json; `x.y.z-beta.N`
    for a beta pre-release).
   2. Rename `## Unreleased` in CHANGELOG.md to `## x.y.z`. Check it has no BOM: avoid PowerShell
      `Set-Content`, and use sed or Python.
