@@ -13,6 +13,8 @@
 
 VormCraft is a push/pull 3D modeling program for woodworking, architecture sketches, 3D printing and CAD/CAM handoff. There is no parametric timeline and no constraint solver. You draw on faces, push and pull them, and the model follows. It works much like SketchUp, but it is free and open source. It runs on Windows, on Linux and in the browser.
 
+**🌐 In 14 languages:** English · Bahasa Indonesia · Español · Italiano · Français · Deutsch · Русский · Filipino · 日本語 · 简体中文 · 한국어 · ไทย · Bahasa Melayu · Tiếng Việt ([more about languages](#languages))
+
 ![VormCraft with a spring and a sphere made with Follow Me, and a box with the Scale tool's yellow grip box, under the sky and over the ground](docs/screenshot.jpg)
 
 *A spring (Follow Me round a circle, then `5, 30cm` typed for 5 turns climbing 30 cm each), a sphere (an upright circle on the centre of a flat one), and the Scale tool's grips on a box.*
@@ -173,7 +175,26 @@ Right-click anything to select it and get a menu for it:
 - Works with any Google account: VormCraft is verified by Google.
 
 ### Languages
-- English, Indonesian, Spanish, Italian, French, German, Russian, Filipino, Japanese, Chinese (Simplified), Korean, Thai, Malay and Vietnamese. Choose with the globe button at the top, or in Settings.
+VormCraft is in 14 languages. Choose yours with the globe button at the top: it changes at once, and your design stays open. The first time, VormCraft starts in the language of your computer or browser if it has it.
+
+| Language | In VormCraft | Status |
+| --- | --- | --- |
+| English | English | Original |
+| Indonesian | Bahasa Indonesia | Beta |
+| Spanish | Español | Beta |
+| Italian | Italiano | Beta |
+| French | Français | Beta |
+| German | Deutsch | Beta |
+| Russian | Русский | Beta |
+| Filipino | Filipino | Beta |
+| Japanese | 日本語 | Beta |
+| Chinese (Simplified) | 简体中文 | Beta |
+| Korean | 한국어 | Beta |
+| Thai | ไทย | Beta |
+| Malay | Bahasa Melayu | Beta |
+| Vietnamese | Tiếng Việt | Beta |
+
+- Menus, tools and their hints, messages, Settings and the Library are translated. Search finds things by their English names too, and keyboard shortcuts are the same in every language.
 - Languages marked Beta have not been checked by a speaker yet. **Help → Improve This Translation…** reports a wrong text or tells us you have checked a language; see [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
 ### Graphics and help
