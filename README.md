@@ -11,7 +11,7 @@
   &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a>
 </p>
 
-VormCraft is a push/pull 3D modeling program for woodworking, architecture sketches, 3D printing and CAD/CAM handoff. There is no parametric timeline and no constraint solver. You draw on faces, push and pull them, and the model follows. It works much like SketchUp, but it is free and open source. It runs on Windows, on Linux and in the browser.
+VormCraft is a push/pull 3D modeling program for woodworking, architecture sketches, 3D printing and CAD/CAM handoff. There is no parametric timeline and no constraint solver. You draw on faces, push and pull them, and the model follows. It works much like SketchUp, but it is free and open source. It runs on Windows, on Linux and in the browser, including Safari on a Mac.
 
 **🌐 In 14 languages:** English · Bahasa Indonesia · Español · Italiano · Français · Deutsch · Русский · Filipino · 日本語 · 简体中文 · 한국어 · ไทย · Bahasa Melayu · Tiếng Việt ([more about languages](#languages))
 
@@ -30,7 +30,8 @@ Every version is on the **[Releases page](https://github.com/dobbsbp/VormCraft/r
 | Windows 10 or 11 | `VormCraft_x.y.z_x64-setup.exe` (the installer) |
 | Linux on an Intel or AMD PC | `VormCraft_x.y.z_amd64.AppImage` |
 | Linux on ARM (Raspberry Pi 5, ARM laptops) | `VormCraft_x.y.z_aarch64.AppImage` |
-| Mac, Chromebook, Android tablet or phone, or no install | **[vormcraft.app](https://vormcraft.app)** in Chrome or Edge |
+| Mac (MacBook, iMac, Mac mini) | Nothing to download: open **[vormcraft.app](https://vormcraft.app)** in Safari, Chrome or Edge |
+| Chromebook, Android tablet or phone, or no install | **[vormcraft.app](https://vormcraft.app)** in Chrome or Edge |
 
 Each release lists what changed, and the full history is in [CHANGELOG.md](CHANGELOG.md). Installed copies find new versions by themselves, so you only download once. Test versions (betas, such as `0.6.0-beta.1`) are marked *Pre-release* on the Releases page and are never offered as updates.
 
@@ -53,7 +54,9 @@ chmod +x VormCraft_*.AppImage
 - Google Drive's sign-in is kept in your keyring (GNOME Keyring or KWallet). Without one, you sign in again each time VormCraft starts.
 - The system chooses the graphics card; the Windows app's Graphics card setting is not on Linux yet. **About VormCraft** shows which chip is drawing (and any other in the computer). On Pop!_OS, for example, that follows the graphics mode you choose in the system menu.
 
-**Everywhere else (Android tablets and folding phones, Chromebooks, Mac):** open **https://vormcraft.app** in Chrome or Edge and choose **Install** (Chrome menu → *Add to home screen* / *Install app*). It then opens in its own window like any app, works fully offline, and updates itself, asking before it restarts into a new version. Your models stay on your device (or in your own Google Drive, if you connect it). A keyboard and mouse are recommended for modeling; on a phone or tablet, tap **Viewer** (the eye) to look around a model with touch. In the web version, Save downloads the `.vorm` file (instead of saving over it), and autosave copies are kept in the app's own storage.
+**Mac:** open **https://vormcraft.app** in Safari; there is nothing to install. It is tested and works in Safari on a MacBook with an M5 chip. Other Macs with Apple silicon (M1 and later) and Intel Macs should work the same way with an up-to-date Safari, but have not been tested yet: if yours has a problem, please tell us in [Issues](https://github.com/dobbsbp/VormCraft/issues). Where a shortcut says Ctrl, you can use Cmd (⌘) for most of them. Save downloads the `.vorm` file to your Downloads folder, so save before you close the page.
+
+**Everywhere else (Android tablets and folding phones, Chromebooks):** open **https://vormcraft.app** in Chrome or Edge and choose **Install** (Chrome menu → *Add to home screen* / *Install app*). It then opens in its own window like any app, works fully offline, and updates itself, asking before it restarts into a new version. Your models stay on your device (or in your own Google Drive, if you connect it). A keyboard and mouse are recommended for modeling; on a phone or tablet, tap **Viewer** (the eye) to look around a model with touch. In the web version, Save downloads the `.vorm` file (instead of saving over it), and autosave copies are kept in the app's own storage.
 
 All versions have the same version number and open the same `.vorm` files.
 
