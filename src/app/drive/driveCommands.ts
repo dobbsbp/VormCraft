@@ -101,7 +101,7 @@ export class DriveCommands {
     if (!driveShown()) return false;
     if (!isTauri()) return true;
     try {
-      return (await tauriSignIn().client()) !== null;
+      return await tauriSignIn().available();
     } catch {
       return false;
     }

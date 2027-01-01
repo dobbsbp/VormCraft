@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: native dialogs, reading/writing model files and autosave backups (anywhere the user saves them), showing a saved file in its folder, updates and relaunching.",
+  "description": "Main window: its title and closing, updates and relaunching, and the web links VormCraft opens. Files and Google sign-in go through the app's own commands (files.rs, google.rs), which allow only files the person chose; no fs: or dialog: permission is given on purpose.",
   "windows": [
     "main"
   ],
@@ -9,12 +9,8 @@
     "core:default",
     "core:window:allow-set-title",
     "core:window:allow-destroy",
-    "dialog:allow-open",
-    "dialog:allow-save",
-    "dialog:allow-ask",
     "process:allow-restart",
     "updater:default",
-    "opener:allow-reveal-item-in-dir",
     {
       "identifier": "opener:allow-open-url",
       "allow": [
@@ -32,86 +28,6 @@
         },
         {
           "url": "mailto:info@vormcraft.app*"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-read-text-file",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-read-file",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-write-text-file",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-write-file",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-exists",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-mkdir",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-read-dir",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-stat",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-remove",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
-      "identifier": "fs:allow-rename",
-      "allow": [
-        {
-          "path": "**"
         }
       ]
     }

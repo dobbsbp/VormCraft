@@ -157,8 +157,11 @@ Unfinished work and known bugs live in `TODO.md`.
   - `toolOrder.ts`: palette order.
 - `src-tauri`: the desktop shell (Windows and Linux; platform code behind `#[cfg(windows)]` /
   `#[cfg(target_os = "linux")]`).
-  - Native dialogs, file access, the updater, `launch_file` (a `.vorm` double-clicked in Explorer).
-  - `google.rs`: the loopback sign-in for Drive (token in Credential Manager or the Linux keyring).
+  - `files.rs`: file windows and file access. The page may only use files chosen there; never give it
+    `fs:` or `dialog:` permissions (a test checks).
+  - The updater, `launch_file` (a `.vorm` double-clicked in Explorer).
+  - `google.rs`: all of the Drive sign-in (token in Credential Manager or the Linux keyring). The page
+    only gets access tokens, never the client secret or refresh token.
   - Capabilities in `capabilities/default.json`.
 - Web: `scripts/offline.ts` (Vite plugin: service worker and `version.json`),
   `src/app/webApp.ts`, `public/manifest.webmanifest`.

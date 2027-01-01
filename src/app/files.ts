@@ -1,6 +1,7 @@
 /**
  * File access for the two hosts the app runs in: a browser (file picker + downloads) and the
- * Tauri desktop app (native dialogs, real paths, so Save writes back to the same file).
+ * Tauri desktop app (native dialogs, real paths, so Save writes back to the same file). The
+ * desktop shell shows the dialogs and allows only the files chosen in them (src-tauri/src/files.rs).
  */
 export interface OpenedFile {
   name: string;
@@ -60,8 +61,7 @@ function rememberFolder(path: string): void {
 }
 
 async function tauriHost(): Promise<FileHost> {
-  const dialog = await import('@tauri-apps/plugin-dialog');
-  const fs = await import('@tauri-apps/plugin-fs');
+  const { invoke } = await import('@tauri-apps/api/core');
   const paths = await import('@tauri-apps/api/path');
   /** Where the save picker starts: the given path, else the last folder used, else Documents. */
   const startAt = async (suggestedName: string) => {
@@ -69,42 +69,31 @@ async function tauriHost(): Promise<FileHost> {
     const folder = lastFolder() ?? (await paths.documentDir().catch(() => null));
     return folder ? paths.join(folder, suggestedName) : suggestedName;
   };
+  const read = async (path: string) => ({ name: baseName(path), path, bytes: new Uint8Array(await invoke<ArrayBuffer>('file_read', { path })) });
+  const pick = (filter: FileFilter) => invoke<string | null>('pick_open', { filter });
   return {
     native: true,
     async open(filter) {
-      const path = await dialog.open({ multiple: false, directory: false, filters: [filter] });
-      if (typeof path !== 'string') return null;
-      return { name: baseName(path), path, text: await fs.readTextFile(path) };
+      const path = await pick(filter);
+      if (path === null) return null;
+      const { name, bytes } = await read(path);
+      return { name, path, text: new TextDecoder().decode(bytes) };
     },
     async save(data, suggestedName, filter, path) {
-      const target = path ?? (await dialog.save({ defaultPath: await startAt(suggestedName), filters: [filter] }));
+      // A file the shell does not know as chosen (a design recovered from an older version, say): ask, starting there.
+      const known = path !== undefined && (await invoke<boolean>('file_writable', { path }));
+      const target = known ? path : await invoke<string | null>('pick_save', { start: await startAt(path ?? suggestedName), filter });
       if (!target) return null;
-      if (!path) rememberFolder(target);
-      // Write beside, then replace (as backups do): running out of disk space or a crash mid-write
-      // never leaves the saved file half-written.
-      const temp = `${target}.tmp`;
-      try {
-        if (typeof data === 'string') await fs.writeTextFile(temp, data);
-        else await fs.writeFile(temp, data);
-        await fs.rename(temp, target);
-      } catch (err) {
-        await fs.remove(temp).catch(() => {});
-        throw err;
-      }
+      if (!known) rememberFolder(target);
+      await invoke('file_write', typeof data === 'string' ? new TextEncoder().encode(data) : data, { headers: { path: encodeURIComponent(target) } });
       return { name: baseName(target), path: target };
     },
     async openBinary(filter) {
-      const path = await dialog.open({ multiple: false, directory: false, filters: [filter] });
-      if (typeof path !== 'string') return null;
-      return { name: baseName(path), path, bytes: await fs.readFile(path) };
+      const path = await pick(filter);
+      return path === null ? null : read(path);
     },
-    async readPath(path) {
-      return { name: baseName(path), path, bytes: await fs.readFile(path) };
-    },
-    async reveal(path) {
-      const { revealItemInDir } = await import('@tauri-apps/plugin-opener');
-      await revealItemInDir(path);
-    },
+    readPath: read,
+    reveal: (path) => invoke('file_reveal', { path }),
   };
 }
 

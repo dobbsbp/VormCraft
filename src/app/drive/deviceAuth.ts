@@ -1,6 +1,5 @@
 import { tr } from '../../i18n';
 import { DRIVE_SCOPE, type TokenSource } from './driveApi';
-import { postForm, type TokenReply } from './desktopAuth';
 import type { KeyValueStore } from './driveSession';
 import { SignInNeeded, type GoogleAuth } from './googleAuth';
 import { accessDeniedMessage } from './preview';
@@ -14,6 +13,25 @@ export const KEPT_KEY = 'vormcraft.drive.deviceSignIn';
 /** New codes offered after one runs out (each lasts about half an hour), before giving up. */
 const MAX_CODES = 3;
 const CLOSED = tr('Google sign-in was closed before it finished.');
+
+interface TokenReply {
+  access_token?: string;
+  expires_in?: number;
+  refresh_token?: string;
+  error?: string;
+  error_description?: string;
+}
+
+/** A form posted to one of Google's sign-in endpoints, and its JSON answer (errors come back as JSON too). */
+async function postForm<T = TokenReply>(http: typeof fetch, url: string, form: Record<string, string>): Promise<T> {
+  let r: Response;
+  try {
+    r = await http(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString() });
+  } catch {
+    throw new Error(tr('Google could not be reached. Check the internet connection.'));
+  }
+  return ((await r.json().catch(() => null)) as T | null) ?? ({} as T);
+}
 
 /**
  * VormCraft's client at Google for TVs and devices without a keyboard, from the build

@@ -26,39 +26,17 @@ export async function createBackupStore(folder: () => string | null): Promise<Ba
 }
 
 async function folderStore(chosen: () => string | null): Promise<BackupStore> {
-  const fs = await import('@tauri-apps/plugin-fs');
-  const path = await import('@tauri-apps/api/path');
-  const dir = async () => chosen() ?? (await path.join(await path.appLocalDataDir(), 'Backups'));
-  const file = async (name: string) => path.join(await dir(), name);
+  const { invoke } = await import('@tauri-apps/api/core');
   return {
-    describe: dir,
+    describe: () => invoke('backup_folder', { folder: chosen() }),
     async write(name, text) {
-      const d = await dir();
-      if (!(await fs.exists(d))) await fs.mkdir(d, { recursive: true });
-      // Write beside, then replace: a crash mid-write never leaves a half-written copy.
-      const target = await file(name);
-      const temp = `${target}.tmp`;
-      await fs.writeTextFile(temp, text);
-      await fs.rename(temp, target);
+      const folder = chosen();
+      const headers = { name: encodeURIComponent(name), ...(folder ? { folder: encodeURIComponent(folder) } : {}) };
+      await invoke('backup_write', new TextEncoder().encode(text), { headers });
     },
-    async read(name) {
-      return fs.readTextFile(await file(name));
-    },
-    async remove(name) {
-      const f = await file(name);
-      if (await fs.exists(f)) await fs.remove(f);
-    },
-    async list() {
-      const d = await dir();
-      if (!(await fs.exists(d))) return [];
-      const out: BackupEntry[] = [];
-      for (const e of await fs.readDir(d)) {
-        if (!e.isFile) continue;
-        const info = await fs.stat(await path.join(d, e.name));
-        out.push({ name: e.name, modified: info.mtime ? info.mtime.getTime() : 0 });
-      }
-      return out;
-    },
+    read: async (name) => new TextDecoder().decode(await invoke<ArrayBuffer>('backup_read', { folder: chosen(), name })),
+    remove: (name) => invoke('backup_remove', { folder: chosen(), name }),
+    list: () => invoke('backup_list', { folder: chosen() }),
   };
 }
 

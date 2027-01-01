@@ -1,8 +1,9 @@
 // Desktop shell for the modeler. All modelling happens in the web front end; the shell adds
-// native file dialogs and file access (save/open/export, autosave backups), the updater, opening a
+// native file dialogs and access to the files chosen in them (files.rs), the updater, opening a
 // .vorm file double-clicked in Explorer, choosing which graphics card draws the view (Windows
 // only for now), and Google Drive sign-in (google.rs). On Linux it runs as an AppImage on WebKitGTK.
 
+mod files;
 mod google;
 mod gpu;
 mod window_state;
@@ -17,9 +18,9 @@ struct LaunchFile {
 }
 
 /// The .vorm (or older .benup) file passed on the command line, if it exists. The page reads it
-/// (as bytes: from format 9 a .vorm file is a zip, not text).
+/// (as bytes: from format 9 a .vorm file is a zip, not text) and may save over it.
 #[tauri::command]
-fn launch_file() -> Option<LaunchFile> {
+fn launch_file(app: tauri::AppHandle) -> Option<LaunchFile> {
   let path = std::env::args().skip(1).find(|a| {
     let a = a.to_lowercase();
     a.ends_with(".vorm") || a.ends_with(".benup")
@@ -28,6 +29,8 @@ fn launch_file() -> Option<LaunchFile> {
     return None;
   }
   let name = std::path::Path::new(&path).file_name()?.to_string_lossy().into_owned();
+  // A .benup file is saved as a new .vorm file, never over the old one.
+  files::allow(&app, &path, path.to_lowercase().ends_with(".vorm"));
   Some(LaunchFile { name, path })
 }
 
@@ -130,7 +133,6 @@ pub fn run() {
   webkit_workarounds();
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
-    .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_process::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
@@ -140,13 +142,26 @@ pub fn run() {
       graphics_preference,
       set_graphics_preference,
       gpu::linux_graphics,
-      google::google_client,
-      google::google_authorize,
-      google::google_saved_token,
-      google::google_save_token,
-      google::google_forget_token
+      google::google_available,
+      google::google_sign_in,
+      google::google_renew,
+      google::google_sign_out,
+      files::pick_open,
+      files::pick_save,
+      files::pick_folder,
+      files::file_writable,
+      files::file_read,
+      files::file_write,
+      files::file_reveal,
+      files::backup_folder,
+      files::backup_write,
+      files::backup_read,
+      files::backup_remove,
+      files::backup_list
     ])
     .setup(|app| {
+      // Before the window: the page asks for files as soon as it loads.
+      app.manage(files::load(app.handle()));
       // The main window is made here (not in tauri.conf.json) so the graphics card choice can be
       // passed to WebView2 when it starts.
       // It opens hidden and is shown once put back as it was last left (window_state.rs), so it

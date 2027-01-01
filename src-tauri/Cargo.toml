@@ -17,12 +17,20 @@ serde_json = "1"
 [dependencies]
 tauri = { version = "2.12.5", features = [] }
 tauri-plugin-dialog = "2"
-tauri-plugin-fs = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+percent-encoding = "2"
+
+# Google Drive sign-in (google.rs). reqwest and rustls as the updater has them, so they are not built twice.
+base64 = "0.22"
+getrandom = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+sha2 = "0.10"
+url = "2"
 
 # Where the Google Drive sign-in is kept: Windows Credential Manager, or the Secret Service
 # (GNOME Keyring, KWallet) on Linux.

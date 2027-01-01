@@ -55,15 +55,11 @@ CHANGELOG.md when it ships.
     items built with cuts, such as the Bathtub, place with no errors). Ready to release.
 
 ## Unfinished / planned
+- **Next (decided January 2027):** sun and shadows (see Views), then the Components panel (phase 1 of
+  Components).
+- **Try by hand before the next release:** Google Drive sign-in, renewal after a restart and Disconnect
+  in the desktop app, now all done in `google.rs`; the file windows on Linux.
 - **After 1.0, from the code review of 0.9.0 (November 2026):**
-  - Desktop file access is allowed everywhere (`"path": "**"` for every `fs:` permission in
-    `src-tauri/capabilities/default.json`). Narrow it: files picked in a dialog are allowed by
-    Tauri anyway; the backup folder, a double-clicked `.vorm` and the older-format backup beside
-    an opened file need their own handling (narrow Rust commands or runtime scopes). Test in the
-    installed app on Windows and Linux.
-  - Desktop Drive sign-in hands the client secret and the refresh token to the page
-    (`google.rs` → `desktopAuth.ts`). Move the code exchange and token refresh into
-    `google.rs`, so the page only ever holds short-lived access tokens.
   - Every `viewer.refresh()` rebuilds the display data of every group, even untouched ones
     (`Viewer.rebuildLayers`). Cache each group's display data and buffers, rebuilt only when that
     group changes. Needs a change counter on `Model` that every change bumps (missing one would

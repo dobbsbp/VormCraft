@@ -4,6 +4,11 @@ What changed in each version of VormCraft. The section for a version is also sho
 update prompt, so it is written for people using the app: plain sentences and "- " bullets, no
 bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 
+## Unreleased
+
+- The Windows and Linux apps are safer: VormCraft can now open and save only the files you choose, instead of any file on the computer.
+- Google Drive in the Windows and Linux apps: your lasting sign-in now stays in a protected part of the app. You stay signed in.
+
 ## 1.0.3
 
 VormCraft now speaks 14 languages.

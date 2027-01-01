@@ -122,9 +122,9 @@ export function showSettingsDialog(current: Settings, ctx: SettingsContext): Pro
   const useDefault = form.querySelector<HTMLButtonElement>('button[value="default"]')!;
   browse.disabled = useDefault.disabled = !desktop;
   browse.addEventListener('click', async () => {
-    const dialog = await import('@tauri-apps/plugin-dialog');
-    const picked = await dialog.open({ directory: true, multiple: false, defaultPath: folder ?? undefined, title: tr('Folder for autosaved backups') });
-    if (typeof picked === 'string') {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const picked = await invoke<string | null>('pick_folder', { start: folder, title: tr('Folder for autosaved backups') });
+    if (picked !== null) {
       folder = picked;
       input('folder').value = picked;
     }
