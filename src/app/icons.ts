@@ -17,6 +17,8 @@ export const ICONS = {
   perspective: svg('<path d="M3 5h18M3 19h18" /><path d="M3 5l9 7 9-7M3 19l9-7 9 7" stroke-width="1"/>'),
   parallel: svg('<path d="M3 6h18M3 12h18M3 18h18"/><path d="M7 4v16M17 4v16" stroke-width="1"/>'),
   scenes: svg('<rect x="3" y="7" width="18" height="13" rx="1.5"/><path d="M6 7V4h12v3M9 4V2.5h6V4"/><path d="m10 11 5 2.5-5 2.5Z" fill="currentColor"/>'),
+  // Two cubes alike (components: linked copies).
+  components: svg('<path d="m7.5 2.5 4.5 2.3v4.9L7.5 12 3 9.7V4.8Z"/><path d="m3 4.8 4.5 2.3L12 4.8M7.5 7.1V12"/><path d="m16.5 12 4.5 2.3v4.9l-4.5 2.3-4.5-2.3v-4.9Z"/><path d="m12 14.3 4.5 2.3 4.5-2.3M16.5 16.6v4.9"/>'),
   // Three sheets stacked (tags: layers of the model).
   tags: svg('<path d="m12 3 9 4.5-9 4.5-9-4.5Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>'),
   // A clock with an arrow running back round it.

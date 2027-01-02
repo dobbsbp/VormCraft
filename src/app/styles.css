@@ -875,6 +875,30 @@ body {
   font-size: 12px;
 }
 
+.panel-field.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.panel-field.stacked > span:first-child,
+.panel-field.sort-field > span:first-child {
+  width: auto;
+}
+
+.panel-field.stacked input[type='text'] {
+  flex: none;
+}
+
+.panel-field textarea {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 6px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 3px;
+  resize: vertical;
+}
+
 .panel-field input[type='text'] {
   min-width: 0;
   flex: 1;
@@ -2484,4 +2508,104 @@ body.viewer-mode .scene-tab {
   .modal.backdrop-dialog {
     margin: auto auto 16px;
   }
+}
+
+/* The Components panel: a picture, the name and the numbers, with its buttons underneath. */
+.component-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.component-row {
+  padding: 6px 0;
+  border-top: 1px solid var(--chrome-border);
+}
+
+.component-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.component-pick:hover {
+  background: var(--button-hover);
+}
+
+.component-pick[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.component-thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+
+.component-text {
+  min-width: 0;
+}
+
+.component-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.component-facts {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.component-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0 6px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.component-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.component-action {
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.component-action:hover:not(:disabled) {
+  background: var(--button-hover);
+}
+
+.component-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.component-row .scene-rename {
+  width: 100%;
+  box-sizing: border-box;
 }

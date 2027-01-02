@@ -1,4 +1,4 @@
-import type { LibraryItem, LibraryParam, ParamValues } from './catalog';
+import type { LibraryItem, LibraryOpening, LibraryParam, ParamValues } from './catalog';
 import type { LibraryPart } from './kit';
 
 /**
@@ -65,6 +65,17 @@ export function itemSource(item: LibraryItem, variant: string | undefined, value
   if (!values || !isCustomised(item, variant, values)) return base;
   const set = (item.params ?? []).filter((p) => paramShown(p, values)).map((p) => `${p.id}=${short(values[p.id])}`);
   return `${base}:custom:${set.join(',')}`;
+}
+
+/** How the item behind a source (`itemSource`) is placed: whether it hangs, and the opening it cuts. */
+export function placingOf(items: readonly LibraryItem[], source: string): { hangs?: boolean; opening?: LibraryOpening } {
+  const [id, ...rest] = source.replace(/^library:/, '').split(':');
+  const item = items.find((i) => i.id === id);
+  if (!item) return {};
+  const custom = rest.indexOf('custom');
+  const variant = rest.length && custom !== 0 ? rest[0] : undefined;
+  const given = custom < 0 ? undefined : Object.fromEntries((rest[custom + 1] ?? '').split(',').map((x) => x.split('=')).map(([k, v]) => [k, Number(v)]));
+  return { hangs: item.hangs, opening: item.opening?.(variant, given && paramValues(item, variant, given)) };
 }
 
 /**

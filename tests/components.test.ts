@@ -152,11 +152,26 @@ describe('components (linked copies)', () => {
     expect(Math.abs(volume(groupOf(h, b).model))).toBeCloseTo(1e6, 3);
   });
 
-  it('renaming one copy renames the component; erasing every copy forgets it', () => {
+  it('a copy can have a name of its own; renaming the component renames the others; erasing every copy forgets it', () => {
     const h = component();
-    const [a] = copies(h, [300, 0, 0]);
-    h.controller.renameGroup(a, 'Stool');
-    expect(groupOf(h, h.id).name).toBe('Stool');
+    const [a, b] = copies(h, [300, 0, 0], [600, 0, 0]);
+    const cid = groupOf(h, a).component!.id;
+    h.controller.renameGroup(a, 'By the window');
+    expect([h.id, a, b].map((x) => groupOf(h, x).name)).toEqual(['Component 1', 'By the window', 'Component 1']);
+    h.controller.renameComponent(cid, 'Stool');
+    expect([h.id, a, b].map((x) => groupOf(h, x).name)).toEqual(['Stool', 'By the window', 'Stool']);
+    // Kept through an edit inside another copy, and in the file.
+    h.controller.enterGroup(h.id);
+    raiseTop(h, [50, 50, 100], 20);
+    h.controller.exitGroup();
+    const again = parseDocument(serializeDocument(h.doc));
+    expect([h.id, a, b].map((x) => again.groups.get(x)!.name)).toEqual(['Stool', 'By the window', 'Stool']);
+    expect(again.groups.components.get(cid)!.name).toBe('Stool');
+    h.controller.selection.set([], [], [], [a]);
+    h.controller.makeUnique();
+    expect(groupOf(h, a).name).toBe('By the window');
+    h.controller.selection.set([], [], [], [b]);
+    h.controller.deleteSelection();
     h.controller.selection.set([], [], [], [h.id, a]);
     h.controller.deleteSelection();
     expect(h.doc.groups.components.size).toBe(0);

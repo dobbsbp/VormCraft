@@ -33,6 +33,8 @@ export default defineConfig({
             { name: 'vendor', test: /node_modules[\\/]/ },
             // Our geometry kernel apart from the app shell, which outgrew 500 kB with it.
             { name: 'kernel', test: /[\\/]src[\\/]core[\\/]/ },
+            // The document and the tools likewise (January 2027).
+            { name: 'tools', test: /[\\/]src[\\/](?:doc|tools)[\\/]/ },
           ],
         },
       },

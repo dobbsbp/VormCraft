@@ -1,11 +1,11 @@
 import { add, scale, sub, type Vec3 } from '../core/math/vec3';
 import { facesWithCurveEdges, isSoftEdge } from '../core/model/surfaces';
-import { Model, type FaceId } from '../core/model/Model';
+import { Model, type FaceId, type MaterialId } from '../core/model/Model';
 import { applyAffine, composeAffine, IDENTITY, rotation, translation, type Affine } from '../core/ops/transform';
 import { modelBounds, transformModel } from '../core/ops/group';
 import type { Document } from '../doc/Document';
 import { cutOpening } from '../core/ops/opening';
-import type { GroupId } from '../doc/Groups';
+import type { ComponentDef, ComponentId, GroupId } from '../doc/Groups';
 import type { MaterialFields } from '../doc/Materials';
 import type { InferenceHints, Preview, Snap, Tool, ToolContext, ToolEvent } from './types';
 import { lineColor } from './LineTool';
@@ -23,11 +23,23 @@ export interface Placeable {
    * again adds another copy of that component instead of all its geometry again.
    */
   source?: string;
+  /** Another copy of this component of the design (`parts` are then its own, for the outline). */
+  component?: ComponentId;
   /**
    * Doors and windows: placed on a wall, the item turns to face out of it, sits in the middle of
    * its thickness `sill` above the floor, and cuts this opening through it.
    */
   opening?: { width: number; height: number; sill: number };
+}
+
+/** A component of the design, to place another copy of: its parts that show, in its own coordinates. */
+export function componentPlaceable(def: ComponentDef): Omit<Placeable, 'parts'> & { parts: { name: string; model: Model; material?: MaterialId }[] } {
+  const hidden = new Set<number>();
+  for (const p of def.parts) if (p.hidden || (p.parent !== null && hidden.has(p.parent))) hidden.add(p.key);
+  // Unpainted parts show the paint of the part around them.
+  const paint = new Map<number, MaterialId | undefined>();
+  for (const p of def.parts) paint.set(p.key, p.material ?? (p.parent === null ? undefined : paint.get(p.parent)));
+  return { name: def.name, component: def.id, parts: def.parts.filter((p) => !hidden.has(p.key)).map((p) => ({ name: p.name, model: p.model, material: paint.get(p.key) })) };
 }
 
 /** A wall face under the cursor: whose geometry it is, the face, and the opening's bottom middle on it. */
@@ -66,6 +78,14 @@ const FRAME_PREVIEW_DEPTH = 50;
  * materials, else added. Returns the new group.
  */
 export function insertPlaceable(doc: Document, p: Placeable, a: Affine): GroupId {
+  if (p.component !== undefined) {
+    const around = doc.editing === null ? undefined : doc.groups.instanceOf(doc.editing);
+    if (around?.component?.id === p.component) throw new Error(tr('A component cannot hold a copy of itself'));
+    const id = doc.groups.addInstance(p.component, doc.editing, a);
+    // Components cannot hold components yet: inside one it is a plain group.
+    if (around) delete doc.groups.get(id)!.component;
+    return id;
+  }
   if (p.source !== undefined) {
     // The component's own coordinates start at the item's lowest corner.
     const corner = translation(modelBounds(p.parts.map((x) => x.model))?.min ?? [0, 0, 0]);

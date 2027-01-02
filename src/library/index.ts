@@ -1,6 +1,6 @@
 export * from './catalog';
 export { PAINTS, paintFields, part, Part, type LibraryPart, type Paint, type PaintFields } from './kit';
-export { customisable, isCustomised, itemSource, paramShown, paramValues, presetValues } from './params';
+export { customisable, isCustomised, itemSource, paramShown, paramValues, placingOf, presetValues } from './params';
 export { HOUSEHOLD } from './household';
 export { BUILDING } from './building';
 export { searchLibrary, type LibraryHit } from './search';

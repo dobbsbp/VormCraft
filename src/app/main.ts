@@ -16,6 +16,7 @@ import { bindingFor, KEY_BINDINGS, withShortcut } from './keymap';
 import { MaterialsPanel } from './materialsPanel';
 import { ScenePlayer } from './scenePlayer';
 import { ScenesPanel } from './scenesPanel';
+import { ComponentsPanel } from './componentsPanel';
 import { TagsPanel } from './tagsPanel';
 import { LibraryPanel } from './libraryPanel';
 import { showText3DDialog, text3dPlaceable } from './text3dDialog';
@@ -155,7 +156,11 @@ async function start(): Promise<void> {
   const player = new ScenePlayer(controller);
   const scenes = new ScenesPanel(document.getElementById('scenes-panel')!, controller, player);
   player.onChange = () => update();
-  const info = new EntityInfoPanel(document.getElementById('info-panel')!, controller);
+  const info = new EntityInfoPanel(document.getElementById('info-panel')!, controller, (id) => {
+    togglePanel('components', true);
+    components.show(id);
+  });
+  const components = new ComponentsPanel(document.getElementById('components-panel')!, controller);
   const tags = new TagsPanel(document.getElementById('tags-panel')!, controller);
   const library = new LibraryPanel(document.getElementById('library-panel')!, controller, () => files.openDesignFile());
   const history = new HistoryPanel(
@@ -313,6 +318,7 @@ async function start(): Promise<void> {
     materials.render();
     scenes.render();
     tags.render();
+    components.render();
     info.render();
     history.render();
     const viewing = controller.previewing ? controller.doc.versions.get(controller.previewing.id) : undefined;
@@ -336,6 +342,7 @@ async function start(): Promise<void> {
       setIcon(viewButtons.projection, viewer.projection === 'parallel' ? ICONS.parallel : ICONS.perspective);
       viewButtons.projection.title = viewer.projection === 'parallel' ? tr('Parallel projection (click for perspective)') : tr('Perspective (click for parallel projection)');
       viewButtons.scenes.setAttribute('aria-pressed', String(scenes.isOpen));
+      viewButtons.components.setAttribute('aria-pressed', String(components.isOpen));
       viewButtons.tags.setAttribute('aria-pressed', String(tags.isOpen));
       viewButtons.library.setAttribute('aria-pressed', String(library.isOpen));
     }
@@ -413,7 +420,7 @@ async function start(): Promise<void> {
   };
 
   // One side panel at a time.
-  const panels = { materials, scenes, tags, info, history, library };
+  const panels = { materials, scenes, tags, components, info, history, library };
   const togglePanel = (which: keyof typeof panels, open = !panels[which].isOpen) => {
     // The Materials window floats, so it stays open beside the side panels.
     if (which !== 'materials') for (const [k, p] of Object.entries(panels)) if (k !== which && k !== 'materials' && open) p.toggle(false);
@@ -439,6 +446,7 @@ async function start(): Promise<void> {
   const toggleMaterials = () => togglePanel('materials');
   const toggleScenes = () => togglePanel('scenes');
   const toggleTags = () => togglePanel('tags');
+  const toggleComponents = () => togglePanel('components');
   const toggleLibrary = () => togglePanel('library');
   const showEntityInfo = () => togglePanel('info', true);
   const keep: KeepActions = {
@@ -563,6 +571,7 @@ async function start(): Promise<void> {
     },
     toggleScenes,
     toggleTags,
+    toggleComponents,
     viewsMenu: (anchor) => {
       const r = anchor.getBoundingClientRect();
       menu.open(
@@ -865,6 +874,7 @@ interface ViewActions {
   toggleScenes(): void;
   /** The Tags panel: show and hide groups by tag (layers). */
   toggleTags(): void;
+  toggleComponents(): void;
   /** All the standard views (right-click on the Views button) and the face styles, as menus under their toolbar buttons. */
   viewsMenu(anchor: HTMLElement): void;
   styleMenu(anchor: HTMLElement): void;
@@ -892,6 +902,7 @@ interface ViewButtons {
   projection: HTMLButtonElement;
   scenes: HTMLButtonElement;
   tags: HTMLButtonElement;
+  components: HTMLButtonElement;
   history: HTMLButtonElement;
   library: HTMLButtonElement;
 }
@@ -1005,6 +1016,8 @@ function commandList(viewer: Viewer, controller: ToolController, files: FileComm
     { id: 'shapes:separate', name: tr('Make Separate Solid'), keywords: ['shapes', 'separate', 'split', 'bump', 'detach', 'part', 'cut off', 'solid', 'group'], run: () => controller.separateSelection() },
     { id: 'group:make', name: tr('Make Group'), keywords: ['group', 'combine'], shortcut: 'Ctrl+G', run: () => controller.makeGroup() },
     { id: 'component:make', name: tr('Make Component'), keywords: ['component', 'linked', 'copies', 'instance', 'block'], run: () => controller.makeComponent() },
+    { id: 'component:copies', name: tr('Select All Copies'), keywords: ['component', 'instances', 'same', 'linked'], run: () => (controller.selectedComponents().size ? controller.selectCopies([...controller.selectedComponents()]) : controller.notify(tr('Select a component first'))) },
+    { id: 'components:panel', name: tr('Components'), keywords: ['component', 'copies', 'list', 'in this design', 'replace', 'instances', 'blocks'], run: view.toggleComponents },
     { id: 'component:unique', name: tr('Make Unique'), keywords: ['component', 'unlink', 'unique', 'copy'], run: () => controller.makeUnique() },
     { id: 'section:cut', name: tr('Section Cut On/Off'), keywords: ['section', 'cut', 'plane', 'inside'], run: () => controller.toggleSectionCut() },
     { id: 'section:reverse', name: tr('Reverse Section Cut'), keywords: ['section', 'cut', 'flip'], run: () => controller.reverseSection() },
@@ -1432,6 +1445,8 @@ function buildToolbar(viewer: Viewer, controller: ToolController, files: FileCom
   bar.append(scenes);
   const tags = iconButton(ICONS.tags, tr('Tags (layers): show and hide groups together'), view.toggleTags);
   bar.append(tags);
+  const components = iconButton(ICONS.components, tr('Components in this design: select, place, replace and rename linked copies'), view.toggleComponents);
+  bar.append(components);
   const history = iconButton(ICONS.history, tr('History: earlier versions of this design'), keep.toggleHistory);
   bar.append(history);
   sep();
@@ -1451,7 +1466,7 @@ function buildToolbar(viewer: Viewer, controller: ToolController, files: FileCom
   const showBar = iconButton(ICONS.expandDown, tr('Show the top bar'), view.toggleTopBar);
   showBar.classList.add('toolbar-show');
   bar.append(hide, showBar);
-  const viewButtons: ViewButtons = { views: viewsButton, style, projection, scenes, tags, history, library: libraryButton };
+  const viewButtons: ViewButtons = { views: viewsButton, style, projection, scenes, tags, components, history, library: libraryButton };
   fitToolbar(bar);
   return { undoButton, redoButton, materialsButton, viewButtons, driveButton };
 }

@@ -2,6 +2,7 @@ import { faceArea } from '../core/check/measure';
 import { describeSolid, solidReport, volumeLines, type SolidReport } from '../core/check/solid';
 import { distance } from '../core/math/vec3';
 import { modelBounds } from '../core/ops/group';
+import type { ComponentId } from '../doc/Groups';
 import type { ToolController } from '../tools/ToolController';
 import { formatArea, formatLength, formatLengths, formatVolume } from '../tools/units';
 import { counted } from '../i18n/counts';
@@ -25,6 +26,8 @@ export class EntityInfoPanel {
   constructor(
     private readonly root: HTMLElement,
     private readonly controller: ToolController,
+    /** Show a component in the Components panel. */
+    private readonly showComponent: (id: ComponentId) => void = () => {},
   ) {}
 
   get isOpen(): boolean {
@@ -43,7 +46,7 @@ export class EntityInfoPanel {
     const sel = c.selection;
     const key = JSON.stringify([[...sel.faces], [...sel.edges], [...sel.points], [...sel.groups], sel.guides.size, sel.labels.size, c.revision, c.doc.editing]);
     if (key === this.shown) return;
-    if (this.shown && this.root.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return;
+    if (this.shown && this.root.contains(document.activeElement) && (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement)) return;
     this.shown = key;
 
     const close = el('button', { type: 'button', className: 'panel-close', title: tr('Close'), ariaLabel: tr('Close entity info') }, '×');
@@ -91,6 +94,22 @@ export class EntityInfoPanel {
     return el('label', { className: 'panel-field' }, el('span', {}, tr('Tag')), select);
   }
 
+  /** A copy's component: its name and description, to change for every copy. */
+  private componentRows(id: ComponentId | undefined): HTMLElement[] {
+    const c = this.controller;
+    const def = id === undefined ? undefined : c.doc.groups.components.get(id);
+    if (!def) return [];
+    const name = el('input', { type: 'text', value: def.name, spellcheck: false, title: tr('The component’s name. Copies have it too, unless they were given a name of their own.') });
+    const about = el('textarea', { value: def.description ?? '', rows: 2, placeholder: tr('What it is for (optional)') });
+    for (const field of [name, about]) field.addEventListener('keydown', (e) => e.stopPropagation());
+    name.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') name.blur();
+    });
+    name.addEventListener('change', () => (name.value.trim() ? c.renameComponent(def.id, name.value) : (name.value = def.name)));
+    about.addEventListener('change', () => c.describeComponent(def.id, about.value));
+    return [el('label', { className: 'panel-field stacked' }, el('span', {}, tr('Component')), name), el('label', { className: 'panel-field stacked' }, el('span', {}, tr('Description')), about)];
+  }
+
   private materialName(id: string | undefined): string {
     return id === undefined ? tr('Default') : (this.controller.doc.materials.get(id)?.name ?? tr('Default'));
   }
@@ -124,9 +143,16 @@ export class EntityInfoPanel {
         unique.addEventListener('click', () => c.makeUnique());
         buttons.push(unique);
       }
+      if (g.component) {
+        const { id: cid } = g.component;
+        const show = el('button', { type: 'button', className: 'panel-button' }, tr('Show in Components'));
+        show.addEventListener('click', () => this.showComponent(cid));
+        buttons.push(show);
+      }
       out.push(
         el('p', { className: 'panel-note' }, g.component ? tr('Component: {copies|the only copy|# linked copies (editing one changes them all)}', { copies }) : tr('Group')),
         el('label', { className: 'panel-field' }, el('span', {}, tr('Name')), name),
+        ...this.componentRows(g.component?.id),
         this.row(tr('Contents'), [tr('{n|# face|# faces}', { n: faces }), tr('{n|# edge|# edges}', { n: edges }), sub.length > 1 ? tr('{n|# group|# groups} inside', { n: sub.length - 1 }) : ''].filter(Boolean).join(', ')),
         this.row(tr('Size'), b ? formatLengths(b.max.map((x, i) => x - b.min[i]), ' × ') : tr('empty')),
         ...this.volumeRows([{ name: g.name, volume: this.groupVolume(id) }]),

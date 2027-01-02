@@ -6,10 +6,13 @@ bold or other formatting (versions up to 0.2.0 show the notes as plain text).
 
 ## Unreleased
 
-Sun and shadows, and a safer desktop app.
+Sun and shadows, a Components panel, and a safer desktop app.
 
 - New: shadows. Switch them on in the Style menu, then choose Sun and shadows to set the time, the date, the place and which way north is. The sun stands where it really would, and glass lets the light through.
 - Shadows are saved with the design, and each scene remembers its own, so you can show a morning and an evening view.
+- New: the Components panel lists every component in your design, with a picture and the number of copies. Click one to select all its copies, double-click to edit it, or place another copy, rename it or delete it.
+- Replace: put a component in place of whatever is selected. Each one keeps where it stands, how it is turned and its size.
+- A copy of a component can now have a name of its own, and a component can have a description. Both are in Entity Info.
 - The Windows and Linux apps are safer: VormCraft can now open and save only the files you choose, instead of any file on the computer.
 - Google Drive in the Windows and Linux apps: your lasting sign-in now stays in a protected part of the app. You stay signed in.
 

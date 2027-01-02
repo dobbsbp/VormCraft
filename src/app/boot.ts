@@ -36,6 +36,7 @@ function translatePage(): void {
   label('materials-panel', tr('Materials'));
   label('scenes-panel', tr('Scenes'));
   label('tags-panel', tr('Tags'));
+  label('components-panel', tr('Components'));
   label('library-panel', tr('Library'));
   label('info-panel', tr('Entity Info'));
   label('history-panel', tr('History'));

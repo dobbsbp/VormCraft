@@ -2,6 +2,7 @@ import type { MaterialId } from '../core/model/Model';
 import { Model } from '../core/model/Model';
 import { modelBounds, transformModel } from '../core/ops/group';
 import { composeAffine, invertAffine, translation, type Affine } from '../core/ops/transform';
+import { sub, type Vec3 } from '../core/math/vec3';
 import { Tags, type TagId } from './Tags';
 import { tr } from '../i18n';
 
@@ -31,6 +32,8 @@ export interface ComponentDef {
   name: string;
   /** Parents before the parts inside them; `parts[0]` is the component's own geometry. */
   parts: ComponentPart[];
+  /** What it is for, in the designer's words. */
+  description?: string;
   /** Where it came from, such as a Library item, so placing that again reuses it. */
   source?: string;
 }
@@ -41,6 +44,7 @@ export interface ComponentDef {
  */
 export interface Group {
   readonly id: GroupId;
+  /** A component's copy has the component's name unless it was given one of its own. */
   name: string;
   parent: GroupId | null;
   model: Model;
@@ -227,18 +231,42 @@ export class Groups {
     if (!def) throw new Error(tr('That component no longer exists'));
     const cid = this.nextComponentId++;
     const name = this.uniqueComponentName(def.name);
-    this.components.set(cid, { id: cid, name, parts: def.parts.map((p) => ({ ...p, model: p.model.clone() })) });
+    this.components.set(cid, { id: cid, name, parts: def.parts.map((p) => ({ ...p, model: p.model.clone() })), ...(def.description ? { description: def.description } : {}) });
     g.component = { id: cid, place: g.component.place };
-    g.name = name;
+    if (g.name === def.name) g.name = name;
     return cid;
   }
 
-  /** Rename a component and every instance of it. */
+  /** Rename a component, and its instances but for those given a name of their own. */
   renameComponent(cid: ComponentId, name: string): void {
     const def = this.components.get(cid);
     if (!def) return;
+    for (const g of this.instances(cid)) if (g.name === def.name) g.name = name;
     def.name = name;
-    for (const g of this.instances(cid)) g.name = name;
+  }
+
+  /**
+   * Put a component in place of a group, which keeps its id and tag. An instance keeps how it is
+   * turned, sized and mirrored (and a name of its own); either way the middle of the new one's base
+   * goes where the middle of the old one's was.
+   */
+  replaceWith(id: GroupId, cid: ComponentId): void {
+    const g = this.items.get(id);
+    const def = this.components.get(cid);
+    if (!g) throw new Error(tr('That group no longer exists'));
+    if (!def) throw new Error(tr('That component no longer exists'));
+    const base = (models: Model[]): Vec3 => {
+      const b = modelBounds(models);
+      return b ? [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, b.min[2]] : [0, 0, 0];
+    };
+    const was = g.component && this.components.get(g.component.id);
+    const from = base(was ? was.parts.map((p) => p.model) : this.subtree(id).map((x) => x.model));
+    const shift = translation(sub(from, base(def.parts.map((p) => p.model))));
+    if (!was || g.name === was.name) g.name = def.name;
+    g.component = { id: cid, place: g.component ? composeAffine(g.component.place, shift) : shift };
+    if (def.parts[0].material === undefined) delete g.material;
+    else g.material = def.parts[0].material;
+    this.rebuild(id);
   }
 
   /** Forget components that no longer have any instances. */

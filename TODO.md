@@ -55,9 +55,8 @@ CHANGELOG.md when it ships.
     items built with cuts, such as the Bathtub, place with no errors). Ready to release.
 
 ## Unfinished / planned
-- **Next (decided January 2027):** the Components panel (phase 1 of Components).
-- **Try by hand before the next release:** Google Drive sign-in, renewal after a restart and Disconnect
-  in the desktop app, now all done in `google.rs`; the file windows on Linux.
+- **Try by hand before the next release:** the file windows on Linux (Google Drive in the new desktop
+  code was tried by the maintainer in January 2027 and works).
 - **After 1.0, from the code review of 0.9.0 (November 2026):**
   - Every `viewer.refresh()` rebuilds the display data of every group, even untouched ones
     (`Viewer.rebuildLayers`). Cache each group's display data and buffers, rebuilt only when that
@@ -90,22 +89,13 @@ CHANGELOG.md when it ships.
   - Size versions for more items.
 - **Components (plan of November 2026, for after 1.0).** Today: Make Component, Make Unique,
   Edit Component, Explode, linked Move/Rotate copies and Library items, Entity Info's copy count,
-  each definition saved once (format 8). Missing: any way to see the components in a design.
-  - **Decided:** a copy has a name of its own as well as the component's name (as in SketchUp).
-    Renaming the component renames it everywhere; renaming a copy names only that copy, and
-    Entity Info shows both. Needs a format change (copy names saved apart from the component's).
+  each definition saved once (format 8), and the Components panel.
   - **Decided: Components panel versus Library.** The Library is what you can bring
     in to any design (built-in items, later My Library); the Components panel is what is in this
     design (made with Make Component, placed from the Library, or imported). Library items placed
     in the design are listed, marked "Library", with a filter to hide them. "Add to My Library"
     on a component saves it for other designs; My Library (below) is where saved ones live.
-  - **Phase 1, Components panel ("In this design"):** a row per component with a picture (the
-    Library's thumbnail renderer, kept until it changes), name, copies and faces; search; sort by
-    name, copies or faces. Hover highlights its copies; click selects every copy (also Select All
-    Copies on the right-click menu); double-click edits it. Place copy (PlaceTool), Replace
-    selected with this (each copy keeps its placement; one undo step), Rename, Delete (every copy,
-    asks first with the count). Entity Info: "Show in Components", a Description (format change).
-    Tests for select, replace, delete and undo, with solids kept solid.
+  - **Phase 1, Components panel:** built January 2027 (see SPEC).
   - **Phase 2, Outliner and editing:** a tree of groups and components (with copy counts and
     what is inside); click selects, double-click edits, rename inline, an eye to hide. "Hide rest
     of model" next to the Close badge while editing (today it is only faded).

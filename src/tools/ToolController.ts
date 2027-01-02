@@ -5,7 +5,7 @@ import { erase } from '../core/ops/erase';
 import { inheritMaterials, unpaintMaterial } from '../core/ops/materials';
 import type { Document, DocumentSnapshot } from '../doc/Document';
 import type { DisplayUnits } from '../doc/Units';
-import type { Group, GroupId } from '../doc/Groups';
+import type { ComponentId, Group, GroupId } from '../doc/Groups';
 import type { TagId } from '../doc/Tags';
 import type { VersionKind } from '../doc/Versions';
 import { openVersion, recordVersion } from '../io/versions';
@@ -103,6 +103,19 @@ export function hiddenTotal(c: HiddenCount): number {
 }
 
 /** One Hide still hiding something (`ToolController.hideSets`). */
+/** A component as the Components panel lists it. */
+export interface ComponentRow {
+  id: ComponentId;
+  name: string;
+  description: string;
+  /** Placed from the Library. */
+  library: boolean;
+  faces: number;
+  copies: number;
+  /** How many of the copies are hidden. */
+  hidden: number;
+}
+
 export interface HideSet {
   id: HideSetId;
   /** When it was hidden (ms since 1970); null for things hidden before hides were told apart. */
@@ -1873,11 +1886,142 @@ export class ToolController {
       this.onUpdate();
       return;
     }
+    // A component's copy gets a name of its own (the component's: renameComponent).
     this.editDocument(tr('Rename group'), () => {
       const g = this.doc.groups.get(id);
-      if (g?.component) this.doc.groups.renameComponent(g.component.id, name.trim());
-      else if (g) g.name = name.trim();
+      if (g) g.name = name.trim();
     });
+  }
+
+  /** The components in the design, for the Components panel. */
+  componentRows(): ComponentRow[] {
+    const { groups } = this.doc;
+    const use = new Map<ComponentId, { copies: number; hidden: number }>();
+    for (const g of groups.items.values()) {
+      if (!g.component) continue;
+      const n = use.get(g.component.id) ?? { copies: 0, hidden: 0 };
+      n.copies++;
+      if (groups.isHidden(g.id)) n.hidden++;
+      use.set(g.component.id, n);
+    }
+    return [...groups.components.values()].map((d) => ({
+      id: d.id,
+      name: d.name,
+      description: d.description ?? '',
+      library: d.source?.startsWith('library:') ?? false,
+      faces: d.parts.reduce((n, p) => n + p.model.faces.size, 0),
+      ...(use.get(d.id) ?? { copies: 0, hidden: 0 }),
+    }));
+  }
+
+  /** The component whose copies are outlined while it is pointed at in the Components panel. */
+  private hinted: ComponentId | null = null;
+
+  hintComponent(id: ComponentId | null): void {
+    if (id === this.hinted) return;
+    this.hinted = id;
+    this.onUpdate();
+  }
+
+  /** The components the selected groups are copies of. */
+  selectedComponents(): Set<ComponentId> {
+    return new Set([...this.selection.groups].flatMap((id) => this.doc.groups.get(id)?.component?.id ?? []));
+  }
+
+  /**
+   * Select every copy of some components. Only what is side by side can be selected together: the
+   * copies where you are working, or else (closing or opening groups) where most of them are.
+   */
+  selectCopies(ids: readonly ComponentId[]): void {
+    const { groups } = this.doc;
+    const all = ids.flatMap((id) => groups.instances(id));
+    const seen = all.filter((g) => !groups.isHidden(g.id));
+    if (!all.length) return;
+    if (this.tool.id !== 'select') this.setTool('select');
+    if (!seen.length) {
+      this.notify(tr('Every copy is hidden: show them first (Unhide All)'));
+      return;
+    }
+    const places = new Map<GroupId | null, GroupId[]>();
+    for (const g of seen) places.set(g.parent, [...(places.get(g.parent) ?? []), g.id]);
+    let at = this.doc.editing;
+    if (!places.has(at)) {
+      at = [...places].sort((a, b) => b[1].length - a[1].length)[0][0];
+      this.switchContext(at);
+    }
+    const here = places.get(at)!;
+    this.selection.set([], [], [], here);
+    const rest = all.length - here.length;
+    this.notify(rest ? tr('{n|# copy|# copies} selected; {rest} more hidden or inside other groups', { n: here.length, rest }) : tr('{n|# copy|# copies} selected', { n: here.length }));
+  }
+
+  /** Open a copy of a component to edit it: the selected one, else one where you are working. */
+  editComponent(id: ComponentId): void {
+    const { groups } = this.doc;
+    if (this.doc.editing !== null && groups.instanceOf(this.doc.editing)?.component?.id === id) return;
+    const seen = groups.instances(id).filter((g) => !groups.isHidden(g.id));
+    const copy = seen.find((g) => this.selection.groups.has(g.id)) ?? seen.find((g) => g.parent === this.doc.editing) ?? seen[0];
+    if (!copy) {
+      this.notify(tr('Every copy is hidden: show them first (Unhide All)'));
+      return;
+    }
+    if (this.tool.id !== 'select') this.setTool('select');
+    if (copy.parent !== this.doc.editing) this.switchContext(copy.parent);
+    this.enterGroup(copy.id);
+  }
+
+  renameComponent(id: ComponentId, name: string): void {
+    if (!name.trim() || name.trim() === this.doc.groups.components.get(id)?.name) return;
+    this.editDocument(tr('Rename component'), () => this.doc.groups.renameComponent(id, name.trim()));
+  }
+
+  describeComponent(id: ComponentId, text: string): void {
+    const d = this.doc.groups.components.get(id);
+    if (!d || text.trim() === (d.description ?? '')) return;
+    this.editDocument(tr('Component description'), () => {
+      const def = this.doc.groups.components.get(id)!;
+      if (text.trim()) def.description = text.trim();
+      else delete def.description;
+    });
+  }
+
+  /** The selected groups a component could take the place of (not its own copies). */
+  private replaceable(id: ComponentId): GroupId[] {
+    // Components cannot hold components yet.
+    if (this.doc.editing !== null && this.doc.groups.instanceOf(this.doc.editing)) return [];
+    return [...this.selection.groups].filter((g) => this.doc.groups.has(g) && this.doc.groups.get(g)!.component?.id !== id);
+  }
+
+  canReplaceWith(id: ComponentId): boolean {
+    return this.replaceable(id).length > 0;
+  }
+
+  /** Put a component in place of each selected group, where it stands (one undo step). */
+  replaceSelection(id: ComponentId): void {
+    const ids = this.replaceable(id);
+    const name = this.doc.groups.components.get(id)?.name;
+    if (!ids.length || name === undefined) return;
+    this.editDocument(tr('Replace with component'), () => {
+      for (const g of ids) this.doc.groups.replaceWith(g, id);
+    });
+    if (this.error !== null) return;
+    this.selection.set([], [], [], ids);
+    this.notify(tr('{n|# group|# groups} replaced with {name}', { n: ids.length, name }));
+  }
+
+  /** Delete every copy of a component, wherever it is (one undo step). */
+  deleteComponent(id: ComponentId): void {
+    const { groups } = this.doc;
+    const ids = groups.instances(id).map((g) => g.id);
+    if (!ids.length) return;
+    // Step out of a copy that is open.
+    const open = this.doc.editing === null ? undefined : groups.instanceOf(this.doc.editing);
+    if (open?.component?.id === id) this.switchContext(open.parent);
+    this.editDocument(tr('Delete component'), () => {
+      for (const g of ids) this.doc.groups.delete(g);
+    });
+    this.selection.prune(this.doc.model, this.doc.labels, this.doc.guides, (g) => this.doc.groups.has(g) && !this.doc.groups.isHidden(g), this.doc.sections);
+    this.onUpdate();
   }
 
   /** Add a tag (named "Tag 1", "Tag 2"… unless a name is given); returns its id. */
@@ -2010,8 +2154,8 @@ export class ToolController {
         const to = made.get(from);
         if (to === undefined) made.set(from, this.doc.groups.makeUnique(id));
         else {
+          if (g.name === this.doc.groups.components.get(from)!.name) g.name = this.doc.groups.components.get(to)!.name;
           g.component = { id: to, place: g.component!.place };
-          g.name = this.doc.groups.components.get(to)!.name;
         }
       }
     });
@@ -2101,6 +2245,9 @@ export class ToolController {
   }
 
   preview(): Preview {
-    return this.tool.preview();
+    const preview = this.tool.preview();
+    if (this.hinted === null) return preview;
+    const copies = this.doc.groups.instances(this.hinted).filter((g) => !this.doc.groups.isHidden(g.id));
+    return { ...preview, groups: [...(preview.groups ?? []), ...copies.map((g) => g.id)] };
   }
 }

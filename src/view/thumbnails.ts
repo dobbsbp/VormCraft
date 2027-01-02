@@ -1,14 +1,30 @@
 import * as THREE from 'three';
-import type { Model } from '../core/model/Model';
+import type { FaceId, Model } from '../core/model/Model';
 import { facesWithCurveEdges, isSoftEdge } from '../core/model/surfaces';
 import { modelBounds } from '../core/ops/group';
-import { triangulateFaces } from '../core/triangulate';
+import { triangulateFaces, type TriangleMesh } from '../core/triangulate';
 
 /** A part to draw: geometry and its paint. */
 export interface ThumbnailPart {
   model: Model;
   color: string;
   opacity?: number;
+  /** Faces with a paint of their own. */
+  paintOf?(face: FaceId): { color: string; opacity: number } | undefined;
+}
+
+/** A part's faces as triangles, those of each paint together. */
+function byPaint(p: ThumbnailPart): { color: string; opacity: number; tri: TriangleMesh }[] {
+  const plain = { color: p.color, opacity: p.opacity ?? 1 };
+  if (!p.paintOf) return [{ ...plain, tri: triangulateFaces(p.model) }];
+  const sets = new Map<string, { color: string; opacity: number; faces: FaceId[] }>();
+  for (const f of p.model.faces.keys()) {
+    const { color, opacity } = p.paintOf(f) ?? plain;
+    const key = `${color}|${opacity}`;
+    if (!sets.has(key)) sets.set(key, { color, opacity, faces: [] });
+    sets.get(key)!.faces.push(f);
+  }
+  return [...sets.values()].map(({ color, opacity, faces }) => ({ color, opacity, tri: triangulateFaces(p.model, faces) }));
 }
 
 let renderer: THREE.WebGLRenderer | null = null;
@@ -35,26 +51,26 @@ export function renderThumbnail(parts: readonly ThumbnailPart[], size = 160): st
   const disposables: { dispose(): void }[] = [];
 
   for (const p of parts) {
-    const tri = triangulateFaces(p.model);
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(tri.positions, 3));
-    geometry.setIndex(new THREE.BufferAttribute(tri.indices, 1));
-    const flat = geometry.toNonIndexed();
-    flat.computeVertexNormals();
-    geometry.dispose();
-    const opacity = p.opacity ?? 1;
-    const material = new THREE.MeshLambertMaterial({
-      color: p.color,
-      transparent: opacity < 1,
-      opacity,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1,
-      depthWrite: opacity >= 1,
-    });
-    scene.add(new THREE.Mesh(flat, material));
-    disposables.push(flat, material);
+    for (const { color, opacity, tri } of byPaint(p)) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(tri.positions, 3));
+      geometry.setIndex(new THREE.BufferAttribute(tri.indices, 1));
+      const flat = geometry.toNonIndexed();
+      flat.computeVertexNormals();
+      geometry.dispose();
+      const material = new THREE.MeshLambertMaterial({
+        color,
+        transparent: opacity < 1,
+        opacity,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+        depthWrite: opacity >= 1,
+      });
+      scene.add(new THREE.Mesh(flat, material));
+      disposables.push(flat, material);
+    }
 
     const m = p.model;
     const curved = facesWithCurveEdges(m);

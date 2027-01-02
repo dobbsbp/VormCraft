@@ -70,6 +70,7 @@ export function contextMenuItems(c: ToolController, host: MenuHost): MenuEntry[]
         { label: tr('Bounding Edges'), run: () => c.selectBoundingEdges(), disabled: sel.faces.size === 0 },
         { label: tr('Connected Faces'), run: () => c.selectConnectedFaces(), disabled: geometry === 0 },
         { label: tr('All Connected'), run: () => c.selectAllConnected(), disabled: geometry === 0 },
+        { label: tr('All Copies'), run: () => c.selectCopies([...c.selectedComponents()]), disabled: c.selectedComponents().size === 0 },
         { label: tr('All with Same Material'), run: () => c.selectSameMaterial(), disabled: sel.faces.size === 0 },
         'separator',
         { label: tr('Select All'), run: () => c.selectAll() },
