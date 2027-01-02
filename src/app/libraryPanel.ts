@@ -4,7 +4,6 @@ import type { ToolController } from '../tools/ToolController';
 import { formatLengths } from '../tools/units';
 import { renderThumbnail } from '../view/thumbnails';
 import { showCustomiseDialog } from './customiseDialog';
-import { showAiImportDialog, showAiTemplateDialog } from './aiDesignDialog';
 import { inSentence, tr, trName } from '../i18n';
 
 type LibraryModule = typeof import('../library');
@@ -71,12 +70,14 @@ export class LibraryPanel {
   /** Design with AI: describe it and copy the instructions for an AI; then, if asked, import the answer. */
   async designWithAi(): Promise<void> {
     await this.loadLibrary();
+    const { showAiTemplateDialog } = await import('./aiDesignDialog');
     if (await showAiTemplateDialog(this.lib!)) await this.importAiDesign();
   }
 
   /** Import AI design: paste (or open) an AI's design, then place it, or customise it first. */
   async importAiDesign(): Promise<void> {
     await this.loadLibrary();
+    const { showAiImportDialog } = await import('./aiDesignDialog');
     const chosen = await showAiImportDialog(this.lib!, this.openDesignFile);
     if (!chosen) return;
     if (chosen.customise) await this.customise(chosen.item);

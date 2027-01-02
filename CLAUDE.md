@@ -49,7 +49,9 @@ Unfinished work and known bugs live in `TODO.md`.
     wall clicked; some can be customised: `params`, `src/library/params.ts`, `customiseDialog.ts`);
   - a movable, customisable tool palette (tools can be left out, under ⋯) and a hideable top bar;
   - a Views button that cycles the standard views;
-  - sky and ground behind the model (per device; scenes can keep their own).
+  - sky and ground behind the model (per device; scenes can keep their own);
+  - sun and shadows (unreleased): `src/doc/Sun.ts` (where the sun is), `src/view/sunlight.ts` (drawing),
+    saved in the design (`Document.sun`, optional data).
 - **Customise and AI designs (0.9.0):** 41 Library items have settings (Customise…; doors and
   windows cut openings to match). Design with AI copies instructions for any AI chat; Import AI
   design checks, previews and places the `vormcraft-build` JSON it writes (tested with Claude,

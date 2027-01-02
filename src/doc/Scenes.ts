@@ -3,6 +3,7 @@ import type { Backdrop } from './Backdrop';
 import type { GroupId, Groups } from './Groups';
 import type { Guides } from './Guides';
 import type { SectionId, Sections } from './Sections';
+import type { Sun } from './Sun';
 import type { TagId } from './Tags';
 import { tr } from '../i18n';
 
@@ -61,6 +62,11 @@ export interface Scene {
    * saved before section planes: those leave the cut as it is.
    */
   section?: SectionId | null;
+  /**
+   * The sun and shadows, restored with the style (null: never set, so no shadows). Missing in
+   * scenes saved before shadows: those leave them as they are.
+   */
+  sun?: Sun | null;
 }
 
 export const DEFAULT_STYLE: DisplayStyle = { faces: 'textured', backEdges: false, guides: true, background: '#d8dadd' };
@@ -152,13 +158,14 @@ function cloneScene(s: Scene): Scene {
 }
 
 /** The live state as scene fields (everything is captured; `parts` says what gets restored). */
-export function captureScene(view: SceneView, groups: Groups, guides: Guides, sections?: Sections): Omit<Scene, 'id' | 'name' | 'parts'> {
+export function captureScene(view: SceneView, groups: Groups, guides: Guides, sections?: Sections, lit?: { sun: Sun | null }): Omit<Scene, 'id' | 'name' | 'parts'> {
   return {
     camera: view.cameraView(),
     hidden: [...groups.items.values()].filter((g) => g.hidden).map((g) => g.id),
     hiddenTags: groups.tags.items.filter((t) => t.hidden).map((t) => t.id),
     style: { ...view.displayStyle(), guides: guides.visible },
     ...(sections ? { section: sections.active } : {}),
+    ...(lit ? { sun: lit.sun } : {}),
   };
 }
 
@@ -166,11 +173,13 @@ export function captureScene(view: SceneView, groups: Groups, guides: Guides, se
  * Show a scene: its style and hidden groups and tags take effect at once, then the camera glides to the
  * scene's view over `seconds`. Only the parts the scene saves are changed.
  */
-export function applyScene(scene: Scene, view: SceneView, groups: Groups, guides: Guides, seconds: number, sections?: Sections): void {
+export function applyScene(scene: Scene, view: SceneView, groups: Groups, guides: Guides, seconds: number, sections?: Sections, lit?: { sun: Sun | null }): void {
   if (scene.parts.style) {
     view.setDisplayStyle(scene.style);
     guides.visible = scene.style.guides;
     if (sections && scene.section !== undefined) sections.active = scene.section !== null && sections.items.has(scene.section) ? scene.section : null;
+    // Without shadows of its own it only switches them off: the place stays set.
+    if (lit && scene.sun !== undefined) lit.sun = scene.sun ?? (lit.sun && { ...lit.sun, on: false });
   }
   if (scene.parts.hidden) {
     const hidden = new Set(scene.hidden);

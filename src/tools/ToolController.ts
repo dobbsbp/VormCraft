@@ -24,6 +24,7 @@ import { History } from '../doc/History';
 import { facesWithCurveEdges, smoothSurface, surfaceOutline } from '../core/model/surfaces';
 import type { LabelId } from '../doc/Labels';
 import { sectionKeeps } from '../doc/Sections';
+import { sameSun, startingSun, type Sun } from '../doc/Sun';
 import { ArcTool } from './ArcTool';
 import { CircleTool } from './CircleTool';
 import { guideAt } from './guidePick';
@@ -424,6 +425,18 @@ export class ToolController {
     });
   }
 
+  /** Set the sun and its shadows (one undo step). */
+  setSun(sun: Sun): void {
+    if (!sameSun(sun, this.doc.sun)) this.editDocument(tr('Sun and shadows'), () => (this.doc.sun = sun));
+  }
+
+  /** Shadows on or off; the first time, for the part of the world this computer is in. */
+  toggleShadows(): void {
+    const sun = this.doc.sun;
+    this.setSun(sun ? { ...sun, on: !sun.on } : startingSun());
+    if (this.error === null) this.notify(this.doc.sun?.on ? tr('Shadows on') : tr('Shadows off'));
+  }
+
   markSaved(): void {
     this.dirty = false;
     this.onUpdate();
@@ -743,7 +756,7 @@ export class ToolController {
     let id: SceneId | null = null;
     this.editDocument(tr('Add scene'), () => {
       const scenes = this.doc.scenes;
-      id = scenes.add({ name: scenes.nextName(), parts: { ...ALL_PARTS }, ...captureScene(this.view(), this.doc.groups, this.doc.guides, this.doc.sections) });
+      id = scenes.add({ name: scenes.nextName(), parts: { ...ALL_PARTS }, ...captureScene(this.view(), this.doc.groups, this.doc.guides, this.doc.sections, this.doc) });
     });
     if (id !== null) this.currentScene = id;
     this.onUpdate();
@@ -752,7 +765,7 @@ export class ToolController {
 
   /** Overwrite a scene with the current view (its name, place and saved parts stay). */
   updateScene(id: SceneId): void {
-    this.editDocument(tr('Update scene'), () => this.doc.scenes.update(id, captureScene(this.view(), this.doc.groups, this.doc.guides, this.doc.sections)));
+    this.editDocument(tr('Update scene'), () => this.doc.scenes.update(id, captureScene(this.view(), this.doc.groups, this.doc.guides, this.doc.sections, this.doc)));
     this.currentScene = id;
     this.onUpdate();
   }
@@ -797,9 +810,9 @@ export class ToolController {
   goToScene(id: SceneId, seconds = this.doc.scenes.transition): void {
     const s = this.doc.scenes.get(id);
     if (!s) return;
-    const hiddenNow = () => [...this.doc.groups.items.values()].map((g) => !!g.hidden).join() + this.doc.groups.tags.items.map((t) => !!t.hidden).join() + this.doc.sections.active;
+    const hiddenNow = () => [...this.doc.groups.items.values()].map((g) => !!g.hidden).join() + this.doc.groups.tags.items.map((t) => !!t.hidden).join() + this.doc.sections.active + JSON.stringify(this.doc.sun);
     const hiddenBefore = hiddenNow();
-    applyScene(s, this.view(), this.doc.groups, this.doc.guides, seconds, this.doc.sections);
+    applyScene(s, this.view(), this.doc.groups, this.doc.guides, seconds, this.doc.sections, this.doc);
     if (hiddenNow() !== hiddenBefore) this.dirty = true;
     this.currentScene = id;
     this.notice = tr('Scene: {name}', { name: s.name });

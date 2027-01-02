@@ -12,6 +12,7 @@ import { Materials, type Material } from '../doc/Materials';
 import { ALL_PARTS, DEFAULT_STYLE, Scenes, type Scene } from '../doc/Scenes';
 import { validBackdrop } from '../doc/Backdrop';
 import { Sections } from '../doc/Sections';
+import { validSun, type Sun } from '../doc/Sun';
 import { DEFAULT_UNITS, validUnits, type DisplayUnits } from '../doc/Units';
 import type { Version } from '../doc/Versions';
 import { hashText } from './hash';
@@ -105,6 +106,8 @@ export interface FileV3 extends GeometryData {
    */
   /** Section planes (version 8): which one cuts the view, and whether the planes are drawn. */
   sections?: { active: number | null; visible: boolean; items: { id: number; point: Vec3; normal: Vec3 }[] };
+  /** The sun and shadows (optional data: older versions leave it out). */
+  sun?: Sun;
   components?: { id: number; name: string; source?: string; parts: ({ key: number; parent: number | null; name: string; material?: string; hidden?: boolean; tag?: number } & GeometryData)[] }[];
   /** Scenes in order, and the glide and slideshow timings (version 4). */
   scenes?: { transition: number; delay: number; items: Scene[] };
@@ -204,6 +207,7 @@ function documentFile(doc: Document, version = WRITE_VERSION): FileV3 {
     ...(doc.sections.items.size || !doc.sections.visible
       ? { sections: { active: doc.sections.active, visible: doc.sections.visible, items: [...doc.sections.items.values()].map((s) => ({ id: s.id, point: s.point, normal: s.normal })) } }
       : {}),
+    ...(doc.sun ? { sun: doc.sun } : {}),
   };
 }
 
@@ -262,6 +266,7 @@ function stepText(s: StepState): string {
   if ('saved' in s) return s.text();
   const doc = new Document(s.model, s.guides, s.labels, s.materials, s.groups, s.scenes, s.sections);
   if (s.units) doc.units = s.units;
+  if (s.sun) doc.sun = s.sun;
   return linedJson(documentFile(doc));
 }
 
@@ -323,7 +328,7 @@ function decodeUndo(base: string, undo: FileUndo): Step[] {
       text,
       snapshot(): DocumentSnapshot {
         const d = parseDocument(text());
-        return { model: d.root, groups: d.groups, guides: d.guides, labels: d.labels, materials: d.materials, scenes: d.scenes, sections: d.sections };
+        return { model: d.root, groups: d.groups, guides: d.guides, labels: d.labels, materials: d.materials, scenes: d.scenes, sections: d.sections, sun: d.sun };
       },
     };
   });
@@ -478,6 +483,7 @@ export function parseFile(raw: unknown): Document {
             ...(Array.isArray(s.hiddenTags) ? { hiddenTags: s.hiddenTags.filter((id) => groups.tags.get(id)) } : {}),
             style: { ...DEFAULT_STYLE, ...s.style, backdrop: validBackdrop(s.style?.backdrop) },
             ...(s.section === null || (typeof s.section === 'number' && Number.isInteger(s.section)) ? { section: s.section } : {}),
+            ...(s.sun === null || validSun(s.sun) ? { sun: validSun(s.sun) } : {}),
           },
           s.id,
         );
@@ -517,6 +523,7 @@ export function parseFile(raw: unknown): Document {
   const doc = new Document(model, guides, labels, materials, groups, scenes, sections);
   // Units that cannot be read fall back to millimetres rather than stopping the design opening.
   doc.units = validUnits(f.displayUnits) ?? DEFAULT_UNITS;
+  doc.sun = validSun(f.sun);
   // Undo steps: left out if they do not belong to this exact design (or are damaged).
   const u = f.undo;
   if (u && typeof u.base === 'string' && Array.isArray(u.steps) && u.steps.every((s) => typeof s.data === 'string' && typeof s.label === 'string')) {

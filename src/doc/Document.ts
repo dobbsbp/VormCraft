@@ -5,6 +5,7 @@ import { Labels } from './Labels';
 import { Materials } from './Materials';
 import { Scenes } from './Scenes';
 import { Sections } from './Sections';
+import type { Sun } from './Sun';
 import { DEFAULT_UNITS, type DisplayUnits } from './Units';
 import { Versions } from './Versions';
 import type { Step } from './History';
@@ -21,6 +22,8 @@ export interface DocumentSnapshot {
   readonly units?: DisplayUnits;
   /** Missing in undo steps from before section planes (they keep the planes as they are). */
   readonly sections?: Sections;
+  /** Missing in snapshots from before shadows (they keep the sun as it is); null: never set. */
+  readonly sun?: Sun | null;
 }
 
 /**
@@ -40,6 +43,8 @@ export class Document {
   readonly sections: Sections;
   /** The units lengths are shown and typed in (the model itself is always in millimetres). */
   units: DisplayUnits = DEFAULT_UNITS;
+  /** The sun and its shadows, or null while they were never set. Replaced, never changed in place. */
+  sun: Sun | null = null;
   /** The design's version history (saved in the file, not part of undo). */
   readonly versions = new Versions();
   /** The group being edited (opened with a double-click), or null at the top level. Not saved. */
@@ -73,7 +78,7 @@ export class Document {
   }
 
   snapshot(): DocumentSnapshot {
-    return { model: this.root.snapshotCopy(), groups: this.groups.clone(true), guides: this.guides.clone(), labels: this.labels.clone(), materials: this.materials.clone(), scenes: this.scenes.clone(), units: this.units, sections: this.sections.clone() };
+    return { model: this.root.snapshotCopy(), groups: this.groups.clone(true), guides: this.guides.clone(), labels: this.labels.clone(), materials: this.materials.clone(), scenes: this.scenes.clone(), units: this.units, sections: this.sections.clone(), sun: this.sun };
   }
 
   /**
@@ -91,6 +96,7 @@ export class Document {
     this.scenes.copyFrom(s.scenes);
     if (s.units) this.units = s.units;
     if (s.sections) this.sections.copyFrom(s.sections);
+    if (s.sun !== undefined) this.sun = s.sun;
     this.editing = path.find((id) => this.groups.has(id)) ?? null;
   }
 }

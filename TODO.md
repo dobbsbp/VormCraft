@@ -55,8 +55,7 @@ CHANGELOG.md when it ships.
     items built with cuts, such as the Bathtub, place with no errors). Ready to release.
 
 ## Unfinished / planned
-- **Next (decided January 2027):** sun and shadows (see Views), then the Components panel (phase 1 of
-  Components).
+- **Next (decided January 2027):** the Components panel (phase 1 of Components).
 - **Try by hand before the next release:** Google Drive sign-in, renewal after a restart and Disconnect
   in the desktop app, now all done in `google.rs`; the file windows on Linux.
 - **After 1.0, from the code review of 0.9.0 (November 2026):**
@@ -138,7 +137,8 @@ CHANGELOG.md when it ships.
   the hole); walls drawn into each other are not joined (Merge Shapes can unify them); the wall
   thickness and height are not remembered between sessions.
 - Locking groups.
-- **Views:** tags/layers, sun and shadows (scenes should save these too).
+- **Shadows, if asked for:** how dark they are, a sky that follows the time of day, choosing for each
+  group whether it casts or catches them, and leaving out what a section cut removes.
 - **Settings sync:** automatic (today Save and Load are by hand); two devices saving at the same moment could overwrite one another.
 - A field-of-view control.
 - **Export:**

@@ -40,6 +40,7 @@ import { ViewerMode } from './viewerMode';
 import { defaultUnits, rememberDefaultUnits, showUnitsDialog } from './unitsDialog';
 import { deviceBackdrop, rememberBackdrop, showBackdropDialog } from './backdropDialog';
 import { DEFAULT_BACKDROP } from '../doc/Backdrop';
+import { startingSun } from '../doc/Sun';
 import { UNIT_CHOICES } from '../doc/Units';
 import { isUntitled, language, locale, tr } from '../i18n';
 
@@ -552,6 +553,14 @@ async function start(): Promise<void> {
       // This device's look from now on (a scene with its own sky and ground still shows its own).
       if (choice) rememberBackdrop(choice);
     },
+    toggleShadows: () => controller.toggleShadows(),
+    chooseSun: async () => {
+      const { showSunDialog } = await import('./sunDialog');
+      const sun = controller.doc.sun;
+      const choice = await showSunDialog({ ...(sun ?? startingSun()), on: true }, (s) => viewer.previewSun(s));
+      viewer.previewSun(null);
+      if (choice) controller.setSun(choice);
+    },
     toggleScenes,
     toggleTags,
     viewsMenu: (anchor) => {
@@ -566,7 +575,7 @@ async function start(): Promise<void> {
       const r = anchor.getBoundingClientRect();
       const current = viewer.displayStyle().faces;
       menu.open(
-        [...FACE_STYLES.map(([f, label]) => ({ label: `${f === current ? '✓ ' : ' '}${label}`, run: () => view.setFaces(f) })), 'separator', { label: tr(' Sky and ground…'), run: () => void view.chooseBackground() }],
+        [...FACE_STYLES.map(([f, label]) => ({ label: `${f === current ? '✓ ' : ' '}${label}`, run: () => view.setFaces(f) })), 'separator', { label: tr(' Sky and ground…'), run: () => void view.chooseBackground() }, { label: `${controller.doc.sun?.on ? '✓ ' : ' '}${tr('Shadows')}`, run: () => view.toggleShadows() }, { label: ` ${tr('Sun and shadows…')}`, run: () => void view.chooseSun() }],
         r.left - 2,
         r.bottom,
       );
@@ -850,6 +859,9 @@ interface ViewActions {
   toggleProjection(): void;
   /** Sky and ground (or a plain background colour): a window with presets, kept on this device. */
   chooseBackground(): Promise<void>;
+  toggleShadows(): void;
+  /** Sun and shadows: time, day, place and north. */
+  chooseSun(): Promise<void>;
   toggleScenes(): void;
   /** The Tags panel: show and hide groups by tag (layers). */
   toggleTags(): void;
@@ -1010,6 +1022,8 @@ function commandList(viewer: Viewer, controller: ToolController, files: FileComm
     ...FACE_STYLES.map(([f, label]) => ({ id: `style:${f}`, name: tr('Style: {label}', { label }), keywords: ['style', 'display', 'faces', 'view'], run: () => view.setFaces(f) })),
     { id: 'view:projection', name: tr('Parallel / Perspective Projection'), keywords: ['camera', 'orthographic', 'ortho', 'perspective', 'parallel'], run: view.toggleProjection },
     { id: 'view:background', name: tr('Sky and Ground…'), keywords: ['style', 'background', 'colour', 'color', 'sky', 'ground', 'grass', 'clouds', 'horizon'], run: () => void view.chooseBackground() },
+    { id: 'view:shadows', name: tr('Show or Hide Shadows'), keywords: ['sun', 'light', 'shade'], run: () => view.toggleShadows() },
+    { id: 'view:sun', name: tr('Sun and shadows…'), keywords: ['light', 'time', 'date', 'place', 'north', 'sunrise', 'sunset', 'latitude'], run: () => void view.chooseSun() },
     { id: 'view:viewer', name: tr('Viewer Mode'), keywords: ['touch', 'phone', 'tablet', 'mobile', 'look', 'present', 'eye'], run: view.enterViewer },
     { id: 'view:topbar', name: tr('Show / Hide Top Bar'), keywords: ['toolbar', 'menu', 'header', 'hide', 'room', 'full screen', 'top'], run: view.toggleTopBar },
     { id: 'view:tools-side', name: tr('Move Tools to the Other Side'), keywords: ['palette', 'left', 'right', 'dock', 'layout', 'position'], run: view.togglePaletteSide },

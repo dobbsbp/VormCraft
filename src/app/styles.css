@@ -573,6 +573,25 @@ body {
   display: none;
 }
 
+.sun-dialog .slide {
+  display: grid;
+  grid-template-columns: max-content 1fr 8.5em;
+  align-items: center;
+  gap: 10px;
+}
+
+.sun-dialog .slide span {
+  min-width: 4em;
+}
+
+.sun-dialog input[type='number'] {
+  width: 6.5em;
+}
+
+.sun-dialog select {
+  max-width: 17em;
+}
+
 .modal form {
   display: flex;
   flex-direction: column;

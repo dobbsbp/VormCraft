@@ -146,6 +146,7 @@ Right-click anything to select it and get a menu for it:
 - Choose per scene what it restores (camera, hidden groups and tags, style), overwrite a scene with **Update**, and rename, reorder or delete scenes in the Scenes panel.
 - Display styles: **Textured**, **Shaded**, **Wireframe** and **X-ray** (one toolbar button with a menu), plus back edges and a background colour. The standard views (Iso, Top, Front, Right, Back, Left) are one button: each click goes to the next view, and right-click lists them all.
 - **Sky and ground** behind the model (Style menu): a clear or softly clouded sky, over plain, grass, paving or sand ground, or a plain colour. Presets: Day, Soft clouds, Evening, Plain. Kept on each device; scenes can keep their own.
+- **Sun and shadows** (Style menu): set the time, date, place and north, and the sun stands where it really would. Shadows fall on the model and the ground, glass lets the light through, and each scene remembers its own.
 - **Perspective** or **parallel** projection.
 
 ### Materials

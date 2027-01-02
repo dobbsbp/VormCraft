@@ -22,6 +22,8 @@ import type { Preview, PreviewColor, PreviewLines, Projector, Ray, Snap } from '
 import { formatLength } from '../tools/units';
 import { surfaceOutline } from '../core/model/surfaces';
 import { BackdropLayer } from './backdrop';
+import { shadowed, SunLayer } from './sunlight';
+import { sunDirection, type Sun } from '../doc/Sun';
 import { buildDisplayData, edgeSegment, faceTriangles, type DisplayData } from './displayData';
 import { dragModeFor, Navigator, SmoothDrag, SmoothZoom, ViewHistory, type CameraState, type DragMode, type StandardView } from './navigation';
 import { useFastRaycast } from './fastRaycast';
@@ -61,6 +63,10 @@ const PREVIEW_COLORS: Record<PreviewColor, number> = {
 };
 
 
+/** The light from all round, and the one that goes with the camera. */
+const SKYLIGHT = 1.4;
+const HEADLIGHT = 1.6;
+
 /** Drawn geometry of one model other than the one being edited. */
 interface Layer {
   owner: GroupId | null;
@@ -89,6 +95,9 @@ export class Viewer implements SceneView {
   /** Sky and ground behind the model (or, when off, the plain background colour). */
   private backdrop: Backdrop = DEFAULT_BACKDROP;
   private readonly backdropLayer = new BackdropLayer();
+  private readonly sunLayer: SunLayer;
+  /** The sun being chosen in its window, shown in place of the design's. */
+  private sunShown: Sun | null = null;
 
   /** Left-button pointer input for the tools, already picked. */
   onPointer: (kind: PointerKind, sample: PointerSample) => void = () => {};
@@ -196,7 +205,7 @@ export class Viewer implements SceneView {
   private overlay: Overlay = { selectedFaces: [], selectedEdges: [], selectedLabels: [], selectedGuides: [], selectedGroups: [], preview: {}, snap: null };
   private readonly labelLayer: HTMLDivElement;
   private readonly labelEls = new Map<LabelId, HTMLDivElement>();
-  private readonly headlight = new THREE.DirectionalLight(0xffffff, 1.6);
+  private readonly headlight = new THREE.DirectionalLight(0xffffff, HEADLIGHT);
 
   private drag: { mode: DragMode; x: number; y: number; startX: number; startY: number; button: number; viewsBefore: number; pivot: THREE.Vector3; depth: number; pointerId: number } | null = null;
   private leftDown = false;
@@ -260,8 +269,10 @@ export class Viewer implements SceneView {
     this.scene.background = new THREE.Color(this.background);
     this.backdropLayer.set(this.backdrop);
     this.scene.add(this.backdropLayer.object);
+    this.sunLayer = new SunLayer(this.renderer);
+    this.scene.add(this.sunLayer.object);
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.4));
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, SKYLIGHT));
     this.camera.add(this.headlight);
     this.headlight.position.set(-0.4, 0.6, 1);
     this.scene.add(this.camera);
@@ -273,6 +284,8 @@ export class Viewer implements SceneView {
     this.backMesh = new THREE.Mesh(geometry, [this.defaultBack]);
     useFastRaycast(this.frontMesh);
     useFastRaycast(this.backMesh);
+    shadowed(this.frontMesh);
+    shadowed(this.backMesh);
     this.edges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: THEME.edge }));
     this.backEdges = new THREE.LineSegments(
       this.edges.geometry,
@@ -343,6 +356,7 @@ export class Viewer implements SceneView {
     this.rebuildLayers(materials);
     this.freeUnusedPaints();
     this.sphere = this.computeSphere();
+    this.updateSun();
     if (changed) {
       const eg = freshGeometry(this.edges, this.backEdges);
       eg.setAttribute('position', new THREE.BufferAttribute(data.edgePositions, 3));
@@ -429,6 +443,7 @@ export class Viewer implements SceneView {
   private seeThrough(m: THREE.Material, opacity: number): void {
     const o = this.faceStyle === 'xray' ? Math.min(opacity, 0.4) : opacity;
     Object.assign(m, { transparent: o < 1, opacity: o, depthWrite: o >= 1 });
+    m.userData.solidity = opacity;
     m.needsUpdate = true;
   }
 
@@ -462,10 +477,29 @@ export class Viewer implements SceneView {
     return Number.isFinite(s.radius) ? s : new THREE.Sphere();
   }
 
+  private visibleBounds(): ReturnType<typeof modelBounds> {
+    return modelBounds([this.doc.root, ...[...this.doc.groups.items.values()].filter((g) => !this.doc.groups.isHidden(g.id)).map((g) => g.model)]);
+  }
+
+  /** The sun and its shadows. With shadows on, the light that goes with the camera is turned down. */
+  private updateSun(): void {
+    const sun = this.sunShown ?? this.doc.sun;
+    const on = !!sun?.on && this.faceStyle !== 'wireframe';
+    const strength = this.sunLayer.set(on ? sunDirection(sun) : null, on ? this.visibleBounds() : null);
+    // With the sun down, what light there is comes from the sky.
+    this.headlight.intensity = on ? HEADLIGHT * (0.45 - 0.25 * strength) : HEADLIGHT;
+  }
+
+  /** Show a sun being chosen; null goes back to the design's own. */
+  previewSun(sun: Sun | null): void {
+    this.sunShown = sun;
+    this.updateSun();
+    this.requestRender();
+  }
+
   /** Bounds of every model in the document, or null when there is no geometry. */
   private computeSphere(): THREE.Sphere | null {
-    const visible = [this.doc.root, ...[...this.doc.groups.items.values()].filter((g) => !this.doc.groups.isHidden(g.id)).map((g) => g.model)];
-    const b = modelBounds(visible);
+    const b = this.visibleBounds();
     if (!b) return null;
     const box = new THREE.Box3(new THREE.Vector3(...b.min), new THREE.Vector3(...b.max));
     const s = box.getBoundingSphere(new THREE.Sphere());
@@ -506,8 +540,11 @@ export class Viewer implements SceneView {
       const back = new THREE.Mesh(geo, faded ? this.fadedFace : [this.defaultBack]);
       useFastRaycast(front);
       useFastRaycast(back);
-      if (!faded) this.applyPaints(geo, data, front, back);
-      else back.visible = false;
+      if (!faded) {
+        this.applyPaints(geo, data, front, back);
+        shadowed(front);
+        shadowed(back);
+      } else back.visible = false;
       const edgeGeo = new THREE.BufferGeometry();
       edgeGeo.setAttribute('position', new THREE.BufferAttribute(data.edgePositions, 3));
       const edges = new THREE.LineSegments(edgeGeo, faded ? this.fadedEdge : this.layerEdge);
@@ -740,6 +777,7 @@ export class Viewer implements SceneView {
   dispose(): void {
     this.resizeObserver.disconnect();
     this.backdropLayer.dispose();
+    this.sunLayer.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.svg.remove();
