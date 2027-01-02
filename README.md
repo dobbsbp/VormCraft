@@ -15,11 +15,15 @@ VormCraft is a push/pull 3D modeling program for woodworking, architecture sketc
 
 **🌐 In 14 languages:** English · Bahasa Indonesia · Español · Italiano · Français · Deutsch · Русский · Filipino · 日本語 · 简体中文 · 한국어 · ไทย · Bahasa Melayu · Tiếng Việt ([more about languages](#languages))
 
+**✨ New in 1.0.4:**
+- **Sun and shadows:** set the time, date and place, and see where the real sun would cast its shadows.
+- **Components panel:** every component in your design, with pictures. Select all its copies, place another, or put one in place of something else.
+
 ![VormCraft with a spring and a sphere made with Follow Me, and a box with the Scale tool's yellow grip box, under the sky and over the ground](docs/screenshot.jpg)
 
 *A spring (Follow Me round a circle, then `5, 30cm` typed for 5 turns climbing 30 cm each), a sphere (an upright circle on the centre of a flat one), and the Scale tool's grips on a box.*
 
-> **Status:** version 1.0.3 (December 2026). The modeling core is well tested (over 1,000 automated tests run on every change), and new features keep being added as the program gets used.
+> **Status:** version 1.0.4 (January 2027). The modeling core is well tested (over 1,000 automated tests run on every change), and new features keep being added as the program gets used.
 
 ## Download
 
@@ -115,7 +119,7 @@ All versions have the same version number and open the same `.vorm` files.
 - Select geometry and press **Ctrl+G** to make a group. A group keeps its geometry to itself, so it never sticks to or merges with anything it touches, and groups can hold other groups.
 - A group selects, moves, rotates, scales, copies, flips and paints as one piece.
 - Double-click a group to edit what's inside it; the rest of the model fades while you work. Press Esc (or click outside it) to close it.
-- **Components** (right-click → Make Component): linked copies. Copy a component with Move or Rotate (Ctrl) and editing any copy changes them all, however each is turned, sized or mirrored. **Make Unique** unlinks a copy. The **Components panel** lists the components in the design with pictures: select every copy, edit, place another, put one in place of what is selected, rename or delete. A component is saved once in the file, however many copies there are.
+- **Components** (right-click → Make Component): linked copies. Copy a component with Move or Rotate (Ctrl) and editing any copy changes them all, however each is turned, sized or mirrored. **Make Unique** unlinks a copy. The **Components panel** lists the components in the design with pictures: select every copy, edit, place another, put one in place of what is selected, rename or delete. A copy can have a name of its own. If you change a Library object in a design, the Library still gives you the original. A component is saved once in the file, however many copies there are.
 - **Explode** turns a group back into loose geometry.
 - **Tags** (layers): give groups a tag in the Tags panel or Entity Info, then untick the tag to hide everything carrying it. Scenes remember which tags are hidden, and SketchUp tags and DXF layers come in as tags.
 - **Hide**: select anything (faces, lines, groups, text labels; Ctrl+A for everything) and press **Ctrl+H** to stop it being drawn. Hidden things stay in the design, saved and exported. Hiding one face leaves its outline; hiding a line leaves the faces either side as they are. Bring things back a few at a time:
@@ -337,7 +341,7 @@ Third-party licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.
 
 Features are added as real use calls for them. Ideas on the list:
 
-- Sun and shadows (scenes will save these too), and tag colours and folders
+- Tag colours and folders
 - Settings that keep in step across devices by themselves (today you save and load them by hand)
 - Components inside components, and locking groups
 - Doors and windows that keep their opening when moved, and walls that join where they meet

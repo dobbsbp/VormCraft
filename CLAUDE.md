@@ -10,7 +10,7 @@ TypeScript, Three.js, Manifold, Tauri and Vitest.
 `README.md` is the public feature list; keep it current when adding features.
 Unfinished work and known bugs live in `TODO.md`.
 
-## Current state (1.0.3, December 2026)
+## Current state (1.0.4, January 2027)
 - Released for Windows (NSIS installer, auto-update) and the web (installable PWA, works offline).
   All are built by GitHub Actions from a version tag.
 - Linux (since 0.6.0): AppImages for x86_64 and ARM64 with auto-update, on WebKitGTK. About shows
@@ -25,7 +25,8 @@ Unfinished work and known bugs live in `TODO.md`.
   - Move, Rotate, Scale (and Circle centres) snap to face centres.
 - **Groups and right-click menu:** groups, components (linked copies: Make Component, Make Unique;
   `Groups.components`, synced after each change inside one), the Components panel
-  (unreleased: `src/app/componentsPanel.ts`; a copy's own name is its group name), and Shapes (Merge Shapes (union),
+  (1.0.4: `src/app/componentsPanel.ts`; a copy's own name is its group name; `ComponentDef.changed`: an
+  edited Library object, so the Library places the original again), and Shapes (Merge Shapes (union),
   Subtract (`SubtractTool`, two clicks) and Intersect) in a toolbar menu, the right-click Shapes ▸
   submenu and Search.
 - **Section planes:** a cut through the view (one active), filled; saved, and remembered by scenes.
@@ -51,13 +52,13 @@ Unfinished work and known bugs live in `TODO.md`.
   - a movable, customisable tool palette (tools can be left out, under ⋯) and a hideable top bar;
   - a Views button that cycles the standard views;
   - sky and ground behind the model (per device; scenes can keep their own);
-  - sun and shadows (unreleased): `src/doc/Sun.ts` (where the sun is), `src/view/sunlight.ts` (drawing),
+  - sun and shadows (1.0.4): `src/doc/Sun.ts` (where the sun is), `src/view/sunlight.ts` (drawing),
     saved in the design (`Document.sun`, optional data).
 - **Customise and AI designs (0.9.0):** 41 Library items have settings (Customise…; doors and
   windows cut openings to match). Design with AI copies instructions for any AI chat; Import AI
   design checks, previews and places the `vormcraft-build` JSON it writes (tested with Claude,
   ChatGPT, Grok and Gemini). VormCraft never contacts an AI itself.
-- **1.0.3 released 31 December 2026** (13 translations, all Beta). **1.0.2 released 31 December 2026** (snaps to an axis and an edge or guide together with no lock: `axisCrossing` in `inference.ts`). **1.0.1 released 28 December 2026** (shapes drawn through each other, Shift keeps them on their face: `drawPolygon` `through`; faster point lookups and imprinting). **1.0.0 released 23 December 2026** (Manifold 4 in double precision, Mesh64). Earlier: 0.9.4 (24 November 2026) was the bridge for file format 9 (it opened the new
+- **1.0.4 released 2 January 2027** (sun and shadows, Components panel, desktop file and sign-in security). **1.0.3 released 31 December 2026** (13 translations, all Beta). **1.0.2 released 31 December 2026** (snaps to an axis and an edge or guide together with no lock: `axisCrossing` in `inference.ts`). **1.0.1 released 28 December 2026** (shapes drawn through each other, Shift keeps them on their face: `drawPolygon` `through`; faster point lookups and imprinting). **1.0.0 released 23 December 2026** (Manifold 4 in double precision, Mesh64). Earlier: 0.9.4 (24 November 2026) was the bridge for file format 9 (it opened the new
   zipped files but still saved format 8); 0.9.8 turned `WRITE_ZIPPED` on.
 - **Checks:** Entity Info shows volumes and whether shapes are proper solids; tests refuse changes
   that break solids.
@@ -74,7 +75,7 @@ Unfinished work and known bugs live in `TODO.md`.
     (`driveDialog.ts`). Folders made on the Drive website are invisible (`drive.file`);
   - import SKP/OBJ/STL and DXF (curve detail chosen on import, arcs in splines found, a group per
     layer, faces where outlines close; `dxfFile.ts`, `dxfImport.ts`, `importLines.ts`); export STL/OBJ.
-- About 1,020 Vitest tests; `npm test`, `npm run typecheck` and the build must stay clean, with no
+- About 1,060 Vitest tests; `npm test`, `npm run typecheck` and the build must stay clean, with no
   warnings.
 
 ## Rules
