@@ -76,7 +76,9 @@ fn form(fields: &[(&str, &str)]) -> String {
 
 /// Post a form to one of Google's sign-in addresses; errors come back as JSON too.
 async fn post(url: &str, fields: &[(&str, &str)]) -> Result<TokenReply, Failure> {
-  // The same TLS library the updater uses; already set up is fine.
+  // The same TLS library the updater uses; already set up is fine. rustls calls ring deprecated
+  // only because it has no post-quantum algorithms: changing it is for both at once (TODO.md).
+  #[allow(deprecated)]
   let _ = rustls::crypto::ring::default_provider().install_default();
   let http = reqwest::Client::builder().timeout(Duration::from_secs(30)).build().map_err(other)?;
   let sent = http.post(url).header("Content-Type", "application/x-www-form-urlencoded").body(form(fields)).send().await;

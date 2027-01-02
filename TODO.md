@@ -55,6 +55,11 @@ CHANGELOG.md when it ships.
     items built with cuts, such as the Bathtub, place with no errors). Ready to release.
 
 ## Unfinished / planned
+- **Tauri 2.13:** needs Rust 1.92 or later (`rust-version` in Cargo.toml is 1.90). Until then
+  `@tauri-apps/api` and `cli` are held on 2.12 (`~`) in package.json: the web and desktop halves
+  must be the same minor version, or `tauri build` refuses.
+- **TLS library:** rustls deprecates `ring` (no post-quantum algorithms) in favour of aws-lc-rs. Move
+  the updater and `google.rs` together, and check the app's size and the Linux ARM64 build.
 - **Try by hand before the next release:** the file windows on Linux (Google Drive in the new desktop
   code was tried by the maintainer in January 2027 and works).
 - **After 1.0, from the code review of 0.9.0 (November 2026):**
