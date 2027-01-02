@@ -200,7 +200,7 @@ export class ComponentsPanel {
     const name = el('span', { className: 'component-name' }, r.name);
     const facts = [tr('{copies|# copy|# copies}', { copies: r.copies }), tr('{n|# face|# faces}', { n: r.faces }), r.hidden ? tr('{n} hidden', { n: r.hidden }) : ''].filter(Boolean).join(' · ');
     const text = el('span', { className: 'component-text' }, name, el('span', { className: 'component-facts' }, facts));
-    if (r.library) text.append(el('span', { className: 'component-badge' }, tr('Library')));
+    if (r.library) text.append(el('span', { className: 'component-badge' }, r.changed ? tr('Library, changed') : tr('Library')));
     const pick = el('button', { type: 'button', className: 'component-pick', title: [r.description, tr('Click to select every copy; double-click to edit')].filter(Boolean).join('\n') }, img, text);
     pick.addEventListener('click', () => c.selectCopies([r.id]));
     pick.addEventListener('dblclick', () => c.editComponent(r.id));

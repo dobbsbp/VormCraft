@@ -108,7 +108,7 @@ export interface FileV3 extends GeometryData {
   sections?: { active: number | null; visible: boolean; items: { id: number; point: Vec3; normal: Vec3 }[] };
   /** The sun and shadows (optional data: older versions leave it out). */
   sun?: Sun;
-  components?: { id: number; name: string; description?: string; source?: string; parts: ({ key: number; parent: number | null; name: string; material?: string; hidden?: boolean; tag?: number } & GeometryData)[] }[];
+  components?: { id: number; name: string; description?: string; source?: string; changed?: boolean; parts: ({ key: number; parent: number | null; name: string; material?: string; hidden?: boolean; tag?: number } & GeometryData)[] }[];
   /** Scenes in order, and the glide and slideshow timings (version 4). */
   scenes?: { transition: number; delay: number; items: Scene[] };
   /** The version history (version 5): compressed documents, and the texture images they use. */
@@ -200,6 +200,7 @@ function documentFile(doc: Document, version = WRITE_VERSION): FileV3 {
             name: c.name,
             ...(c.description ? { description: c.description } : {}),
             ...(c.source ? { source: c.source } : {}),
+            ...(c.changed ? { changed: true } : {}),
             parts: c.parts.map((p) => ({ key: p.key, parent: p.parent, name: p.name, ...(p.material !== undefined ? { material: p.material } : {}), ...(p.hidden ? { hidden: true } : {}), ...(p.tag !== undefined ? { tag: p.tag } : {}), ...geometryData(p.model) })),
           })),
         }
@@ -465,7 +466,7 @@ export function parseFile(raw: unknown): Document {
         keys.add(p.key);
         return { key: p.key, parent: p.parent, name: typeof p.name === 'string' ? p.name : tr('Group'), ...(p.material !== undefined ? { material: p.material } : {}), ...(p.hidden ? { hidden: true } : {}), ...tag(p.tag), model: readGeometry(p, materials) };
       });
-      groups.components.set(c.id, { id: c.id, name: typeof c.name === 'string' ? c.name : tr('Component {id}', { id: c.id }), parts, ...(typeof c.description === 'string' && c.description ? { description: c.description } : {}), ...(typeof c.source === 'string' ? { source: c.source } : {}) });
+      groups.components.set(c.id, { id: c.id, name: typeof c.name === 'string' ? c.name : tr('Component {id}', { id: c.id }), parts, ...(typeof c.description === 'string' && c.description ? { description: c.description } : {}), ...(typeof c.source === 'string' ? { source: c.source } : {}), ...(c.changed === true ? { changed: true } : {}) });
       groups.reserveComponentId(c.id);
     }
     for (const g of groups.items.values()) if (g.component && !groups.components.has(g.component.id)) throw new Error(`group ${g.id} uses missing component ${g.component.id}`);

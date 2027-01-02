@@ -63,6 +63,7 @@
  "{copies|# copy|# copies}": "{copies|# สำเนา}",
  "{n|# face|# faces}": "{n|# หน้า}",
  "{n} hidden": "ซ่อนอยู่ {n}",
+ "Library, changed": "คลัง, แก้ไขแล้ว",
  "Click to select every copy; double-click to edit": "คลิกเพื่อเลือกสำเนาทั้งหมด ดับเบิลคลิกเพื่อแก้ไข",
  "Replace": "แทนที่",
  "Put {name} in place of each selected group or component, where it stands": "วาง {name} แทนที่กลุ่มหรือคอมโพเนนต์ที่เลือกแต่ละชิ้นในตำแหน่งเดิม",

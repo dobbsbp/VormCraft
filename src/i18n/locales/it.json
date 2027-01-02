@@ -63,6 +63,7 @@
  "{copies|# copy|# copies}": "{copies|# copia|# copie}",
  "{n|# face|# faces}": "{n|# faccia|# facce}",
  "{n} hidden": "{n} nascoste",
+ "Library, changed": "Libreria, modificato",
  "Click to select every copy; double-click to edit": "Clic per selezionare tutte le copie; doppio clic per modificare",
  "Replace": "Sostituisci",
  "Put {name} in place of each selected group or component, where it stands": "Metti {name} al posto di ogni gruppo o componente selezionato, dove si trova",

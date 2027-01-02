@@ -63,6 +63,7 @@
  "{copies|# copy|# copies}": "{copies|# kopya|# kopya}",
  "{n|# face|# faces}": "{n|# mukha|# mukha}",
  "{n} hidden": "{n} nakatago",
+ "Library, changed": "Library, binago",
  "Click to select every copy; double-click to edit": "I-click para piliin ang lahat ng kopya; i-double-click para i-edit",
  "Replace": "Palitan",
  "Put {name} in place of each selected group or component, where it stands": "Ilagay ang {name} kapalit ng bawat napiling grupo o component, sa kinatatayuan nito",

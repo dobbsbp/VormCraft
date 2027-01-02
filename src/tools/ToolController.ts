@@ -110,6 +110,8 @@ export interface ComponentRow {
   description: string;
   /** Placed from the Library. */
   library: boolean;
+  /** From the Library, but edited since. */
+  changed: boolean;
   faces: number;
   copies: number;
   /** How many of the copies are hidden. */
@@ -1909,6 +1911,7 @@ export class ToolController {
       name: d.name,
       description: d.description ?? '',
       library: d.source?.startsWith('library:') ?? false,
+      changed: d.changed ?? false,
       faces: d.parts.reduce((n, p) => n + p.model.faces.size, 0),
       ...(use.get(d.id) ?? { copies: 0, hidden: 0 }),
     }));

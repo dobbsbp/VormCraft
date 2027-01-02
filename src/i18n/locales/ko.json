@@ -63,6 +63,7 @@
  "{copies|# copy|# copies}": "{copies|사본 #개}",
  "{n|# face|# faces}": "{n|면 #개}",
  "{n} hidden": "{n}개 숨김",
+ "Library, changed": "라이브러리, 변경됨",
  "Click to select every copy; double-click to edit": "클릭하면 모든 사본 선택, 두 번 클릭하면 편집",
  "Replace": "바꾸기",
  "Put {name} in place of each selected group or component, where it stands": "선택한 각 그룹이나 컴포넌트를 그 자리에서 {name}(으)로 바꿉니다",

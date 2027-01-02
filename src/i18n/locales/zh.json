@@ -63,6 +63,7 @@
  "{copies|# copy|# copies}": "{copies|# 个副本}",
  "{n|# face|# faces}": "{n|# 个面}",
  "{n} hidden": "{n} 个已隐藏",
+ "Library, changed": "模型库，已更改",
  "Click to select every copy; double-click to edit": "单击选择所有副本；双击编辑",
  "Replace": "替换",
  "Put {name} in place of each selected group or component, where it stands": "用 {name} 在原位替换每个所选的组或组件",

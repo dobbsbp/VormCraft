@@ -2,7 +2,8 @@ import type { MaterialId } from '../core/model/Model';
 import { Model } from '../core/model/Model';
 import { modelBounds, transformModel } from '../core/ops/group';
 import { composeAffine, invertAffine, translation, type Affine } from '../core/ops/transform';
-import { sub, type Vec3 } from '../core/math/vec3';
+import { TOL } from '../core/math/tolerance';
+import { distance, sub, type Vec3 } from '../core/math/vec3';
 import { Tags, type TagId } from './Tags';
 import { tr } from '../i18n';
 
@@ -36,6 +37,8 @@ export interface ComponentDef {
   description?: string;
   /** Where it came from, such as a Library item, so placing that again reuses it. */
   source?: string;
+  /** Edited since it came from its source: placing that again gives the original, apart from this. */
+  changed?: boolean;
 }
 
 /**
@@ -58,6 +61,18 @@ export interface Group {
   tag?: TagId;
   /** Set on a component instance: which component, and where its definition is placed. */
   component?: { id: ComponentId; place: Affine };
+}
+
+/** Whether two versions of a definition look the same: shapes (within tolerance), paint and hiding. */
+function sameParts(a: readonly ComponentPart[], b: readonly ComponentPart[]): boolean {
+  const sameModel = (m: Model, n: Model) =>
+    m.vertices.size === n.vertices.size &&
+    m.faces.size === n.faces.size &&
+    m.halfEdges.size === n.halfEdges.size &&
+    [...m.vertices.values()].every((v) => n.vertices.has(v.id) && distance(v.pos, n.pos(v.id)) <= TOL) &&
+    [...m.faces.values()].every((f) => n.faces.has(f.id) && n.face(f.id).material === f.material) &&
+    [...m.halfEdges.values()].every((e) => n.halfEdges.has(e.id) && n.he(e.id).soft === e.soft);
+  return a.length === b.length && a.every((p, i) => p.parent === b[i].parent && p.material === b[i].material && !p.hidden === !b[i].hidden && sameModel(p.model, b[i].model));
 }
 
 /** The document's groups. Like the rest of the document they are saved and undoable. */
@@ -219,7 +234,9 @@ export class Groups {
     const def = this.components.get(g.component.id);
     if (!def) return;
     for (const x of this.subtree(g.id)) if (x !== g) delete x.component;
-    def.parts = this.definitionFrom(g.id);
+    const parts = this.definitionFrom(g.id);
+    if (def.source !== undefined && !sameParts(def.parts, parts)) def.changed = true;
+    def.parts = parts;
     for (const other of this.instances(def.id)) if (other !== g) this.rebuild(other.id);
   }
 

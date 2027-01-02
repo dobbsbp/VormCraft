@@ -5,7 +5,7 @@ import { modelBounds } from '../src/core/ops/group';
 import { composeAffine, type Affine } from '../src/core/ops/transform';
 import { LIBRARY, itemSource, placingOf } from '../src/library';
 import { parseDocument, serializeDocument } from '../src/io/fileFormat';
-import { componentPlaceable } from '../src/tools/PlaceTool';
+import { componentPlaceable, insertPlaceable } from '../src/tools/PlaceTool';
 import { contextMenuItems } from '../src/tools/contextMenu';
 import { ev, harness } from './helpers/tools';
 
@@ -51,13 +51,13 @@ describe('the components in a design', () => {
     const h = design();
     h.groups.get(h.a)!.hidden = true;
     expect(h.controller.componentRows()).toEqual([
-      { id: h.chairs, name: 'Chair', description: '', library: false, faces: 6, copies: 3, hidden: 1 },
-      { id: h.tables, name: 'Table', description: '', library: true, faces: 6, copies: 1, hidden: 0 },
+      { id: h.chairs, name: 'Chair', description: '', library: false, changed: false, faces: 6, copies: 3, hidden: 1 },
+      { id: h.tables, name: 'Table', description: '', library: true, changed: false, faces: 6, copies: 1, hidden: 0 },
     ]);
   });
 
   it('searches names and descriptions, sorts, and leaves out Library objects', () => {
-    const row = (id: number, name: string, copies: number, faces: number, more = {}) => ({ id, name, copies, faces, hidden: 0, description: '', library: false, ...more });
+    const row = (id: number, name: string, copies: number, faces: number, more = {}) => ({ id, name, copies, faces, hidden: 0, description: '', library: false, changed: false, ...more });
     const rows = [row(1, 'Shelf 10', 2, 50), row(2, 'Shelf 2', 9, 6), row(3, 'Lamp', 4, 900, { library: true, description: 'Above the shelf' })];
     const ids = (...a: [string, 'name' | 'copies' | 'faces', boolean]) => arrangeComponents(rows, ...a).map((r) => r.id);
     expect(ids('', 'name', true)).toEqual([3, 2, 1]);
@@ -255,5 +255,71 @@ describe('deleting and describing a component', () => {
     h.controller.undo();
     h.controller.undo();
     expect(h.doc.groups.components.get(h.chairs)!.description).toBeUndefined();
+  });
+});
+
+describe('a Library object that was edited', () => {
+  const source = 'library:stool';
+  function stools() {
+    const h = harness();
+    const put = (x: number, turn = 0): number => {
+      let id = 0;
+      h.controller.editDocument('Place', () => {
+        id = insertPlaceable(h.doc, { name: 'Stool', source, parts: [{ name: 'Stool', model: boxModel(100, 100, 50) }] }, composeAffine(translation([x, 0, 0]), rotation([0, 0, 0], [0, 0, 1], turn)));
+      });
+      return id;
+    };
+    const raise = (id: number) => {
+      h.controller.enterGroup(id);
+      const top = [...h.doc.model.faces.values()].find((f) => f.normal[2] > 0.9)!.id;
+      h.ctx.apply(() => pushPull(h.doc.model, top, 30), undefined, 'Push/Pull');
+      h.controller.exitGroup();
+    };
+    const height = (id: number) => modelBounds([h.doc.groups.get(id)!.model])!.max[2];
+    const cid = (id: number) => h.doc.groups.get(id)!.component!.id;
+    return { ...h, put, raise, height, cid };
+  }
+
+  it('the Library gives the original again, apart from the changed ones', () => {
+    const h = stools();
+    const [a, b] = [h.put(0), h.put(500, 0.7)];
+    expect(h.cid(b)).toBe(h.cid(a));
+    h.raise(b);
+    const [c, d] = [h.put(1000), h.put(1500)];
+    expect([a, b, c, d].map((id) => Math.round(h.height(id)))).toEqual([80, 80, 50, 50]);
+    expect(h.cid(c)).not.toBe(h.cid(a));
+    expect(h.cid(d)).toBe(h.cid(c));
+    expect(h.controller.componentRows().map((r) => [r.copies, r.library, r.changed])).toEqual([[2, true, true], [2, true, false]]);
+    // Editing one kind leaves the other alone, and Replace puts the original back.
+    h.controller.selection.set([], [], [], [a, b]);
+    h.controller.replaceSelection(h.cid(c));
+    expect([a, b].map((id) => Math.round(h.height(id)))).toEqual([50, 50]);
+    expect(h.doc.groups.components.size).toBe(1);
+  });
+
+  it('the mark is saved, and undone with the change', () => {
+    const h = stools();
+    const a = h.put(0);
+    h.raise(a);
+    const again = parseDocument(serializeDocument(h.doc));
+    expect(again.groups.components.get(h.cid(a))).toMatchObject({ source, changed: true });
+    h.controller.undo();
+    expect(h.doc.groups.components.get(h.cid(a))!.changed).toBeUndefined();
+    expect(h.cid(h.put(500))).toBe(h.cid(a));
+  });
+
+  it('painting inside counts as a change; what leaves it as it was does not', () => {
+    const h = stools();
+    const a = h.put(0, 0.7);
+    const def = () => h.doc.groups.components.get(h.cid(a))!;
+    h.controller.enterGroup(a);
+    h.controller.editDocument('Nothing', () => {});
+    expect(def().changed).toBeUndefined();
+    h.controller.editDocument('Paint', () => {
+      const red = h.doc.materials.add({ name: 'Red', color: '#ff0000', opacity: 1 });
+      h.doc.model.face([...h.doc.model.faces.keys()][0]).material = red;
+      h.doc.model.touch();
+    });
+    expect(def().changed).toBe(true);
   });
 });

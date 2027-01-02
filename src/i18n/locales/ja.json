@@ -63,6 +63,7 @@
  "{copies|# copy|# copies}": "コピー {copies} 個",
  "{n|# face|# faces}": "面 {n} 枚",
  "{n} hidden": "非表示 {n} 個",
+ "Library, changed": "ライブラリ、変更済み",
  "Click to select every copy; double-click to edit": "クリックですべてのコピーを選択、ダブルクリックで編集",
  "Replace": "置き換える",
  "Put {name} in place of each selected group or component, where it stands": "選択した各グループやコンポーネントを、その位置で{name}に置き換えます",

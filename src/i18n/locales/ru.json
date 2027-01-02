@@ -63,6 +63,7 @@
  "{copies|# copy|# copies}": "{copies|# копия|# копии|# копий}",
  "{n|# face|# faces}": "{n|# грань|# грани|# граней}",
  "{n} hidden": "скрыто: {n}",
+ "Library, changed": "Библиотека, изменён",
  "Click to select every copy; double-click to edit": "Щёлкните, чтобы выделить все копии; дважды щёлкните, чтобы изменить",
  "Replace": "Заменить",
  "Put {name} in place of each selected group or component, where it stands": "Поставить {name} на место каждой выделенной группы или компонента",

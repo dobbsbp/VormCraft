@@ -20,7 +20,8 @@ export interface Placeable {
   hangs?: boolean;
   /**
    * Set for Library items (the item and size): placed as a component, and placing the same item
-   * again adds another copy of that component instead of all its geometry again.
+   * again adds another copy of that component instead of all its geometry again (unless it was
+   * edited since: then the original comes in as a component of its own).
    */
   source?: string;
   /** Another copy of this component of the design (`parts` are then its own, for the outline). */
@@ -90,7 +91,7 @@ export function insertPlaceable(doc: Document, p: Placeable, a: Affine): GroupId
     // The component's own coordinates start at the item's lowest corner.
     const corner = translation(modelBounds(p.parts.map((x) => x.model))?.min ?? [0, 0, 0]);
     const inside = doc.editing !== null && doc.groups.instanceOf(doc.editing);
-    const def = inside ? undefined : [...doc.groups.components.values()].find((c) => c.source === p.source);
+    const def = inside ? undefined : [...doc.groups.components.values()].find((c) => c.source === p.source && !c.changed);
     if (def) return doc.groups.addInstance(def.id, doc.editing, composeAffine(a, corner));
     const id = insertPlaceable(doc, { ...p, source: undefined }, IDENTITY);
     if (inside) {
